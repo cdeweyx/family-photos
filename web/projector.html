@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>Projector</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./src/projector/style.css">
+</head>
+<body>
+<canvas id="room" tabindex="0" role="slider" aria-label="Time" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
+<div id="says" aria-live="off"><b></b><span></span><i></i></div>
+<div id="ticks" aria-hidden="true"></div>
+<div id="tip" aria-hidden="true"></div>
+<div id="reel" hidden><b></b></div>
+<nav id="tools">
+  <button id="lean" type="button">Lean back</button>
+  <button id="run" type="button" aria-pressed="false">Let it run</button>
+  <button id="sound" type="button" aria-pressed="false">Sound off</button>
+</nav>
+<p id="hint" role="status"></p>
+<script type="module" src="./src/projector/main.ts"></script>
+</body>
+</html>

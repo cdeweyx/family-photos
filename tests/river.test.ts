@@ -1,0 +1,205 @@
+import { describe, expect, it } from 'vitest'
+import type { Catalog, Item, Moment } from '../web/src/core/types.ts'
+import { close, everything, lanes, moments, single, years } from '../web/src/river/layout.ts'
+import { filed, timeline } from '../web/src/river/groups.ts'
+import { applyEdits, spanOf } from '../shared/apply.ts'
+import { buildIndex, find } from '../web/src/river/find.ts'
+import { readDate } from '../web/src/core/read-date.ts'
+import { Spring } from '../web/src/core/spring.ts'
+import { say } from '../web/src/core/time.ts'
+
+const item = (n: number, d: string, extra: Partial<Item> = {}): Item => {
+  const [t, t2] = spanOf(d)
+  return { id: `p${String(n).padStart(4, '0')}`, k: 'p', w: n % 3 ? 3000 : 2000, h: n % 3 ? 2000 : 3000, d, t, t2, conf: 4, ev: [], q: (n * 37 % 100) / 100, c: '888888', src: `x/${n}.jpg`, ...extra }
+}
+function made(sizes: [string, number][]): Catalog {
+  const items: Item[] = [], ms: Moment[] = []
+  for (const [d, n] of sizes) {
+    const from = items.length
+    for (let i = 0; i < n; i++) items.push(item(items.length, d))
+    ms.push({ id: `m-${items[from].id}`, from, to: items.length, hero: items[from].id, t: items[from].t, t2: items[from].t2, conf: 4 })
+  }
+  return { made: '', micro: { stamp: '', pages: 1, cell: 64, page: 2048 }, items, moments: ms, videos: [], people: [], gaps: [] }
+}
+const stage = { w: 1440, h: 700, pad: 48, fullH: 750, top: 0 }
+const cat = made([['1969-07-04', 9], ['1969-12-25', 1], ['1998-08-29', 40], ['2003-06-01', 3], ['2008-10-19', 300], ['2008-12-25', 12], ['2009-07-04', 2]])
+
+describe('years', () => {
+  it('files every moment under one year, never going backward', () => {
+    const c = made([['1969-07', 2], ['1969/1972', 2], ['1971-05', 2], ['1970/1973', 2], ['1998-08', 2]])
+    expect([...filed(c.moments).values()]).toEqual([1969, 1969, 1971, 1971, 1998])
+  })
+  it('says which years are empty, and never for years a filter hid', () => {
+    const c = made([['1973-07', 2], ['1998-08', 2], ['2003-01', 2], ['2006-01', 2]])
+    c.gaps = [{ year: 2005, folders: 3 }]
+    expect(timeline(c).map((g) => g.gap && [g.gap.label, g.gap.sub])).toEqual([undefined, ['1974 to 1997', 'No pictures yet'], ['1999 to 2002', 'No pictures yet'], ['2004 to 2005', 'No pictures yet']])
+    expect(timeline(c, (_, i) => i < 2 || i > 5)[1].gap).toBeUndefined()
+  })
+})
+
+describe('layouts', () => {
+  const groups = timeline(cat)
+  const all = { everything: everything(cat.items, groups, stage), years: years(cat.items, groups, stage), moments: moments(cat.items, groups, stage), close: close(cat.items, groups, stage), single: single(cat.items, groups, stage) }
+  it.each(Object.entries(all))('%s places every picture once, inside its bounds, with a real size', (name, l) => {
+    for (let i = 0; i < cat.items.length; i++) {
+      const [x, y, w, h] = l.rect.subarray(i * 4, i * 4 + 4)
+      expect(w, `${name} ${i}`).toBeGreaterThan(0)
+      expect(h).toBeGreaterThan(0)
+      expect(x - w / 2).toBeGreaterThan(-1)
+      expect(x + w / 2).toBeLessThan(l.width + Math.max(2, stage.w))
+      if (name !== 'single') expect(Math.abs(y) + h / 2).toBeLessThan(stage.h / 2 + 2)
+    }
+  })
+  it('fits the whole life on one screen', () => expect(all.everything.width).toBeLessThanOrEqual(stage.w - 2 * stage.pad + 0.5))
+  it.each(['everything', 'years', 'close'] as const)('%s never overlaps two pictures', (k) => {
+    const r = all[k].rect
+    for (let a = 0; a < cat.items.length; a++) for (let b = a + 1; b < cat.items.length; b++) {
+      const dx = Math.abs(r[a * 4] - r[b * 4]) - (r[a * 4 + 2] + r[b * 4 + 2]) / 2
+      const dy = Math.abs(r[a * 4 + 1] - r[b * 4 + 1]) - (r[a * 4 + 3] + r[b * 4 + 3]) / 2
+      if (dx < -0.6 && dy < -0.6) throw new Error(`${a} and ${b} overlap in ${k}`)
+    }
+  })
+  it('keeps years in order from left to right', () => {
+    const x = (i: number) => all.years.rect[i * 4]
+    expect(x(0)).toBeLessThan(x(10))
+    expect(x(10)).toBeLessThan(x(60))
+    expect(x(60)).toBeLessThan(x(364))
+  })
+  it('keeps each shelf in year order, even when a vague date starts earlier', () => {
+    const c = made([['1969-07', 2], ['1970-05', 2], ['1969/1973', 2], ['1971-05', 2]])
+    const l = lanes(c.items, [{ key: 'a', label: 'A', groups: timeline(c, (_, i) => i > 3) }, { key: 'b', label: 'B', groups: timeline(c, (_, i) => i < 4) }], stage)
+    expect(l.marks.map((m) => m.label)).toEqual(['1970', '1971', '1969', '1970'])
+  })
+  it.each([['a desk', stage], ['a phone', { ...stage, w: 390, h: 640, pad: 16 }]])('fits shelves across %s without any two pictures touching', (_, s) => {
+    const g = timeline(cat, (_, i) => i < 10), h = timeline(cat, (_, i) => i >= 10)
+    const l = lanes(cat.items, [{ key: 'a', label: 'A', groups: g }, { key: 'b', label: 'B', groups: h }], s)
+    expect(l.marks.map((m) => m.label)).toEqual(['1969', '1998', '2003', '2008', '2009'])
+    expect(l.boxes[0].y).toBeLessThan(l.boxes[1].y)
+    const r = l.layout.rect, up = cat.items.map((_, i) => i).filter((i) => l.layout.alpha[i] > 0)
+    for (const a of up) {
+      expect(r[a * 4] + r[a * 4 + 2] / 2).toBeLessThanOrEqual(s.w - 2 * s.pad + 1)
+      for (const b of up) if (a < b) expect(Math.abs(r[a * 4] - r[b * 4]) - (r[a * 4 + 2] + r[b * 4 + 2]) / 2 > -0.6 || Math.abs(r[a * 4 + 1] - r[b * 4 + 1]) - (r[a * 4 + 3] + r[b * 4 + 3]) / 2 > -0.6, `${a} on ${b}`).toBe(true)
+    }
+  })
+})
+
+describe('edits over the catalog', () => {
+  it('moves a picture to its new date and keeps every other one', () => {
+    const c = applyEdits(cat, [{ type: 'date', item: cat.items[12].id, date: '1970-05' }])
+    const i = c.items.findIndex((x) => x.id === cat.items[12].id)
+    expect(i).toBe(10)
+    expect(c.items[i].conf).toBe(5)
+    expect(new Set(c.items.map((x) => x.id)).size).toBe(cat.items.length)
+    for (const m of c.moments) expect(c.items.slice(m.from, m.to).some((x) => x.id === m.hero)).toBe(true)
+    expect(c.moments[c.moments.length - 1].to).toBe(c.items.length)
+  })
+  it('undoes a date with a later empty one, and leaves the original alone', () => {
+    const c = applyEdits(cat, [{ type: 'date', item: cat.items[12].id, date: '1970' }, { type: 'date', item: cat.items[12].id, date: null }])
+    expect(c.items.map((x) => x.id)).toEqual(cat.items.map((x) => x.id))
+    expect(cat.items[12].conf).toBe(4)
+  })
+  it('splits a moment whose pictures were each given another year', () => {
+    const two = made([['1969-07-04', 2], ['1998-08-29', 3]])
+    const c = applyEdits(two, [{ type: 'date', item: two.items[0].id, date: '1969' }, { type: 'date', item: two.items[1].id, date: '1985' }])
+    expect(c.moments.map((m) => m.to - m.from)).toEqual([1, 1, 3])
+    expect(c.items.map((i) => i.d.slice(0, 4))).toEqual(['1969', '1985', '1998', '1998', '1998'])
+  })
+  it('gives a picture you date a moment of its own, even the first of its moment', () => {
+    const m = cat.moments.find((m) => m.to - m.from > 1)!
+    const c = applyEdits(cat, [{ type: 'date', item: cat.items[m.from].id, date: '1931' }])
+    expect(new Set(c.moments.map((x) => x.id)).size).toBe(c.moments.length)
+    expect(filed(c.moments).get(c.moments[0].id)).toBe(1931)
+    expect(c.items[0].id).toBe(cat.items[m.from].id)
+  })
+  it('keeps every recording until it is taken away', () => {
+    const v = (voice: string, keep: boolean) => ({ type: 'voice' as const, item: cat.items[3].id, voice, secs: 5, keep })
+    const a = '0123456789abcdef.webm', b = 'fedcba9876543210.webm'
+    expect(applyEdits(cat, [v(a, true), v(b, true)]).items[3].voices?.map((x) => x.file)).toEqual([a, b])
+    expect(applyEdits(cat, [v(a, true), v(b, true), v(a, false)]).items[3].voices?.map((x) => x.file)).toEqual([b])
+  })
+  it('joins people, moves a face, and never loops', () => {
+    const face = (id: string, it: string) => ({ id, item: it, box: [0, 0, 1, 1] as [number, number, number, number] })
+    const with2 = { ...cat, people: [{ id: 'f1', era: 'slides' as const, hero: 'a1', faces: [face('a1', 'p0000'), face('a2', 'p0001')] }, { id: 'f2', era: 'tapes' as const, hero: 'b1', faces: [face('b1', 'p0010')] }] }
+    const c = applyEdits(with2, [{ type: 'name', group: 'f1', name: 'Someone' }, { type: 'merge', group: 'f2', into: 'f1' }, { type: 'face', face: 'a2', group: null }])
+    expect(c.people).toHaveLength(1)
+    expect(c.people[0].faces.map((f) => f.id).sort()).toEqual(['a1', 'b1'])
+    expect(applyEdits(with2, [{ type: 'merge', group: 'f1', into: 'f2' }, { type: 'merge', group: 'f2', into: 'f1' }]).people.length).toBe(1)
+    expect(applyEdits(with2, [{ type: 'merge', group: 'f1', into: 'gone' }]).people.length).toBe(2)
+  })
+})
+
+describe('search', () => {
+  const c = made([['1969-07-04', 2], ['2002-12-25', 2]])
+  c.items[0].name = 'Birthday cake on the porch'
+  c.items[2].cap = 'Two children open presents'
+  c.items[3].said = 'happy birthday to you'
+  const ix = buildIndex(c)
+  it('needs every word, in any order, half typed at the end', () => {
+    expect([...find(ix, 'birthday')].sort()).toEqual([0, 3])
+    expect([...find(ix, 'porch birthdays')]).toEqual([0])
+    expect([...find(ix, 'pres')]).toEqual([2])
+  })
+  it('understands years, decades and months', () => {
+    expect([...find(ix, '1969')]).toEqual([0, 1])
+    expect([...find(ix, '60s')]).toEqual([0, 1])
+    expect([...find(ix, 'december 2002')]).toEqual([2, 3])
+    expect(find(ix, 'zebra').size).toBe(0)
+  })
+})
+
+describe('words for dates', () => {
+  it('reads what a person types', () => {
+    expect(readDate('July 4, 1969')).toBe('1969-07-04')
+    expect(readDate('jul 1969')).toBe('1969-07')
+    expect(readDate('7/4/1969')).toBe('1969-07-04')
+    expect(readDate('summer 1969')).toBe('1969')
+    expect(readDate('last week')).toBeNull()
+    expect(readDate('Feb 30 1969')).toBeNull()
+  })
+  it('sounds as sure as it is', () => {
+    expect(say('1969', 1)).toBe('About 1969')
+    expect(say('1969-07-04', 4)).toBe('July 4, 1969')
+    expect(say('1971-04', 2)).toBe('About April 1971')
+    expect(say('2002-07', 3)).toBe('July 2002')
+    expect(say('1968/1970', 2)).toBe('Between 1968 and 1970')
+  })
+})
+
+describe('springs', () => {
+  it('lands on the same spot at any frame rate, without overshooting', () => {
+    for (const dt of [1 / 30, 1 / 60, 1 / 120]) {
+      const s = new Spring(0, 0.4)
+      s.to = 100
+      let peak = 0
+      for (let t = 0; t < 2; t += dt) { s.step(dt); peak = Math.max(peak, s.x) }
+      expect(s.x).toBeCloseTo(100, 2)
+      expect(peak).toBeLessThanOrEqual(100.001)
+    }
+  })
+})
+
+describe('search by month', () => {
+  it('finds a scene whose date covers two months by either one', () => {
+    const c = made([['2001-12/2002-01', 2], ['2002-06', 1]])
+    expect([...find(buildIndex(c), 'january 2002')]).toEqual([0, 1])
+    expect([...find(buildIndex(c), 'december 2001')]).toEqual([0, 1])
+  })
+})
+
+describe('people', () => {
+  const face = (id: string, n: number) => ({ id, item: `p${String(n).padStart(4, '0')}`, box: [0, 0, 1, 1] as [number, number, number, number] })
+  const withPeople = () => ({ ...made([['1970', 6]]), people: [
+    { id: 'ga', era: 'slides' as const, hero: 'f1', faces: [face('f1', 0), face('f2', 1)], maybe: ['gb', 'gc'] },
+    { id: 'gb', era: 'camera' as const, hero: 'f3', faces: [face('f3', 2)], kid: 1 as const, bornGuess: '1960' },
+    { id: 'gc', era: 'camera' as const, hero: 'f4', faces: [face('f4', 3)] },
+  ] })
+  it('joins two groups, keeps what was known, and stops asking', () => {
+    const p = applyEdits(withPeople(), [{ type: 'merge', group: 'gb', into: 'ga' }]).people
+    expect(p.map((x) => [x.id, x.faces.length])).toEqual([['ga', 3], ['gc', 1]])
+    expect(p[0]).toMatchObject({ kid: 1, bornGuess: '1960', maybe: ['gc'] })
+  })
+  it("doesn't ask again about two people who aren't the same", () => {
+    expect(applyEdits(withPeople(), [{ type: 'apart', group: 'gb', other: 'ga', apart: true }]).people[0].maybe).toEqual(['gc'])
+    expect(applyEdits(withPeople(), [{ type: 'apart', group: 'gb', other: 'ga', apart: true }, { type: 'apart', group: 'ga', other: 'gb', apart: false }]).people[0].maybe).toEqual(['gb', 'gc'])
+  })
+})

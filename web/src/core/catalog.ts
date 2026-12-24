@@ -1,0 +1,16 @@
+import type { Catalog, Item } from './types.ts'
+
+export async function loadCatalog(): Promise<Catalog> {
+  const res = await fetch('/lib/catalog.json')
+  if (!res.ok) throw new Error('The catalog is missing. Run the pipeline first.')
+  return res.json()
+}
+
+/** Which file shows an item at a size: s 320, m 1280, l 2880 (restored scans) or the original. */
+export function mediaUrl(it: Item, size: 's' | 'm' | 'l', restored = true): string {
+  const r = restored && it.r
+  if (size === 'l') return r ? `/lib/media/r/l/${it.id}.jpg` : it.k === 'p' ? `/original/${it.id}` : `/lib/media/m/${it.id}.jpg`
+  return r ? `/lib/media/r/${size}/${it.id}.jpg` : `/lib/media/${size}/${it.id}.jpg`
+}
+export const flipUrl = (it: Item) => `/lib/media/flip/${it.id}.jpg`
+export const videoUrl = (it: Item) => `/original/${it.v}`
