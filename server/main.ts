@@ -168,4 +168,7 @@ const server = createServer(async (req, res) => {
   }
 })
 server.keepAliveTimeout = 30_000
-server.listen(PORT, '127.0.0.1', () => console.log(`Family Photos is at http://127.0.0.1:${PORT}`))
+const note = (what: string) => console.log(`${new Date().toISOString()} pid ${process.pid} ${what}`)
+server.listen(PORT, '127.0.0.1', () => note(`serving http://127.0.0.1:${PORT}`))
+// If something stops it, the log says what and when.
+for (const [signal, code] of [['SIGHUP', 129], ['SIGINT', 130], ['SIGTERM', 143]] as const) process.on(signal, () => { note(`stopped by ${signal}`); process.exit(code) })
