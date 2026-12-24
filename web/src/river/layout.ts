@@ -41,6 +41,8 @@ export interface Layout {
   floor?: number
 }
 export interface Box {
+  /** Which book this is. Two can have the same title. */
+  id: string
   text: string
   /** Left, width, top of the lid, top and height of the colored face. The picture on the front is between the lid and the face. */
   x: number; w: number; lid: number; y: number; h: number
@@ -106,7 +108,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
   const sw = Math.min(small ? 98 : Math.min(230, s.h * 0.27), Math.max(small ? 98 : 62, (room - spare) / Math.max(1, bands.length)))
   const wide = sw * bands.length + spare
   // The stage ends above the shelf of years, which isn't out yet, so the ledge can sit lower.
-  const floor = s.h / 2 - (small ? 46 : 22), w = Math.min(sw * (small ? 0.84 : 0.82), small ? 84 : 132), h = w * 1.34
+  const floor = s.h / 2 - (small ? 100 : 22), w = Math.min(sw * (small ? 0.84 : 0.82), small ? 84 : 132), h = w * 1.34
   const top = -s.h / 2 + (s.head ?? 10), air = floor - h - 10 - top
   const most = Math.max(1, ...bands.map((b) => b.items.length))
   let x = small || wide > room ? 0 : (room - wide) / 2, n = 0
@@ -133,7 +135,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
       put(out, i, cx + px, big ? Math.min(at - 14 - e / a / 2, at - 8 + q.y) : at - 8 + q.y, e * a, e / a)
       pose.set([pz, (rnd(i, 42) - 0.5) * (big ? 0.16 : 0.7), (rnd(i, 43) - 0.5) * (big ? 0.34 : 1.1), (rnd(i, 44) - 0.5) * (big ? 0.1 : 0.3)], i * 4)
     })
-    out.boxes!.push({ text: yearOfBand(b.band), x: cx - w / 2, w, lid: at, y: floor - face, h: face, cap, pad, num, thick, count: b.items.length })
+    out.boxes!.push({ id: b.band, text: yearOfBand(b.band), x: cx - w / 2, w, lid: at, y: floor - face, h: face, cap, pad, num, thick, count: b.items.length })
     b.groups.forEach(() => { out.words!.set([cx - w / 2, floor, w], n * 3); n++ })
     if (gaps[k]) out.boards!.push({ y: floor, thick: 0, say: b.gap!.label, x: x - gaps[k] / 2 })
     x += sw
@@ -180,7 +182,7 @@ function lay(items: Item[], groups: Group[], s: Stage, between: number, year: (b
   for (const b of bandsOf(groups)) {
     if (first) x += between + (b.gap ? Math.min(330, s.w * 0.42) * b.gap.wide : 0)
     const w = openBox(s, b.groups.length), pad = (s.w < 700 ? 12 : 22) * k, cap = (s.w < 700 ? 26 : 38) * k
-    out.boxes!.push({ text: yearOfBand(b.band), x, w, lid: top, y: top + cap, h: h - cap, cap, pad, num: Math.min((b.groups.length > listed(s) ? 104 : 76) * k, (w - pad * 2) * 0.3) })
+    out.boxes!.push({ id: b.band, text: yearOfBand(b.band), x, w, lid: top, y: top + cap, h: h - cap, cap, pad, num: Math.min((b.groups.length > listed(s) ? 104 : 76) * k, (w - pad * 2) * 0.3) })
     x = year(b, x + w + (s.w < 700 ? 16 : 30) * k, first, out.words!, out)
     first += b.groups.length
   }
@@ -370,7 +372,7 @@ export function single(items: Item[], groups: Group[], s: Stage & { fullW: numbe
       // On a phone a film's controls go under its name, so the film gives up that much.
       const less = s.w < 700 && items[i].k === 's' ? 70 : 0, fullH = s.fullH - less
       const h = Math.min(fullH, s.fullW / a)
-      if (grp.band !== band) out.boxes!.push({ text: yearOfBand(grp.band), x: x - s.w * 0.4, w: 60, lid: -s.h / 2, y: -s.h / 2 + 20, h: s.h - 20, cap: 20, pad: 8, num: 20 })
+      if (grp.band !== band) out.boxes!.push({ id: grp.band, text: yearOfBand(grp.band), x: x - s.w * 0.4, w: 60, lid: -s.h / 2, y: -s.h / 2 + 20, h: s.h - 20, cap: 20, pad: 8, num: 20 })
       band = grp.band
       put(out, i, x + s.w / 2, s.top - less / 2, h * a, h)
       x += step

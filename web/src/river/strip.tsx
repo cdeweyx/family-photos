@@ -15,7 +15,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
   const win = useRef<HTMLDivElement>(null)
   const years = useRef<HTMLDivElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
-  const [marks, setMarks] = useState<{ label: string; x: number; w: number }[]>([])
+  const [marks, setMarks] = useState<{ id: string; label: string; x: number; w: number }[]>([])
   const [at, setAt] = useState<number | null>(null)
   const down = useRef(false)
   /** Where the press started, until it turns into a drag. A press that never moves opens that year. */
@@ -89,7 +89,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         s.travel(s.groups[g].hero)
       }}>
       <div class="strip-window" ref={win} />
-      <div class="strip-years" ref={years}>{marks.map((m) => { const c = clothOf(m.label); return <span key={m.label + m.x} data-a={m.x} data-b={m.x + m.w} style={{ transform: `translateX(${m.x.toFixed(1)}px)`, width: `${m.w.toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil }}><i>{/^\d{4}$/.test(m.label) ? (m.w > 37 ? m.label : m.w > 15 ? m.label.slice(2) : '') : m.w > 44 ? m.label : ''}</i></span> })}</div>
+      <div class="strip-years" ref={years}>{marks.map((m) => { const c = clothOf(m.id); return <span key={m.id + m.x} class={m.w < 40 ? 'slim' : ''} data-a={m.x} data-b={m.x + m.w} style={{ transform: `translateX(${m.x.toFixed(1)}px)`, width: `${m.w.toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil }}><i>{/^\d{4}$/.test(m.label) ? (m.w > 37 ? m.label : m.w > 15 ? m.label.slice(2) : '') : m.w > 44 ? m.label : ''}</i></span> })}</div>
       <div class={'strip-bubble' + (it ? ' on' : '')} ref={bubble}>
         {it && <div><img src={mediaUrl(it, 's')} alt="" style={it.rot ? { transform: `rotate(${it.rot}deg)` } : undefined} /><b>{say(it.d.split('T')[0], it.conf)}</b></div>}
       </div>

@@ -200,8 +200,8 @@ export function App() {
 
 /** The way out of a picture that has the whole screen. It's always there. */
 function Shut() {
-  const ref = useGlass('main'), deep = level.value > 4.2
-  return <button class="shut" ref={ref as never} aria-label={deep ? 'Back to the whole picture' : 'Close'} onClick={() => { if (deep) live.space!.back(); else { full.value = false; chrome.value = true } }}><Icon.Close /></button>
+  const ref = useGlass('main')
+  return <button class="shut" ref={ref as never} aria-label="Close" onClick={() => { if (level.value > 4.2) live.space!.back(); full.value = false; chrome.value = true }}><Icon.Close /></button>
 }
 
 /** One plain way back, always in the same place, that says where it goes. */

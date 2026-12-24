@@ -51,7 +51,7 @@ Ten cloths, in `web/src/core/look.ts`: claret, straw, navy, chalk, bottle green,
 - **Loose prints.** A picture with no book in this set (nobody's face in it, or a search left it out) isn't hidden. It drifts, pale, behind the rest.
 - **Whose book.** A picture with several people goes to whoever's face is largest. Named people stand first. Someone not named yet has a plain description on the cover, never a guess.
 - **An open book.** The cover swings open and becomes the panel on the left, with what's in it as a list. The pictures land beside it, the cover print first and largest.
-- **One click opens a picture as large as the screen,** with a way out always showing. A second goes in closer.
+- **A click on the open picture fills the screen with it,** with a way out always showing, however far in you are.
 - **One picture, with its page.** As large as the room allows, words and actions beside it (under it on a phone), and what comes before and after shown as pictures.
 - **How sure we are.** A worked-out date has a dashed underline, like pencil. A known one is plain.
 - **The way back** is one piece of glass beside the name (at the top right on a phone), and says where it goes: "All years", "Back to Christmas".

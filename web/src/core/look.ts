@@ -16,8 +16,8 @@ const CLOTHS: Cloth[] = [
 ]
 const TURN = [2, 0, 6, 4, 1, 8, 7, 9, 3]
 const dyed = new Map<string, Cloth>()
-/** Books that aren't years are dyed in the order they stand. */
-export function dye(names: string[]) { dyed.clear(); names.forEach((n, k) => { if (!/^\d{4}$/.test(n)) dyed.set(n, CLOTHS[TURN[k % TURN.length]]) }) }
-export const clothOf = (name: string | number) => dyed.get(String(name)) ?? CLOTHS[(((Number(name) || 2) % 10) + 10) % 10]
+/** Books that aren't years are dyed in the order they stand. Each goes by its band, since two can have the same title. */
+export function dye(bands: string[]) { dyed.clear(); bands.forEach((n, k) => dyed.set(n, CLOTHS[TURN[k % TURN.length]])) }
+export const clothOf = (band: string | number) => dyed.get(String(band)) ?? CLOTHS[(((Number(String(band).split('|').pop()) || 2) % 10) + 10) % 10]
 export const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number]
 export const ROOM = { wall: '#e9eef2', table: '#fafbfc', dusk: '#101c2e', open: '#0f1826', dark: '#07090d' }

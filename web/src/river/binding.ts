@@ -38,11 +38,13 @@ export function portrait(cat: Catalog, p: Person, mine: Set<string>): { front?: 
 }
 const ids = new WeakMap<Item[], Map<string, Item>>()
 const byId = (cat: Catalog, id: string) => { let m = ids.get(cat.items); if (!m) ids.set(cat.items, (m = new Map(cat.items.map((it) => [it.id, it])))); return m.get(id) }
+/** A place without its state after it. A state with the same name as a city in it says so. */
+export const placeName = (cat: Catalog, label: string) => { const short = label.split(',')[0]; return cat.places?.some((p) => p.label !== label && p.label.split(',')[0].startsWith(short + ' ')) ? short + ' State' : short }
 /** Every picture goes in one book. Ones with no book this way stay in the air behind the others. */
 export function bound(cat: Catalog, way: Way, keep: Keep = () => true): Group[] {
   if (way === 'year') return timeline(cat, keep)
   const index = new Map(cat.items.map((it, i) => [it.id, i])), taken = new Set<number>()
-  const books: { key: string; label: string; items: string[]; front?: string; crop?: Group['crop'] }[] = way === 'person' ? peoplesBooks(cat) : (way === 'place' ? cat.places?.map((p) => ({ ...p, label: p.label.split(',')[0] })) : cat.traditions) ?? []
+  const books: { key: string; label: string; items: string[]; front?: string; crop?: Group['crop'] }[] = way === 'person' ? peoplesBooks(cat) : (way === 'place' ? cat.places?.map((p) => ({ ...p, label: placeName(cat, p.label) })) : cat.traditions) ?? []
   return books.flatMap((b) => {
     const mine = new Set(b.items.map((id) => index.get(id)).filter((i): i is number => i !== undefined && !taken.has(i) && showable(cat.items[i]) && keep(cat.items[i], i)))
     mine.forEach((i) => taken.add(i))

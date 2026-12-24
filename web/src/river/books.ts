@@ -92,11 +92,14 @@ export class Books {
   }
   private layer = new Map<string, number>()
   private stale = false
+  /** Covers made so far. */
+  private made = 0
+  private nameOf(b: Box, far: number) { return `${far}/${b.id}/${(b.w / (b.y + b.h - b.lid)).toFixed(2)}/${clothOf(b.id).base}` }
   /** Forget every cover, when the cloths change. */
   reset() { this.layer.clear() }
   /** The printed cover of a book, or the inside of it. Made once, and kept until there's no room. */
   private printed(b: Box, far: number): number {
-    const { gl, pen } = this, h = b.y + b.h - b.lid, key = `${far}/${b.text}/${(b.w / h).toFixed(2)}/${clothOf(b.text).base}`
+    const { gl, pen } = this, h = b.y + b.h - b.lid, key = this.nameOf(b, far)
     let n = this.layer.get(key)
     if (n !== undefined) { this.layer.delete(key); this.layer.set(key, n); return n }
     n = this.layer.size
@@ -105,12 +108,13 @@ export class Books {
     pen.setTransform(W / b.w, 0, 0, H / h, 0, 0)
     pen.clearRect(0, 0, b.w, h)
     const inset = far ? b.w * 0.055 : 0
-    const body: Body = { w: b.w, h, text: b.text, far, rise: 0, turned: 0, num: b.num, pad: b.pad, cap: b.cap, hole: [b.pad + inset, b.cap, b.w - b.pad * 2 - inset, b.y - b.lid - b.cap] }
+    const body: Body = { w: b.w, h, id: b.id, text: b.text, far, rise: 0, turned: 0, num: b.num, pad: b.pad, cap: b.cap, hole: [b.pad + inset, b.cap, b.w - b.pad * 2 - inset, b.y - b.lid - b.cap] }
     album(pen, body, W / b.w, true)
     gl.activeTexture(gl.TEXTURE4)
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex)
     gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, n, W, H, 1, gl.RGBA, gl.UNSIGNED_BYTE, pen.canvas)
     this.stale = true
+    this.made++
     return n
   }
   private quad(p: number[], uv: number[], kind: number, layer: number, light: number, c: number[]) {
@@ -177,9 +181,12 @@ export class Books {
       this.quad([x0, y + 9, 88, x1, y + 9, 88, x0, y + 44, 88, x1, y + 44, 88], U, 4, 0, 1, [0.1, 0.17, 0.26, 0.17 * ledge])
     }
     const order = [...list.keys()].sort((a, b) => Number(list[a].opening) - Number(list[b].opening) || Math.abs(list[b].x + list[b].w / 2 - view[0] / 2) - Math.abs(list[a].x + list[a].w / 2 - view[0] / 2))
+    const from = this.made
     for (const k of order) {
       const s = list[k]
-      if (s.x > view[0] + 300 || s.x + s.w < -300 || s.gone > 0.99 ) continue
+      if (s.x > view[0] + 300 || s.x + s.w < -300 || s.gone > 0.99) continue
+      // New covers are made one a frame while the books are still coming up, so nothing waits for them.
+      if (s.gone > 0.25 && this.made > from && !this.layer.has(this.nameOf(s.box, 1))) continue
       this.one(s, dim, U)
     }
     const { gl, prog } = this
@@ -202,7 +209,7 @@ export class Books {
     const t = (s.box.thick ?? 14) * (1 - smooth(0.4, 1, u)), z = lift(rise) * (1 - u), y0 = s.top - RAISE * rise, y1 = y0 + h
     const yaw = tilt(rise) * (1 - turn), cs = Math.cos(yaw), sn = Math.sin(yaw), cx = s.x + w / 2 + (w / 2) * turn * 2
     const P = (x: number, y: number, d: number): [number, number, number] => [cx + x * cs + d * sn, y, z + d * cs - x * sn]
-    const cloth = rgb(clothOf(s.box.text).base), l = -w / 2, r = w / 2, f = t / 2, b = -t / 2, over = Math.max(1.2, w * 0.018), wh = [1, 1, 1, a]
+    const cloth = rgb(clothOf(s.box.id).base), l = -w / 2, r = w / 2, f = t / 2, b = -t / 2, over = Math.max(1.2, w * 0.018), wh = [1, 1, 1, a]
     // Where it stands, and what it throws on the ledge and the wall.
     if (u < 0.6) this.quad([...P(l - w * 0.22, y1 - w * 0.2 + (RAISE - 1) * rise, b - 6), ...P(r + w * 0.3, y1 - w * 0.2 + (RAISE - 1) * rise, b - 6), ...P(l - w * 0.22, y1 + w * 0.17 + (RAISE - 1) * rise, f), ...P(r + w * 0.3, y1 + w * 0.17 + (RAISE - 1) * rise, f)], U, 2, 0, 1, [0.05, 0.1, 0.17, 0.5 * a * (1 - u / 0.6) * (1 - 0.35 * rise)])
     this.quad([...P(l - w * 0.1, y0 - h * 0.03, b - 8), ...P(r + w * 0.3, y0 - h * 0.03, b - 8), ...P(l - w * 0.1, y1 + h * 0.1, b - 8), ...P(r + w * 0.3, y1 + h * 0.1, b - 8)], U, 2, 0, 1, [0.05, 0.1, 0.17, 0.34 * a * (1 - 0.7 * u)])
@@ -231,7 +238,7 @@ export class Books {
     const light = (1 - 0.3 * Math.sin(q)) * dim * (1 + 0.06 * rise)
     this.quad([...P(l, y0, f), ...P(X, y0, D), ...P(l, y1, f), ...P(X, y1, D)], back ? [1, 0, 0, 0, 1, 1, 0, 1] : U, 0, back ? this.printed(s.to, 0) : this.printed(s.box, 1), light, wh)
     // A ribbon to keep your place.
-    const rb = rgb(clothOf(s.box.text).ribbon), rx = lerp(r - w * 0.26, l - w * 0.5, turn), rw = clamp(w * 0.07, 4, 11), rl = clamp(w * 0.14, 9, 20) + 4 * rise
+    const rb = rgb(clothOf(s.box.id).ribbon), rx = lerp(r - w * 0.26, l - w * 0.5, turn), rw = clamp(w * 0.07, 4, 11), rl = clamp(w * 0.14, 9, 20) + 4 * rise
     this.quad([...P(rx, y1 - 0.5, f + 0.5), ...P(rx + rw, y1 - 0.5, f + 0.5), ...P(rx, y1 + rl, f + 2 + 6 * (1 - u)), ...P(rx + rw, y1 + rl - rw * 0.7, f + 2 + 6 * (1 - u))], U, 5, 0, 1, [...rb.map((v) => v * dim), a])
   }
 }

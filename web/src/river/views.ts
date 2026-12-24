@@ -4,7 +4,8 @@ import { bound, type Keep } from './binding.ts'
 import { dye } from '../core/look.ts'
 import { showable, timeline } from './groups.ts'
 import type { Group } from './layout.ts'
-import { by, live, narrowed, tab, type Tab, type Way } from './store.ts'
+import { signal } from '@preact/signals'
+import { by, live, narrowed, tab, tell, type Tab, type Way } from './store.ts'
 
 export const WAYS: { id: Way; one: string; all: string }[] = [
   { id: 'year', one: 'year', all: 'All years' },
@@ -18,17 +19,23 @@ const kept: Keep = (it) => !only || only.has(it.id)
 
 /** The books for what's kept. Each gets its color from the whole set, so it's the same book however few pictures are in it. */
 function books(cat: Catalog, way: Way, keep: Keep = kept): Group[] {
-  if (way !== 'year') dye([...new Set(bound(cat, way).map((g) => g.band.split('|').pop()!))])
+  if (way !== 'year') dye([...new Set(bound(cat, way).map((g) => g.band))])
   return bound(cat, way, keep)
 }
 
 /** Everything goes up and comes down in other books. */
 export function bindBy(cat: Catalog, way: Way) {
   const s = live.space!, groups = books(cat, way)
-  if (!groups.length) return
+  if (!groups.length) {
+    tell(way === 'person' ? 'Nobody has been found in these yet.' : `None of these have a ${way} yet.`)
+    s.settle()
+    return false
+  }
+  instead.value = null
   if (tab.value !== 'time') openTab(cat, 'time')
-  if (way === by.value && s.z.to < 0.5) return s.settle()
+  if (way === by.value && s.z.to < 0.5) { s.settle(); return true }
   s.bind(groups, () => { by.value = way })
+  return true
 }
 
 export function openTab(cat: Catalog, t: Tab) {
@@ -37,6 +44,9 @@ export function openTab(cat: Catalog, t: Tab) {
   tab.value = t
   if (page) { if (s.open >= 0) { s.z.set(0); s.show(s.groups, { z: 0, instant: true }) } s.leave(); s.settle() } else if (was !== 'time') s.show(books(cat, by.value), { z: 0, instant: true })
 }
+
+/** When what's kept has no books the way they were, it goes by year. This is how they were, so it can go back. */
+export const instead = signal<Way | null>(null)
 
 /** Which pictures match, without moving any: they light up in the air while you type. */
 export function light(cat: Catalog, keep: Keep | null): number {
@@ -52,7 +62,8 @@ export function bindOnly(cat: Catalog, way: Way, label: string, keep: Keep | nul
   only = keep ? new Set(cat.items.filter((it, i) => showable(it) && keep(it, i)).map((it) => it.id)) : null
   let w = way, groups = books(cat, w)
   if (only && new Set(groups.flatMap((g) => g.items)).size < only.size * 0.6) groups = books(cat, (w = 'year'))
-  live.space!.bind(groups, () => { by.value = w; narrowed.value = only ? { label, count: only.size } : null; live.space!.flock.lit = null })
+  const was = w !== way ? way : null
+  live.space!.bind(groups, () => { by.value = w; narrowed.value = only ? { label, count: only.size } : null; live.space!.flock.lit = null; instead.value = was })
 }
 
 /** What's showing now, laid out again after a change. When its last picture is gone, that's everything. */
@@ -77,6 +88,9 @@ export function narrow(cat: Catalog, label: string, keep: Keep) {
 }
 export function widen(cat: Catalog) {
   only = null
+  const back = instead.value, s = live.space!
+  instead.value = null
+  if (back) return s.bind(books(cat, back), () => { by.value = back; narrowed.value = null; s.flock.lit = null })
   narrowed.value = null
   live.space!.show(books(cat, by.value), { z: 0 })
 }

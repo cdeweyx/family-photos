@@ -96,9 +96,9 @@ describe('binding the same pictures into other books', () => {
   it('by year, every picture has a book', () => expect([...books('year').values()].flat().length).toBe(c.items.length))
   it('puts a picture of two people in the book of whoever is larger in it, and named people first', () => {
     const b = books('person')
-    expect([...b.keys()]).toEqual(['Sam', 'The boy'])
+    expect([...b.keys()]).toEqual(['Sam', 'Who’s this?'])
     expect(b.get('Sam')).toContain(3)
-    expect(b.get('The boy')).not.toContain(3)
+    expect(b.get('Who’s this?')).not.toContain(3)
   })
   it('keeps a place in time order, and only what a search left', () => {
     expect(books('place').get('The lake')).toEqual([0, 1, 2, 9])

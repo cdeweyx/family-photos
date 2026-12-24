@@ -73,7 +73,7 @@ export class Space {
   layouts: Layout[] = []
   /** The river as drawn along the bottom: one line of time. */
   stripL!: ReturnType<typeof thread>
-  stripMarks: { label: string; x: number; w: number }[] = []
+  stripMarks: { id: string; label: string; x: number; w: number }[] = []
   order: Int32Array = new Int32Array(0)
   groupOf: Int32Array
   n: number
@@ -319,7 +319,7 @@ export class Space {
     const [cam] = this.stripBounds(), S = this.stripL.rect
     this.stripMarks = this.bandStart.map((b) => {
       const i = this.order[b.from] * 4, j = this.order[b.to - 1] * 4, x = S[i] - S[i + 2] / 2
-      return { label: b.label, x: x - cam, w: S[j] + S[j + 2] / 2 - x }
+      return { id: b.key, label: b.label, x: x - cam, w: S[j] + S[j + 2] / 2 - x }
     })
     this.onLayout()
   }
@@ -564,7 +564,7 @@ export class Space {
   /** 0 before the first picture is lit, 1 after. */
   get lit() { return this.fadeIn.x }
   private lineView(): LineView {
-    const none: Box = { text: '', x: 0, w: 0, lid: 0, y: 0, h: 0, cap: 0, pad: 0, num: 0 }
+    const none: Box = { id: '', text: '', x: 0, w: 0, lid: 0, y: 0, h: 0, cap: 0, pad: 0, num: 0 }
     const k = Math.min(PHOTO, this.level()), z = this.z.x
     const A = this.layouts[k], B = this.layouts[Math.min(PHOTO, k + 1)]
     const { sx, pa, pb, fa, fb } = this.see
@@ -1391,11 +1391,11 @@ export class Space {
     this.gpu.eye = this.eye
     if (!home) return
     const v = this.lineView(), gone = smooth(0.25, 0.7, this.air.x) * (1 - smooth(0.2, 0.9, clamp(this.z.x, 0, 1))), which = this.bandOfItem[this.pin.i]
-    if (this.stand.size !== v.boxes.length || v.boxes.some((b) => !this.stand.has(b.a.text))) for (const k of [...this.stand.keys()]) if (!v.boxes.some((b) => b.a.text === k)) this.stand.delete(k)
+    if (this.stand.size !== v.boxes.length || v.boxes.some((b) => !this.stand.has(b.a.id))) for (const k of [...this.stand.keys()]) if (!v.boxes.some((b) => b.a.id === k)) this.stand.delete(k)
     this.books = v.boxes.map(({ a, b, rise }, k) => {
       const lid = v.y(a.lid, b.lid), h = v.y(a.y + a.h, b.y + b.h) - lid, x = v.x(a.x, b.x), w = v.size(a.w, b.w)
-      let at = this.stand.get(a.text)
-      if (!at) this.stand.set(a.text, (at = { x, w, top: lid, h, gone: this.air.x > 0.5 || this.morph < 1 || !this.settledOnce ? 0 : 1 }))
+      let at = this.stand.get(a.id)
+      if (!at) this.stand.set(a.id, (at = { x, w, top: lid, h, gone: this.air.x > 0.5 || this.morph < 1 || !this.settledOnce ? 0 : 1 }))
       const e = v.u > 0 || this.reduced || this.layouts[0].width > this.W ? 1 : 1 - Math.exp(-dt * 9)
       at.x += (x - at.x) * e; at.w += (w - at.w) * e; at.h += (h - at.h) * e; at.top += (lid - at.top) * e; at.gone += -at.gone * e
       if (Math.abs(x - at.x) + at.gone > 0.02) this.fading = true

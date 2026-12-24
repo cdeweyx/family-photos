@@ -5,8 +5,8 @@ import { computed, signal } from '@preact/signals'
 import type { Catalog, Item } from '../core/types.ts'
 import { held, type Marble, type Slot } from './glass.ts'
 import { NAME, by, intro, level, live, narrowed, open, searching, tab } from './store.ts'
-import { WAYS, bindBy, bindOnly, light, openTab, widen } from './views.ts'
-import { portrait } from './binding.ts'
+import { WAYS, bindBy, bindOnly, instead, light, openTab, widen } from './views.ts'
+import { placeName, portrait } from './binding.ts'
 import { buildIndex, find } from './find.ts'
 import { nameOf } from './people.ts'
 import { showable } from './groups.ts'
@@ -57,7 +57,7 @@ function wordsOf(cat: Catalog, small: boolean): Word[] {
   /** The best picture nobody else's marble has. A place shows the place, when there's a good one without a face in it. */
   const best = (list: number[], place = false) => { const free = list.filter((i) => !used.has(i)), bare = free.filter((i) => !cat.items[i].face && cat.items[i].k === 'p' && !cat.items[i].dmg); const i = place && bare.length > 2 ? cover(cat.items, bare) : free.length ? cover(cat.items, free) : -1; if (i >= 0) used.add(i); return i }
   const seen = (l: Iterable<string>) => [...l].map((id) => index.get(id)).filter((i): i is number => i !== undefined && showable(cat.items[i]))
-  const book = (l: { label: string; items: string[] }[] | undefined, n: number, kind: number): Word[] => [...(l ?? [])].sort((a, b) => b.items.length - a.items.length).slice(0, n).map((x) => ({ text: x.label.split(',')[0].replace(/ National Park$/, ''), ids: new Set(x.items), item: best(seen(x.items), kind === 2), crop: none, kind }))
+  const book = (l: { label: string; items: string[] }[] | undefined, n: number, kind: number): Word[] => [...(l ?? [])].sort((a, b) => b.items.length - a.items.length).slice(0, n).map((x) => ({ text: (kind === 2 ? placeName(cat, x.label) : x.label).replace(/ National Park$/, ''), ids: new Set(x.items), item: best(seen(x.items), kind === 2), crop: none, kind }))
   const people = [...cat.people].sort((a, b) => Number(!!b.name) - Number(!!a.name) || b.faces.length - a.faces.length)
   const named = people.filter((p) => p.name).length, who = people.slice(0, small ? 3 : Math.max(4, Math.min(6, named))).map((p): Word => {
     const mine = new Set(p.faces.map((f) => f.item)), at = portrait(cat, p, mine), i = at.front ? index.get(at.front)! : best(seen(mine))
@@ -138,6 +138,8 @@ function Bar({ cat }: { cat: Catalog }) {
     clearTimeout(later.current)
     const like = v.trim().toLowerCase()
     s.glass.marbles.forEach((m, i) => { m.on = !like || words[i].text.toLowerCase().includes(like) })
+    place(s.glass.marbles)
+    if (!s.glass.marbles.some((m) => m.on)) document.documentElement.style.setProperty('--also', `${(innerHeight * 0.38).toFixed(0)}px`)
     s.wake()
     if (!like) { setN(-1); return void light(cat, null) }
     later.current = window.setTimeout(() => { const hits = find(index, v, false); setN(light(cat, (_, i) => hits.has(i))) }, 130)
@@ -158,11 +160,11 @@ function Bar({ cat }: { cat: Catalog }) {
     s.glass.hold = null
     if (!g.moved) return
     const b = under(e.clientX), w = WAYS.find((x) => x.id === b.dataset.way)!
-    if (take && w.id !== by.value) { s.glass.chosen = b; bindBy(cat, w.id) } else { s.glass.chosen = main.current!.querySelector('[aria-pressed=true]'); s.settle() }
+    if (take && w.id !== by.value) { s.glass.chosen = b; if (!bindBy(cat, w.id)) s.glass.chosen = main.current!.querySelector('[aria-pressed=true]') } else { s.glass.chosen = main.current!.querySelector('[aria-pressed=true]'); s.settle() }
   }
   const [going, setGoing] = useState<string | null>(null)
   useEffect(() => setGoing(null), [by.value])
-  const choose = (w: typeof WAYS[number]) => { if (grab.current.moved) return void (grab.current.moved = false); setGoing(w.id); bindBy(cat, w.id); if (w.id === by.value) setGoing(null) }
+  const choose = (w: typeof WAYS[number]) => { if (grab.current.moved) return void (grab.current.moved = false); setGoing(bindBy(cat, w.id) && w.id !== by.value ? w.id : null) }
   const at = going ?? by.value
   return (
     <>
@@ -173,7 +175,7 @@ function Bar({ cat }: { cat: Catalog }) {
               <button aria-label={q ? 'Clear' : 'Put them back'} onClick={(e) => { e.preventDefault(); if (q) { type(''); input.current?.focus() } else s.settle() }}><Icon.Close /></button></label>
           : set
             ? <div class="find set" ref={look as never}><button class="what" onClick={() => s.throwUp()} aria-label={`Showing ${set.label}. Look for something else`}><Icon.Search /><span>{set.label}</span></button><button aria-label="Show everything again" onClick={() => widen(cat)}><Icon.Close /></button></div>
-            : <button class="find" ref={look as never} aria-label="Look for someone, somewhere or something" onClick={() => s.throwUp()}><Icon.Search /></button>}
+            : <button class="find" ref={look as never} aria-label="Look for someone, somewhere or something" onClick={() => s.throwUp()}><Icon.Search /><span>Look for anything</span></button>}
         <div class="bar" ref={main as never} role="group" aria-label="Books by"
           onPointerDown={(e) => { if (e.button) return; grab.current = { x: e.clientX, on: true, moved: false, id: e.pointerId } }}
           onPointerMove={(e) => {
@@ -195,6 +197,7 @@ function Bar({ cat }: { cat: Catalog }) {
       </div>
       {asking && <div class="also">
         <p role="status">{n < 0 ? '' : n ? <><b>{n.toLocaleString()}</b> {n === 1 ? 'picture' : 'pictures'}</> : 'Nothing matches that yet'}</p>
+        {n > 0 && took < 0 && <button class="bring" onClick={enter}>Show {n === 1 ? 'it' : 'them'}</button>}
         {n < 0 && <div class="pages"><button onClick={() => openTab(cat, 'people')}>Put names to faces</button><button onClick={() => openTab(cat, 'age')}>Two people at the same age</button></div>}
       </div>}
     </>
@@ -212,6 +215,7 @@ function Ledge({ cat }: { cat: Catalog }) {
   const what = [n && `${n.toLocaleString()} ${n === 1 ? 'picture' : 'pictures'}`, films && (hours > 1 ? `${hours} hours of home movies` : `${films} home ${films === 1 ? 'movie' : 'movies'}`)].filter(Boolean).join(' and ')
   const gap = way === 'year' && !set ? live.space!.groups.filter((g) => g.gap?.wide === 1).map((g) => g.gap!.label) : []
   const lost = set ? set.count - here.length : 0
-  const why = set ? (lost > 0 ? `${lost.toLocaleString()} more match, with no ${way} yet.` : 'The rest float behind.') : { year: '', person: `${rest.toLocaleString()} more float behind, with nobody found in them yet.`, place: `${rest.toLocaleString()} more float behind, with no place yet.`, tradition: `${rest.toLocaleString()} more float behind, outside any tradition.` }[way]
+  const no = { year: '', person: 'nobody found in them', place: 'no place', tradition: 'no tradition' }
+  const why = set ? (instead.value ? `In years, since most have ${no[instead.value]} yet.` : lost > 0 ? `${lost.toLocaleString()} more match, with ${no[way]} yet.` : 'The rest float behind.') : { year: '', person: `${rest.toLocaleString()} more float behind, with nobody found in them yet.`, place: `${rest.toLocaleString()} more float behind, with no place yet.`, tradition: `${rest.toLocaleString()} more float behind, outside any tradition.` }[way]
   return <p class="ledge">{what}{rest > 0 && why && <span>{why}</span>}{gap.length > 0 && <span>Nothing from {gap.join(' or ')} yet.</span>}</p>
 }

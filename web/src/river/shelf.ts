@@ -36,7 +36,7 @@ export class Shelf {
       const m: Face = { x: v.x(a.x, b.x), w: v.size(a.w, b.w), top: v.y(a.lid, b.lid) - 8 * rise, y: v.y(a.y, b.y) - 8 * rise, h: v.size(a.h, b.h), cap: v.size(a.cap, b.cap), pad: v.size(a.pad, b.pad), num: v.size(a.num, b.num), text: a.text }
       this.hits.push(m)
       if (m.x > W + 30 || m.x + m.w < -30 || c.globalAlpha < 0.01) continue
-      const body: Body = { w: m.w, h: m.y + m.h - m.top, text: a.text, far: 0, rise: 0, turned: W < 700 ? 1 : 0, num: m.num, pad: m.pad, cap: m.cap, hole: [m.pad, m.cap, m.w - m.pad * 2, 0] }
+      const body: Body = { w: m.w, h: m.y + m.h - m.top, id: a.id, text: a.text, far: 0, rise: 0, turned: W < 700 ? 1 : 0, num: m.num, pad: m.pad, cap: m.cap, hole: [m.pad, m.cap, m.w - m.pad * 2, 0] }
       c.save()
       c.translate(m.x, m.top)
       album(c, body, dpr)

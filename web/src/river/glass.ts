@@ -31,7 +31,7 @@ uniform sampler2D room, words;
 uniform vec2 view, light;
 uniform vec4 shape[${PIECES}];      // middle and half size of each piece
 uniform float ink[${PIECES}];       // 0 frosted, 1 dark
-uniform vec4 lens; uniform float lensOn;
+uniform vec4 lens; uniform float lensOn, pull;
 uniform vec4 page;                  // where the words sit: left, top, width, height
 uniform float dark, solid, dpr, t;
 float box(vec2 p, vec2 b) { float r = min(b.x, b.y); r = min(r, 34.0); vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
@@ -78,7 +78,7 @@ void main() {
   c = mix(c, deepc, deep);
   // The words are under the glass: larger through the lens, and pulled at its rim.
   if (lensOn > 0.0) {
-    vec2 at = mix(q, lens.xy + (q - lens.xy) / 1.07 - lg * ls * 7.0 * smoothstep(20.0, 37.0, lens.z), inn);
+    vec2 at = mix(q, lens.xy + (q - lens.xy) / 1.07 - lg * ls * pull, inn);
     vec2 u = (at - page.xy) / page.zw;
     if (u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) {
       vec3 a = vec3(texture(words, u - vec2(ls * 0.9 / page.z, 0.0)).a, texture(words, u).a, texture(words, u + vec2(ls * 0.9 / page.z, 0.0)).a);
@@ -321,6 +321,7 @@ export class Glass {
       gl.uniform4fv(body.u('shape'), shape)
       gl.uniform1fv(body.u('ink'), ink)
       gl.uniform4f(body.u('lens'), main.at[0] + L.at[0], main.at[1] + L.at[1], L.at[2] + fast, Math.max(4, L.at[3] - fast * 0.2))
+      gl.uniform1f(body.u('pull'), W < 700 ? 1.2 : 7)
       gl.uniform1f(body.u('lensOn'), main.at[3] > 14 ? smooth(0, 1, L.on) : 0)
       const pw = this.pen.canvas.width / gpu.dpr, ph = this.pen.canvas.height / gpu.dpr
       gl.uniform4f(body.u('page'), main.at[0] - pw / 2, main.at[1] - ph / 2, pw, ph)

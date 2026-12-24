@@ -45,7 +45,7 @@ const pen = document.createElement('canvas').getContext('2d')!
 const measure = (text: string, size: number) => { pen.font = `400 ${size * 1.09}px Goudy, sans-serif`; return pen.measureText(text).width }
 
 function write(s: Space, k: number): HTMLElement {
-  const b = bandsOf(s.groups)[k], cloth = clothOf(b.band.split('|').pop()!)
+  const b = bandsOf(s.groups)[k], cloth = clothOf(b.band)
   const el = document.createElement('div')
   el.className = 'inside-lid'
   el.style.color = cloth.foil
@@ -61,21 +61,19 @@ function write(s: Space, k: number): HTMLElement {
   const list = document.createElement('ul')
   const rows = Math.max(4, listed({ w: s.W, h: s.stageH, pad: 0 }) - Math.ceil(over1 / 23)), two = b.groups.length > rows
   // Two columns have a taller number above them.
-  const room = two ? (rows - 3) * 2 : rows
+  const room = two ? (rows - 3) * 2 : rows, wide = (face.w - face.pad * 2 - (two ? 12 : 0)) / (two ? 2 : 1) - (two ? 14 : 12), size = two ? 15.5 : 16.5
+  // A long title takes two lines. None of them are cut short to fit more in.
+  const lines = (g: typeof good[0]) => (measure(g.label || g.sub || '', size) > wide * 0.97 ? 2 : 1), all = good.reduce((n, g) => n + lines(g), 0)
   // When everything can't fit, the fullest moments are listed.
-  const biggest = new Set([...good].sort((x, y) => y.items.length - x.items.length).slice(0, room - 1))
-  const some = good.length <= room ? good : good.filter((g) => biggest.has(g))
-  list.className = (two ? 'two' : '') + (some.length <= room * 0.8 ? ' airy' : '')
-  const airy = some.length <= room * 0.8 && s.H >= 700 && s.W < 1800
-  el.dataset.size = airy ? '18' : '16.5'
-  const room1 = (face.w - face.pad * 2 - (two ? 12 : 0)) / (two ? 2 : 1) - (two ? 14 : 12)
-  // One size for the whole list: the one its longest line needs, down to where reading gets hard.
-  const base1 = Number(el.dataset.size), long = Math.max(...some.map((g) => measure(g.label || g.sub || '', base1))), size = Math.max(14, Math.min(base1, base1 * room1 / long))
+  let left = room - (two ? 3 : 1)
+  const biggest = new Set([...good].sort((x, y) => y.items.length - x.items.length).filter((g) => (left -= lines(g)) >= 0))
+  const some = all <= room - (two ? 2 : 0) ? good : good.filter((g) => biggest.has(g))
+  list.className = (two ? 'two' : '') + (all <= room * 0.8 ? ' airy' : '')
   list.style.setProperty('--line', `${(size * 1.09).toFixed(1)}px`)
   for (const g of some) {
     const li = document.createElement('li'), a = document.createElement('button')
     a.textContent = g.label || g.sub || ''
-    if (measure(a.textContent, size) > room1) a.title = a.textContent
+    if (measure(a.textContent, size) > wide * 1.9) a.title = a.textContent
     a.onclick = () => { s.onInput(); s.go(g.hero, 2) }
     li.append(a)
     list.append(li)

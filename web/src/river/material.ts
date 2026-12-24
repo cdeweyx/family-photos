@@ -4,7 +4,7 @@ import { clothOf } from '../core/look.ts'
 
 export const INKED = '#152238'
 type C = CanvasRenderingContext2D
-export interface Body { w: number; h: number; text: string; /** The picture's window, from the top left. */ hole: [number, number, number, number]; /** 1 on the shelf, 0 opened. */ far: number; rise: number; turned: number; num: number; pad: number; cap: number }
+export interface Body { w: number; h: number; id: string; text: string; /** The picture's window, from the top left. */ hole: [number, number, number, number]; /** 1 on the shelf, 0 opened. */ far: number; rise: number; turned: number; num: number; pad: number; cap: number }
 
 const tile = (n: number, draw: (c: C, d: ImageData) => void) => { const el = document.createElement('canvas'); el.width = el.height = n; const c = el.getContext('2d')!, d = c.createImageData(n, n); draw(c, d); c.putImageData(d, 0, 0); return el }
 /** Book cloth, close up: threads over and under, none of them quite even. */
@@ -42,7 +42,7 @@ export function year(c: C, text: string, x: number, base: number, cap: number, a
 }
 
 export function album(c: C, b: Body, dpr: number, loose = false) {
-  const { w, h, far, rise } = b, k = clothOf(b.text), r = 2.5, all = c.globalAlpha
+  const { w, h, far, rise } = b, k = clothOf(b.id), r = 2.5, all = c.globalAlpha
   const [hx, hy, hw, hh] = b.hole
   if (!loose) shadow(c, b, r, `rgb(24 40 62 / ${0.34 + rise * 0.06})`, 16 + rise * 14, 3, 7 + rise * 10, dpr)
   // The pages, gilt on the edge, and the back board behind them.
