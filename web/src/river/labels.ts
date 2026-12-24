@@ -13,7 +13,6 @@ export class Labels {
   clear() {
     for (const p of this.pool.values()) p.el.remove()
     this.pool.clear()
-    if (this.tip) this.tip.i = -1
   }
   draw(f: Frame, space: Space) {
     this.n++
@@ -47,41 +46,14 @@ export class Labels {
       p.el.style.opacity = (l.alpha * seen * (space.reduced ? 1 : clamp((this.n - p.born + 1) / 10, 0, 1))).toFixed(3)
       if (l.kind === 'gap') p.el.classList.toggle('tight', l.x1 < 112)
       // In steps, since every new width means drawing the words again.
-      const wide = l.kind === 'gap' ? `${Math.max(56, Math.floor((l.x1 - 16) / 12) * 12)}px` : l.kind === 'moment' ? `${Math.max(space.W < 700 ? 96 : 150, Math.min(420, Math.floor((l.x1 - l.x) / 12) * 12))}px` : ''
+      const wide = l.kind === 'gap' ? `${Math.max(56, Math.floor((l.x1 - 16) / 12) * 12)}px` : l.kind === 'moment' ? `${Math.max(space.W < 700 ? 96 : space.H < 500 ? 84 : 150, Math.min(420, Math.floor((l.x1 - l.x) / 12) * 12))}px` : ''
       if (wide !== p.wide) p.el.style.maxWidth = p.wide = wide
     }
     // The loop rests when nothing moves, so ask for more frames until every line is up.
     if (more) space.wake()
-    this.caption(f)
     for (const [k, p] of this.pool) if (p.seen !== this.n) {
       p.el.remove()
       this.pool.delete(k)
     }
-  }
-  /** What the raised picture is, in words under it. */
-  describe: (i: number) => [string, string] = () => ['', '']
-  private tip: { el: HTMLElement; b: HTMLElement; s: HTMLElement; i: number } | null = null
-  private caption(f: Frame) {
-    const [x, y, w, h, a] = f.raised
-    if (!this.tip) {
-      const el = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span')
-      el.className = 'label tip'
-      el.append(b, s)
-      this.root.append(el)
-      this.tip = { el, b, s, i: -1 }
-    }
-    const { tip } = this
-    tip.el.style.opacity = f.hover < 0 ? '0' : clamp((a - 0.45) / 0.55, 0, 1).toFixed(2)
-    if (f.hover < 0 || a < 0.4) return
-    if (tip.i !== f.hover) {
-      tip.i = f.hover
-      const [title, when] = this.describe(f.hover)
-      tip.b.textContent = title || when
-      tip.s.textContent = title ? when : ''
-    }
-    if (!tip.b.textContent) { tip.el.style.opacity = '0'; return }
-    // Written along the bottom of the raised picture itself, so it never lands on its neighbors.
-    tip.el.style.width = `${w.toFixed(0)}px`
-    tip.el.style.transform = `translate3d(${(x - w / 2).toFixed(1)}px,${(y + h / 2).toFixed(1)}px,0) translateY(-100%)`
   }
 }

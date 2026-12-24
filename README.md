@@ -29,12 +29,10 @@ Only code lives here. The originals stay in their own folder and are never chang
 | Space | Pause or play |
 | `P` | Play |
 | `/` | Look for something |
-| `O` | The original scan |
+| `O` (hold) | The original scan of a restored picture. Pressing and holding the picture does the same |
 | `M` | Sound |
 
 The site only shows. Names, birthdays, dates and stories are added in chat and saved in `library/edits.jsonl` and `library/stories/`. **Those two can't be made again, so back them up.** Only people with a name there appear as people, and birthdays and ages are never shown.
-
-The two other timelines that were tried still open at `/flight.html` and `/projector.html`, in the first look. `docs/directions.md` says why the river won.
 
 ## Rebuilding the library
 

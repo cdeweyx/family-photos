@@ -52,6 +52,10 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
   let track: { t: number; x: number; y: number }[] = []
   let two: { d: number; x: number; y: number } | null = null
   let pull = 0
+  // A restored picture shows its scan for as long as it's held. Moving or a second finger lets go of it, so it's never in the way of a drag or a pinch.
+  let wait = 0, holding = false
+  const release = () => { clearTimeout(wait); if (holding) space.original(false); holding = false }
+  el.addEventListener('contextmenu', (e) => { if (holding) e.preventDefault() })
   el.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return
     any()
@@ -65,8 +69,11 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
       track = [{ t: e.timeStamp, x: e.clientX, y: e.clientY }]
       space.pointer.down = true
       space.setPointer(e.clientX, e.clientY, e.pointerType === 'mouse')
+      release()
+      if (space.restored(space.at(e.clientX, e.clientY))) wait = window.setTimeout(() => { holding = true; space.original(true) }, 260)
     } else if (pts.size === 2) {
       const [a, b] = [...pts.values()]
+      release()
       two = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
       moved = true
       space.pinchStart(two.x, two.y)
@@ -89,6 +96,7 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
     if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) return
     if (!moved) {
       moved = true
+      release()
       document.body.classList.add('dragging')
     }
     track.push({ t: e.timeStamp, x: e.clientX, y: e.clientY })
@@ -106,6 +114,8 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
   })
   const up = (e: PointerEvent) => {
     if (!pts.delete(e.pointerId)) return
+    const held = holding
+    release()
     document.body.classList.remove('dragging')
     if (two) {
       if (pts.size < 2) {
@@ -123,7 +133,7 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
       return
     }
     if (!moved) {
-      if (e.type === 'pointerup') tap(e)
+      if (e.type === 'pointerup' && !held) tap(e)
       return
     }
     const a = track[0], b = track[track.length - 1]

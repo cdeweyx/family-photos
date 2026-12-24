@@ -86,7 +86,7 @@ export class Flock {
     for (let i = 0; i < s.n; i++) {
       if (!s.shown[i]) continue
       const k = i * 4, e = i * EXTRA, m = i * 8, home = s.groupOf[i] >= 0, g = Math.sqrt(clamp(items[i].w / items[i].h, 0.5, 2.4))
-      let x: number, y: number, w: number, hh: number, d: number, rx: number, ry: number, rz: number, haze = 0
+      let x: number, y: number, w: number, hh: number, d: number, rx: number, ry: number, rz: number, haze = 0, soft = 0
       if (home) {
         const b = boxes[s.bandOfItem[i]]
         x = cur[k]; y = cur[k + 1]; w = cur[k + 2]; hh = cur[k + 3]
@@ -122,7 +122,7 @@ export class Flock {
       } else {
         adrift(o, i, this.rank[i], t, W, H, this.spin)
         x = W / 2 + o[0]; y = H * 0.5 + o[1]; w = o[3] * g; hh = o[3] / g; d = o[2]; rx = o[4]; ry = o[5]; rz = o[6]
-        haze = 0.5
+        haze = 0.84; soft = 0.62
         alpha[i] = 1 - smooth(0.15, 0.7, u)
       }
       // The books changed under it: from the place it had to the place it has, up and over.
@@ -180,7 +180,7 @@ export class Flock {
       q = Math.max(0.05, 1 - d / EYE); X = ex + (x - ex) / q; Y = ey + (y - ey) / q
       cur[k] = x; cur[k + 1] = y; cur[k + 2] = w; cur[k + 3] = hh
       this.extra[e] = d; this.extra[e + 1] = rx; this.extra[e + 2] = ry; this.extra[e + 3] = rz
-      this.extra[e + 4] = haze; this.extra[e + 5] = clamp((d - 420) / 460, 0, 1)
+      this.extra[e + 4] = haze; this.extra[e + 5] = Math.max(soft * (1 - up), clamp((d - 420) / 460, 0, 1))
       const S = this.seen
       S[k] = X; S[k + 1] = Y; S[k + 2] = w / q; S[k + 3] = hh / q
       // Ones that will lie under another picture on the page go in under it.

@@ -1,7 +1,6 @@
 // Search over titles, descriptions, places, dates, notes and what people said on tape.
 import type { Catalog } from '../core/types.ts'
 import { dayToDate, yearOf } from '../core/time.ts'
-import { tellsAge } from './groups.ts'
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
 const words = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/['’]s?\b/g, '').match(/[a-z0-9]+/g) ?? []
@@ -40,24 +39,6 @@ export function buildIndex(cat: Catalog): Index {
     }
   })
   return { text, said, years }
-}
-
-/** Why a picture came up, when its title doesn't already say so. */
-export function why(it: Catalog['items'][number], q: string, title = it.name): string {
-  const want = words(q).filter((w) => !SKIP.has(w)).map(stem)
-  const has = (s: string | undefined) => !!s && want.some((w) => words(s).some((x) => stem(x).startsWith(w)))
-  if (!want.length || has(title)) return ''
-  if (has(it.story)) return 'In the story you told'
-  const said = has(it.said) ? around(it.said!, has) : ''
-  const lines = [it.notes?.find((n) => has(n) && !tellsAge(n)), said && `“${said}”`, has(it.cap) && around(it.cap!, has)]
-  return lines.find((l): l is string => !!l && !tellsAge(l)) ?? ''
-}
-/** A few words, starting just before the one that matched, so it's still there when the line is cut short. */
-function around(text: string, has: (s: string) => boolean): string {
-  const list = text.trim().split(/\s+/)
-  const at = list.findIndex(has)
-  const from = at < 3 ? 0 : at - 1, to = Math.min(list.length, from + 8)
-  return `${from ? '…' : ''}${list.slice(from, to).join(' ')}${to < list.length ? '…' : ''}`
 }
 
 const SKIP = new Set(['the', 'a', 'an', 'of', 'in', 'on', 'at', 'and', 'with', 'to', 'from', 'my', 'our'])

@@ -72,7 +72,8 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - A column's large prints stay over their own book, worked out from where you see them and not from where they are.
 - Large prints never cover each other. From the book up, each one clears the last, so nobody loses a face. One with no room goes back in with the small ones.
 - An open cover leaves most of the width to pictures, and the next one always shows at the edge.
-- A book's list sits on even rows, opens up when there's room, and a second line is indented.
+- On a phone held sideways there's one row of pictures, as tall as the room allows, and an open picture runs nearly to the bottom.
+- The tabs along the bottom always say their year. Where four numbers don't fit, all of them use the last two, and the one you're at says the whole year.
 - Words wait for the pictures they're about to land.
 
 ## Patterns
@@ -86,12 +87,13 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
   - *In a book* the bar flies up and becomes the way back. With a picture filling the screen it's the way out.
 - **Words on glass** stay at 4.5:1 or better over the busiest pictures. The glass takes on more navy or more white as it needs to. With reduced transparency it's nearly solid.
 - **Nothing gets lost on the way down.** When most of what matched has no book that way, it lands by year instead.
-- **Loose prints.** A picture with no book in this set (nobody's face in it, or a search left it out) isn't hidden. It drifts, pale, behind the rest.
+- **Loose prints.** A picture with no book in this set (nobody's face in it, or a search left it out) isn't hidden. It drifts far behind the rest, nearly the color of the wall and out of focus, so it reads as depth.
 - **Who's shown as a person.** Only people the family has named, anywhere: albums, marbles, search, and what a screen reader says. Other faces stay in the data and are never shown, not even as a description.
 - **Whose book.** A picture with several people goes to the named person with the largest face. A face with no name never wins. A picture with nobody named in it stays with the loose prints.
 - **Whose face.** The cover and the marble use a clear look at someone with room on both sides of them, so nobody's cut off by the window.
-- **No birth dates or ages, anywhere.** They're saved for the computer to use and never shown. A title drops the number: "Sam's 4th birthday" reads "Sam's birthday", with only its year under it. Nothing on the site asks for one. The Birthdays album is fine, since it's parties.
-- **An open book.** The cover swings open and becomes the panel on the left, with what's in it as a list. The pictures land beside it, the cover print first and largest.
+- **No birth dates or ages, anywhere.** They're saved for the computer to use and never shown. A title drops the number: "Sam's 4th birthday" reads "Sam's birthday". Nothing on the site asks for one. The Birthdays album is fine, since it's parties.
+- **An open book.** The cover swings open and stands at the left with only its name on it. The pictures land beside it, the cover print first and largest, each with its title under it and no date.
+- **The original scan.** Press and hold a restored picture and it shows as it was scanned, until you let go. Moving or a second finger lets go of it, so it never gets in the way of a drag or a pinch.
 - **A click on the open picture fills the screen with it,** with a way out always showing, however far in you are.
 - **One picture.** As large as the room allows, with the way back, the one before, the one after, and a film's own controls. No words.
 - **The way back** is one piece of glass beside the name (at the top right on a phone), and says where it goes: "All years", "Back to Christmas". On a phone it's just the album's name.
@@ -104,7 +106,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **The hand moves air.** Prints near the pointer open out and face you, and a quick move carries them a little.
 - **One swipe turns one picture,** however hard it was.
 - **Opening a picture:** 0.45 to 0.95 s, depending on how far there is to go. Escape goes back to the same place.
-- **Play:** a slow push in on each picture, under 5% in all. The one place that's dark, and it fades in and out over most of a second. A new year begins with the front of its album rising over everything, then lifting away. Its title sits inside the picture or beside it, never across the edge, and leaves after five seconds.
+- **Play:** a slow push in on each picture, under 5% in all. The one place that's dark, and it fades in and out over most of a second. A new year begins with the front of its album rising over everything, then lifting away. No titles and no dates. What's said in a film is written under it, since old tape is hard to hear.
 - **At rest** the columns turn very slowly, and stop after 45 seconds with nobody there. With reduced motion nothing drifts, and moves are immediate.
 
 ## Sound

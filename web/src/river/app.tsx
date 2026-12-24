@@ -6,7 +6,6 @@ import { listen } from './input.ts'
 import { timeline, titleOf, when } from './groups.ts'
 import { Labels } from './labels.ts'
 import { Shelf } from './shelf.ts'
-import { Contents, type ContentsHandle } from './contents.tsx'
 import { Name } from './mark.tsx'
 import { Strip, type StripHandle } from './strip.tsx'
 import { wake } from './sound.ts'
@@ -15,10 +14,9 @@ import { SearchBox } from './search.tsx'
 import { WAYS, current, everythingBack, widen } from './views.ts'
 import { Dock, choosing, seek, up, useGlass } from './dock.tsx'
 import { Show } from './show.tsx'
-import { why } from './find.ts'
 import { next, pause, play, show, stop as stopShow } from './play.ts'
 import { listenIn } from './said.ts'
-import { before, by, cat as shown, center, chrome, full, level, live, muted, narrowed, open, playing, query, ready, searching, tell, toast } from './store.ts'
+import { by, cat as shown, center, chrome, full, level, live, muted, narrowed, open, playing, query, ready, searching, tell, toast } from './store.ts'
 import * as Icon from './icons.tsx'
 
 export function App() {
@@ -26,7 +24,6 @@ export function App() {
   const stage = useRef<HTMLDivElement>(null)
   const labels = useRef<HTMLDivElement>(null)
   const front = useRef<HTMLCanvasElement>(null)
-  const contents = useRef<ContentsHandle | null>(null)
   const strip = useRef<StripHandle | null>(null)
   const words = useRef<Labels | null>(null)
   const edges = useRef<HTMLDivElement>(null)
@@ -45,7 +42,6 @@ export function App() {
     const lab = new Labels(labels.current!)
     const shelf = new Shelf(front.current!)
     space.onNumber = (x, y) => shelf.at(x, y)
-    lab.describe = (i) => { const it = space.items[i]; if (space.z.x > 0.8 && !(narrowed.value && query.value)) return ['', '']; const title = titleOf(space.cat, it, i); return [title, (narrowed.value && query.value && why(it, query.value, title)) || when(title, it.d, it.conf)] }
     let idle = 0
     const rest = (reach: boolean) => {
       clearTimeout(idle)
@@ -54,11 +50,11 @@ export function App() {
       if (!chrome.value && (reach || level.value <= 4.2)) chrome.value = true
       idle = window.setTimeout(() => {
         // Once your hands are still, there's only the picture.
-        if (open.value >= 0 && (innerWidth >= 700 || level.value > 4.2) && !before.value && !show.value && !searching.value && !document.activeElement?.closest('.one, .top') && !(HOVERS && document.querySelector('.one :hover, .top > :hover'))) chrome.value = false
+        if (open.value >= 0 && (innerWidth >= 700 || level.value > 4.2) && !show.value && !searching.value && !document.activeElement?.closest('.one, .top') && !(HOVERS && document.querySelector('.one :hover, .top > :hover'))) chrome.value = false
       }, level.value > 4.2 ? 1300 : 5200)
     }
     space.onAir = (on, ask) => { up.value = on; choosing.value = on && ask }
-    space.onLayout = () => { strip.current?.layout(); contents.current?.layout() }
+    space.onLayout = () => strip.current?.layout()
     space.onFrame = (f: Frame) => {
       const was = level.value
       level.value = Math.round(f.z * 4) / 4
@@ -68,7 +64,6 @@ export function App() {
       if (was < 0.75 && level.value >= 0.75) searching.value = false
       if (f.center !== center.value) center.value = f.center
       shelf.draw(f, space)
-      contents.current?.draw(f, shelf.hits)
       lab.draw(f, space)
       strip.current?.draw(f)
       const [left, right] = space.more
@@ -77,7 +72,6 @@ export function App() {
     }
     space.onOpen = (i) => {
       open.value = i
-      before.value = false
       // The search did its job once you've opened something it found.
       if (i >= 0) searching.value = false
       else full.value = false
@@ -146,7 +140,6 @@ export function App() {
         <canvas ref={front} class="front" aria-hidden="true" />
         <div class="labels" ref={labels} aria-hidden="true" />
       </div>
-      <Contents cat={cat} handle={contents} />
       <div class="top">
         <Name onClick={() => goHome(cat)} />
         <WayBack />
@@ -212,7 +205,7 @@ function keys(e: KeyboardEvent): boolean {
   if (s.open >= 0) {
     if (e.key === ' ' && s.video) { togglePlay(); return true }
     if (e.key === 'm') { toggleMute(); return true }
-    if (e.key === 'o') { s.toggleBefore(); before.value = s.showBefore; return true }
+    if (e.key === 'o') { s.original(true); addEventListener('keyup', () => s.original(false), { once: true }); return true }
   }
   return false
 }

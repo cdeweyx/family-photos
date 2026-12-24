@@ -8,6 +8,13 @@ import { clothOf } from '../core/look.ts'
 import type { Space, Frame } from './space.ts'
 import { live } from './store.ts'
 
+interface Mark { id: string; label: string; x: number; w: number }
+/** What fits on a tab. A year can be its last two numbers, as people say it. A name is whole or not there. */
+const YEAR = /^\d{4}$/
+const brief = (m: Mark, tight: boolean) => (YEAR.test(m.label) ? (!tight ? m.label : m.w > 15 ? m.label.slice(2) : '') : m.w >= m.label.length * 7.5 + 6 ? m.label : '')
+/** The tab you're at always says its whole name, over its neighbors if it has to. */
+const wide = (m: Mark, tight: boolean) => { if (brief(m, tight) === m.label) return {}; const w = YEAR.test(m.label) ? 38 : Math.min(innerWidth - 24, m.label.length * 8 + 16), x = clamp(m.x + m.w / 2 - w / 2, 12, innerWidth - 12 - w); return { '--hx': `${x.toFixed(1)}px`, '--hw': `${w.toFixed(1)}px` } }
+
 export interface StripHandle { draw(f: Frame): void; layout(): void }
 
 export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripHandle | null } }) {
@@ -58,6 +65,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
     const half = 78
     bubble.current!.style.transform = `translate3d(${clamp(e.clientX, half + 12, innerWidth - half - 12)}px,0,0)`
   }
+  const tight = marks.some((m) => m.w < 36)
   const it = at === null ? null : cat.items[at]
   return (
     <div class="strip" ref={root} role="slider" tabIndex={0} aria-label="Move through time" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}
@@ -89,7 +97,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         s.travel(s.groups[g].hero)
       }}>
       <div class="strip-window" ref={win} />
-      <div class="strip-years" ref={years}>{marks.map((m) => { const c = clothOf(m.id); return <span key={m.id + m.x} class={m.w < Math.max(40, m.label.length * 7.5) ? 'slim' : ''} data-a={m.x} data-b={m.x + m.w} style={{ transform: `translateX(${m.x.toFixed(1)}px)`, width: `${m.w.toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil }}><i>{/^\d{4}$/.test(m.label) ? (m.w > 37 ? m.label : m.w > 15 ? m.label.slice(2) : '') : m.w > 44 ? m.label : ''}</i></span> })}</div>
+      <div class="strip-years" ref={years}>{marks.map((m) => { const c = clothOf(m.id); return <span key={m.id + m.x} data-a={m.x} data-b={m.x + m.w} style={{ '--x': `${m.x.toFixed(1)}px`, '--w': `${m.w.toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil, ...wide(m, tight) }}><i>{brief(m, tight)}</i><b>{m.label}</b></span> })}</div>
       <div class={'strip-bubble' + (it ? ' on' : '')} ref={bubble}>
         {it && <div><img src={mediaUrl(it, 's')} alt="" style={it.rot ? { transform: `rotate(${it.rot}deg)` } : undefined} /><b>{when(titleOf(cat, it, cat.items.indexOf(it)), it.d, it.conf)}</b></div>}
       </div>

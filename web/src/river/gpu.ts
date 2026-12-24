@@ -212,7 +212,7 @@ in vec2 q;
 flat in vec4 vPic, vTex, vFilm, vLook, vMore;
 flat in vec2 size;
 uniform sampler2D now, before;
-uniform vec4 mixes;  // now's mix, has before, wipe 0..1, lines in the frame when it needs combing out
+uniform vec4 mixes;  // now's mix, how much of the scan as it was, nothing, lines in the frame when it needs combing out
 uniform float dpr;
 out vec4 o;
 float box(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
@@ -236,14 +236,7 @@ void main() {
   if (cover <= 0.0) discard;
   vec2 uv = mix(vMore.xy, 1.0 - vMore.zw, clamp(q / size + 0.5, 0.0, 1.0));
   vec4 c = vec4(film(uv), 1.0) * mixes.x;
-  if (mixes.y > 0.0) {
-    // Left of the line is how it was scanned, right of it is restored.
-    float x = (uv.x - mixes.z) * size.x;
-    float side = clamp(0.5 - x * dpr, 0.0, 1.0);
-    c = mix(c, vec4(texture(before, uv).rgb, 1.0), side * mixes.y);
-    float line = clamp(1.0 - abs(x) / 0.75, 0.0, 1.0) * step(0.002, mixes.z) * step(mixes.z, 0.998);
-    c.rgb = mix(c.rgb, vec3(1.0), line * 0.9 * mixes.y);
-  }
+  if (mixes.y > 0.0) c = mix(c, vec4(texture(before, uv).rgb, 1.0), mixes.y);
   c.rgb *= vLook.y;
   o = c * cover * vPic.w;
 }`
@@ -400,7 +393,7 @@ export class Gpu {
     gl.uniform1f(matte.u('dpr'), this.dpr)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from)
   }
-  one(index: number, now: Solo, nowMix: number, before: Solo | null, beforeMix: number, wipe: number, lines = 0) {
+  one(index: number, now: Solo, nowMix: number, before: Solo | null = null, beforeMix = 0, lines = 0) {
     const { gl, solo } = this
     this.send(index, index + 1)
     this.point(index)
@@ -410,7 +403,7 @@ export class Gpu {
     gl.uniform1f(solo.u('reach'), EYE)
     gl.uniform1f(solo.u('grow'), 0)
     gl.uniform1f(solo.u('dpr'), this.dpr)
-    gl.uniform4f(solo.u('mixes'), nowMix, before ? beforeMix : 0, wipe, lines)
+    gl.uniform4f(solo.u('mixes'), nowMix, before ? beforeMix : 0, 0, lines)
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_2D, (before ?? now).tex)
     gl.activeTexture(gl.TEXTURE0)

@@ -27,8 +27,6 @@ export const query = signal('')
 export const narrowed = signal<{ label: string; count: number } | null>(null)
 export const muted = signal(localStorage.getItem('muted') === '1')
 export const playing = signal(false)
-/** The scan as it is today, instead of the restored picture. */
-export const before = signal(false)
 export const said = signal('')
 export const toast = signal('')
 
