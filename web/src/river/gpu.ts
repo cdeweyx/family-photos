@@ -24,7 +24,7 @@ flat out vec2 size;
 flat out float vScale;
 void main() {
   vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
-  float pad = grow > 0.0 ? grow : 1.0 + air.z + air.w * 14.0 + air.y * 8.0;
+  float pad = grow > 0.0 ? grow : 1.0 + air.z + (air.w > 0.0 ? 5.0 + air.w * 26.0 : 0.0) + air.y * 8.0;
   vec2 half_ = rect.zw * 0.5 + pad;
   q = (c * 2.0 - 1.0) * half_;
   size = rect.zw;
@@ -67,14 +67,17 @@ void main() {
   float sharp = dpr * vScale / (1.0 + vAir.y * 9.0 * dpr * vScale);
   float d = box(q, size * 0.5 + vAir.z, r);
   float cover = clamp(0.5 - d * sharp, 0.0, 1.0);
-  float soft = vAir.w > 0.0 ? vAir.w * 0.3 * exp(-pow(max(box(q - vec2(1.5, 4.0), size * 0.5 + vAir.z, r + 1.0), 0.0) / (3.0 + 8.0 * vAir.w), 2.0) * 1.4) * (1.0 - cover) : 0.0;
+  // One light, high on the left. What it throws falls down and to the right, farther and softer the higher the print is.
+  float blur = 2.0 + 13.0 * vAir.w, s = max(box(q - vec2(0.8, 1.7) * (0.8 + 4.4 * vAir.w), size * 0.5 + vAir.z, r + 1.0) + blur * 0.35, 0.0) / blur;
+  float soft = vAir.w > 0.0 ? (0.16 + 0.14 * vAir.w) * exp(-s * s * 2.2) * (1.0 - cover) : 0.0;
   if (cover <= 0.0 && soft <= 0.004) discard;
   float dull = vAir.y * 4.5;
   vec2 st = clamp(q / size + 0.5, 0.0, 1.0);
   // Crop to fill, around the part people look at.
-  float ra = size.x / size.y, ia = vPic.x;
+  vec2 span = 1.0 - vMore.xy - vMore.zw;
+  float ra = size.x / size.y, ia = vPic.x * span.x / span.y;
   vec2 vis = ra > ia ? vec2(1.0, ia / ra) : vec2(ra / ia, 1.0);
-  vec2 at = clamp(vPic.yz - vis * 0.5, vec2(0.0), 1.0 - vis);
+  vec2 at = clamp((vPic.yz - vMore.xy) / span - vis * 0.5, vec2(0.0), 1.0 - vis);
   vec2 uv = mix(vMore.xy, 1.0 - vMore.zw, mix(st, at + st * vis, vLook.w));
 
   float n = vFilm.w;
@@ -129,7 +132,8 @@ void main() {
   vec2 h = size * 0.5;
   float d = box(q, h, r);
   // It lies on the table, so it throws a small soft shadow, down and a little to the right.
-  float far = clamp(g * 0.034, 3.0, 15.0);
+  // On top of another print it's a hair off the paper, so its shadow is a hair wide.
+  float far = vMore.y > 0.5 ? 2.2 : clamp(g * 0.034, 3.0, 15.0);
   float s = box(q - vec2(far * 0.25, far * 0.6), h, r);
   float shade = 0.17 * exp(-pow(max(s + far * 0.4, 0.0) / far, 2.0)) + 0.13 * on(d - 0.6);
   vec2 w = q - vPic.xy, wh = vPic.zw * 0.5;
@@ -368,14 +372,14 @@ export class Gpu {
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from)
   }
   /** Adds a holder to the list. `win` is where the picture's middle is from its own, and how large. */
-  mat(x: number, y: number, w: number, h: number, win: [number, number, number, number], a: number[], b: number[], kind: number, g: number, alpha: number, light: number, wide: boolean) {
+  mat(x: number, y: number, w: number, h: number, win: [number, number, number, number], a: number[], b: number[], kind: number, g: number, alpha: number, light: number, wide: boolean, lies = false) {
     const o = this.count++ * FLOATS, d = this.data
     d[o] = x; d[o + 1] = y; d[o + 2] = w; d[o + 3] = h
     d[o + 4] = win[0]; d[o + 5] = win[1]; d[o + 6] = win[2]; d[o + 7] = win[3]
     d[o + 8] = a[0]; d[o + 9] = a[1]; d[o + 10] = a[2]; d[o + 11] = kind
     d[o + 12] = b[0]; d[o + 13] = b[1]; d[o + 14] = b[2]; d[o + 15] = 0
     d[o + 16] = 0; d[o + 17] = light; d[o + 18] = alpha; d[o + 19] = g
-    d[o + 20] = wide ? 1 : 0; d[o + 21] = d[o + 22] = d[o + 23] = 0
+    d[o + 20] = wide ? 1 : 0; d[o + 21] = lies ? 1 : 0; d[o + 22] = d[o + 23] = 0
     for (let k = 24; k < 32; k++) d[o + k] = 0
   }
   mats(from: number, to: number) {
@@ -387,7 +391,7 @@ export class Gpu {
     gl.uniform2f(matte.u('view'), this.cssW, this.cssH)
     gl.uniform2f(matte.u('eye'), this.eye[0], this.eye[1])
     gl.uniform1f(matte.u('reach'), EYE)
-    gl.uniform1f(matte.u('grow'), 26)
+    gl.uniform1f(matte.u('grow'), 44)
     gl.uniform1f(matte.u('dpr'), this.dpr)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from)
   }

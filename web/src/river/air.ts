@@ -40,11 +40,13 @@ export const turnOf = (all: number, i: number, rank: number) => { const late = r
 
 /** The shape a book's pictures rise in: close together where they leave it, wider and looser as they climb, a few strays at the top. */
 export function plume(k: number, n: number, sw: number, tall: number) {
-  const f = (k + 0.5) / n, y = 0.035 + 0.965 * Math.pow(f, 1.16)
-  const r = sw * 0.5 * (0.3 + 0.78 * smooth(0, 0.42, y) - 0.2 * smooth(0.72, 1, y)), a = k * 2.399963
-  const out = Math.pow(rnd(k, 31), 0.62)
+  // Close together at the bottom, and fewer and fewer toward the top, so it ends like smoke and not like a wall.
+  const f = (k + 0.5) / n, y = 0.035 + 0.965 * (1 - Math.pow(1 - f, 0.66))
+  const r = sw * 0.5 * (0.32 + 0.72 * smooth(0, 0.4, y) - 0.34 * smooth(0.55, 1, y)), a = k * 2.399963
+  // Most of them near the middle, a few well out: no straight edge down either side.
+  const out = Math.sqrt(-Math.log(1 - rnd(k, 31) * 0.955)) * 0.72
   // The whole column leans one way and then the other as it goes up.
-  return { x: Math.cos(a) * r * out, y: -tall * (y + (rnd(k, 32) - 0.5) * 0.03), z: Math.sin(a) * r * 1.7 * out, r }
+  return { x: Math.cos(a) * r * out, y: -tall * (y + (rnd(k, 32) - 0.5) * 0.03), z: Math.sin(a) * r * 1.5 * Math.min(1, out), r }
 }
 export const mix = lerp
 export { smooth }

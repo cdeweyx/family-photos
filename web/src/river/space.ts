@@ -1374,9 +1374,9 @@ export class Space {
         for (const v of set) {
           // A moment with more in it lies on a small stack.
           const i = pts[v * 6], n = pile > 0.01 && this.layouts[1].alpha[i] > 0.5 ? this.groups[this.groupOf[i]]?.items.length ?? 0 : 0
-          if (n > 6) this.mat(v * 6, held * pile, 11, 0.84)
-          if (n > 2) this.mat(v * 6, held * pile, 5.5, 0.92)
-          this.mat(v * 6, held)
+          if (n > 6) this.mat(v * 6, held * pile, 9, 0.95)
+          if (n > 2) this.mat(v * 6, held * pile, 4.5, 0.975, n > 6)
+          this.mat(v * 6, held, 0, 1, n > 2)
         }
         gpu.mats(m, gpu.count)
       }
@@ -1441,12 +1441,12 @@ export class Space {
     return [f(0), f(1), f(2)]
   }
   /** The white paper a picture is printed on. */
-  private mat(p: number, held: number, off = 0, dim = 1) {
+  private mat(p: number, held: number, off = 0, dim = 1, lies = false) {
     const { gpu, vis: v } = this, i = v[p], it = this.items[i]
     const x = v[p + 1] + off, y = v[p + 2] + off * 0.9, w = v[p + 3], h = v[p + 4]
     const g = Math.sqrt(w * h), [l, t, r, b] = rim(it).map((q) => q * g)
     gpu.mat(x + (r - l) / 2, y + (b - t) / 2, w + l + r, h + t + b, [x - (x + (r - l) / 2), y - (y + (b - t) / 2), off ? 0 : w, off ? 0 : h],
-      CARD, CARD, KIND_PRINT, g, v[p + 5] * held * this.fadeIn.x * (1 - this.bare), dim * (1 - 0.14 * this.dusk - 0.4 * this.alone), w >= h)
+      CARD, CARD, KIND_PRINT, g, v[p + 5] * held * this.fadeIn.x * (1 - this.bare), dim * (1 - 0.14 * this.dusk - 0.4 * this.alone), w >= h, lies)
   }
   private coverOf(b: { from: number; to: number }) { return frontOf(this.items, [this.groups[this.groupOf[this.order[b.from]]]], Array.from(this.order.subarray(b.from, b.to))) }
   /** The name on the book a picture's in. */
@@ -1506,7 +1506,11 @@ export class Space {
       const e = i * EXTRA, x = this.flock.extra
       for (let q = 0; q < EXTRA; q++) d[o + 24 + q] = x[e + q]
       const crop = this.front[i] ? this.crops.get(i) : undefined, inn = (1 - smooth(0.05, 0.6, this.z.x)) * (1 - smooth(0.1, 0.9, this.air.x))
-      if (crop && inn > 0.001) for (let q = 0; q < 4; q++) d[o + 20 + q] = crop[q] * inn
+      if (crop && inn > 0.001) {
+        // Someone's own book is about them, so the window looks at the middle of the crop, wherever the picture's own middle is.
+        for (let q = 0; q < 4; q++) d[o + 20 + q] = crop[q] * inn
+        d[o + 5] = lerp(d[o + 5], (1 + crop[0] - crop[2]) / 2, inn); d[o + 6] = lerp(d[o + 6], (1 + crop[1] - crop[3]) / 2, inn)
+      }
       d[o + 30] = Math.max(0.9, 0.028 * Math.sqrt(pts[p + 3] * pts[p + 4]))
       d[o + 31] = this.front[i] && this.z.x < 0.04 && this.air.x < 0.02 ? 0 : lerp(this.layouts[0].lead![i] ? 0.75 : 0.22, 1.7, this.lift[i]) * (1 - 0.6 * this.night.x)
     }
@@ -1714,8 +1718,8 @@ export class Space {
       const held = this.hover >= 0 && Math.abs(cur[this.hover * 4] - (x0 + x1) / 2) < 104 + (x1 - x0) / 2 ? 1 - this.lens.x : 1
       labels.push({ key: 'g' + a.key, x: (x0 + x1) / 2, x1: x1 - x0, y: this.midY, text: gap.label, sub: gap.sub, alpha: gapA * held, kind: 'gap', index: o[a.to - 1] })
     }
-    // Words stay with their picture, so they step aside while the pictures trade places.
-    const momA = smooth(0.6, 0.95, z) * (1 - smooth(3.3, 3.8, z)) * (1 - smooth(0.05, 0.22, Math.abs(z - Math.round(z))))
+    // Words stay with their picture, so they step aside while the pictures trade places, and come back once those have landed.
+    const momA = smooth(0.6, 0.95, z) * (1 - smooth(3.3, 3.8, z)) * (1 - smooth(0.004, 0.05, Math.abs(z - Math.round(z))))
     if (momA > 0.01) {
       const wa = v.a.words ?? v.b.words!, wb = v.b.words ?? wa
       this.groups.forEach((g, n) => {

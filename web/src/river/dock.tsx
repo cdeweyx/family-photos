@@ -70,7 +70,7 @@ function wordsOf(cat: Catalog, small: boolean): Word[] {
 }
 /** Rows that fill the middle of the wheel: people, then what everyone does every year, then where. */
 function seats(words: Word[], W: number, H: number) {
-  const small = W < 700, r = small ? Math.min(39, W * 0.1) : Math.min(68, Math.max(38, Math.min(W * 0.036, H * 0.06))), dx = r * 2 + (small ? 27 : 34), dy = r * 2 + (small ? 40 : 50)
+  const small = W < 700, r = small ? Math.min(39, W * 0.1) : Math.min(68, Math.max(38, Math.min(W * 0.036, H * 0.06))), dx = r * 2 + (small ? 27 : 46), dy = r * 2 + (small ? 40 : 54)
   const kinds = [0, 1, 2].map((k) => words.filter((w) => w.kind === k).length), rows = small ? kinds.flatMap((n) => (n > 3 ? [3, n - 3] : [n])) : kinds, out: { x: number; y: number; r: number }[] = []
   const use = rows.filter(Boolean)
   use.forEach((k, j) => { for (let i = 0; i < k; i++) out.push({ x: W / 2 + (i - (k - 1) / 2) * dx, y: H * (small ? 0.41 : 0.435) + (j - (use.length - 1) / 2) * dy - 8, r }) })
@@ -92,7 +92,7 @@ function Bar({ cat }: { cat: Catalog }) {
     list.forEach((m, i) => { Object.assign(m, at[i]); if (i === k) { m.x = innerWidth / 2; m.y = innerHeight * 0.43; m.r = at[i].r * 1.9 } })
     const l = Math.min(...at.map((a) => a.x - a.r)), r = Math.max(...at.map((a) => a.x + a.r)), t = Math.min(...at.map((a) => a.y - a.r)), b = Math.max(...at.map((a) => a.y + a.r))
     s.flock.hole = k >= 0 ? [innerWidth / 2, innerHeight * 0.45, at[0].r * 3.2, at[0].r * 3] : [(l + r) / 2, (t + b) / 2 + 40, (r - l) / 2 + 30, (b - t) / 2 + 66]
-    document.documentElement.style.setProperty('--also', `${(k >= 0 ? innerHeight * 0.43 + at[0].r * 1.9 + 38 : b + 46).toFixed(0)}px`)
+    document.documentElement.style.setProperty('--also', `${(k >= 0 ? innerHeight * 0.43 + at[0].r * 1.9 + 38 : b + 52).toFixed(0)}px`)
   }
   useEffect(() => {
     if (!asking) {
@@ -214,10 +214,10 @@ function Ledge({ cat }: { cat: Catalog }) {
   let n = 0, sec = 0, films = 0
   for (const i of here) { const it = cat.items[i]; if (it.k === 's') { sec += it.b! - it.a!; films++ } else n++ }
   const hours = Math.round(sec / 3600), rest = all.filter((it) => it.k !== 's').length - n, more = `The other ${rest.toLocaleString()} float behind`
-  const what = [n && `${n.toLocaleString()} ${n === 1 ? 'picture' : 'pictures'}`, films && (hours > 1 ? `${hours} hours of home movies` : `${films} home ${films === 1 ? 'movie' : 'movies'}`)].filter(Boolean).join(' and ')
+  const what = [n && `${n.toLocaleString()} ${n === 1 ? 'picture' : 'pictures'}`, films && (hours > 1 ? `${hours} hours of home movies` : `${films} home ${films === 1 ? 'movie' : 'movies'}`)].filter(Boolean) as string[]
   const gap = way === 'year' && !set ? live.space!.groups.filter((g) => g.gap?.wide === 1).map((g) => g.gap!.label) : []
   const lost = set ? set.count - here.length : 0
   const no = { year: '', person: 'nobody found in them', place: 'no place', tradition: 'no tradition' }
   const why = set ? (instead.value ? 'Shown by year, so you see every one.' : lost > 0 ? `${lost.toLocaleString()} more match, with ${no[way]} yet.` : 'The rest float behind.') : { year: '', person: `${more}, with nobody found in them yet.`, place: `${more}, with no place yet.`, tradition: `${more}, outside any tradition.` }[way]
-  return <p class="ledge">{what}{rest > 0 && why && <span>{why}</span>}{gap.length > 0 && <span>Nothing from {gap.join(' or ')} yet.</span>}</p>
+  return <p class="ledge"><b><i>{what.join(' and ').replace(/ and .*/, what.length > 1 ? ' and' : '')}</i> {what[1] && <i>{what[1]}</i>}</b>{rest > 0 && why && <span>{why}</span>}{gap.length > 0 && <span>Nothing from {gap.join(' or ')} yet.</span>}</p>
 }

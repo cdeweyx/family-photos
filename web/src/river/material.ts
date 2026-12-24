@@ -42,7 +42,7 @@ export function year(c: C, text: string, x: number, base: number, cap: number, a
 }
 
 export function album(c: C, b: Body, dpr: number, loose = false) {
-  const { w, h, far, rise } = b, k = clothOf(b.id), r = 2.5, all = c.globalAlpha
+  const { w, h, far, rise } = b, k = clothOf(b.id), r = loose ? 0 : 2.5, all = c.globalAlpha
   const [hx, hy, hw, hh] = b.hole
   if (!loose) shadow(c, b, r, `rgb(24 40 62 / ${0.34 + rise * 0.06})`, 16 + rise * 14, 3, 7 + rise * 10, dpr)
   // The pages, gilt on the edge, and the back board behind them.

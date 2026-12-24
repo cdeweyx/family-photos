@@ -38,6 +38,7 @@ void main() {
   if (kind == 3) k.rgb *= 1.0 - 0.2 * exp(-at.x * 9.0);
   // A plain face that fades from top to bottom.
   if (kind == 4) k.a *= 1.0 - at.y;
+  if (kind == 6) { k.a *= smoothstep(0.0, 0.1, at.y); k.rgb *= mix(vec3(1.0), vec3(0.885, 0.905, 0.925), smoothstep(0.1, 0.95, at.y)); }
   k.rgb *= light;
   o = vec4(k.rgb * k.a, k.a);
 }`
@@ -51,8 +52,6 @@ void main() {
   vec2 d = (p - vec2(0.5, 0.62)) * vec2(mood.w, 1.0);
   float glow = exp(-dot(d, d) * 2.6);
   vec3 lit = ground + mix(vec3(0.05, 0.045, 0.04) * (glow * 1.5 - 0.5), vec3(0.10, 0.145, 0.21) * glow - 0.012, mood.y) * mood.x;
-  // Under the ledge the wall is a little darker.
-  lit -= (1.0 - mood.y) * mood.x * 0.035 * smoothstep(mood.z, mood.z - 0.05, p.y);
   o = vec4(lit + (hash(gl_FragCoord.xy) - 0.5) / 200.0, 1.0);
 }`
 
@@ -175,10 +174,9 @@ export class Books {
     this.n = 0
     const dim = 1 - 0.12 * dusk, U = [0, 0, 1, 0, 0, 1, 1, 1], ledge = clamp(1 - Math.max(...list.map((s) => s.u), 0) * 2.4, 0, 1) * (1 - air)
     if (ledge > 0.01) {
-      const y = floor, x0 = -400, x1 = view[0] + 400, w = dusk > 0.5 ? [0.16, 0.23, 0.33] : [1, 1, 1]
-      this.quad([x0, y, -70, x1, y, -70, x0, y, 90, x1, y, 90], U, 5, 0, 1, [w[0] * 0.93, w[1] * 0.945, w[2] * 0.96, ledge])
-      this.quad([x0, y, 90, x1, y, 90, x0, y + 9, 90, x1, y + 9, 90], U, 5, 0, 1, [...w, ledge])
-      this.quad([x0, y + 9, 88, x1, y + 9, 88, x0, y + 44, 88, x1, y + 44, 88], U, 4, 0, 1, [0.1, 0.17, 0.26, 0.17 * ledge])
+      const y = floor, x0 = -400, x1 = view[0] + 400, w = dusk > 0.5 ? [0.16, 0.23, 0.33] : [0.968, 0.98, 0.988]
+      // One polished surface that comes all the way to you. It starts softly out of the wall and is brightest where the books stand.
+      this.quad([x0, y, -90, x1, y, -90, x0, y, 1100, x1, y, 1100], U, 6, 0, 1, [...w, ledge])
     }
     const order = [...list.keys()].sort((a, b) => Number(list[a].opening) - Number(list[b].opening) || Math.abs(list[b].x + list[b].w / 2 - view[0] / 2) - Math.abs(list[a].x + list[a].w / 2 - view[0] / 2))
     const from = this.made
@@ -212,6 +210,8 @@ export class Books {
     const cloth = rgb(clothOf(s.box.id).base), l = -w / 2, r = w / 2, f = t / 2, b = -t / 2, over = Math.max(1.2, w * 0.018), wh = [1, 1, 1, a]
     // Where it stands, and what it throws on the ledge and the wall.
     if (u < 0.6) this.quad([...P(l - w * 0.22, y1 - w * 0.2 + (RAISE - 1) * rise, b - 6), ...P(r + w * 0.3, y1 - w * 0.2 + (RAISE - 1) * rise, b - 6), ...P(l - w * 0.22, y1 + w * 0.17 + (RAISE - 1) * rise, f), ...P(r + w * 0.3, y1 + w * 0.17 + (RAISE - 1) * rise, f)], U, 2, 0, 1, [0.05, 0.1, 0.17, 0.5 * a * (1 - u / 0.6) * (1 - 0.35 * rise)])
+    // Right where it touches, a thin dark line.
+    if (u < 0.6) this.quad([...P(l - w * 0.05, y1 - 3, f + 1), ...P(r + w * 0.07, y1 - 3, f + 1), ...P(l - w * 0.05, y1 + 4.5, f + 1), ...P(r + w * 0.07, y1 + 4.5, f + 1)], U, 2, 0, 1, [0.03, 0.06, 0.11, 0.62 * a * (1 - u / 0.6) * (1 - rise)])
     this.quad([...P(l - w * 0.1, y0 - h * 0.03, b - 8), ...P(r + w * 0.3, y0 - h * 0.03, b - 8), ...P(l - w * 0.1, y1 + h * 0.1, b - 8), ...P(r + w * 0.3, y1 + h * 0.1, b - 8)], U, 2, 0, 1, [0.05, 0.1, 0.17, 0.34 * a * (1 - 0.7 * u)])
     const dark = cloth.map((v) => v * 0.62 * dim)
     // The back board, then the pages, then whichever side faces us.
