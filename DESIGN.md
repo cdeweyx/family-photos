@@ -41,13 +41,20 @@ Ten cloths, in `web/src/core/look.ts`: claret, straw, navy, chalk, bottle green,
 ## Patterns
 
 - **The ledge.** One album for each year (or person, place or tradition), thicker when it's fuller, its cover picture a real print sitting in the window. Its other pictures rise over it in a slowly turning column, taller when there are more.
-- **The air.** Everything goes up at once into a wheel in time order, near ones passing close by. It's the only way from one set of books to another, and the choices sit in the middle of it.
+- **The air.** Everything goes up at once into a wheel in time order, near ones passing close by. It's the only way from one set of books to another.
+- **The glass.** One piece of it does all the steering (`web/src/river/glass.ts`, `dock.tsx`). It's drawn in the same picture as the prints, so it really bends what's behind it.
+  - *On the ledge* it's three pieces: a round one to look for something, a bar that says how the books are bound, and a dark one to play. A lens sits on the word that's true. Click a word, or drag the lens to it.
+  - *In the air* the round one stretches into a field. People, traditions and places wait in glass marbles, each with its own picture. Choose one and it comes to the middle, its pictures light up, and only those come down. A chip keeps its name, with an × that brings everything back.
+  - *In a book* the bar flies up and becomes the way back. With a picture filling the screen it's the way out.
+- **Words on glass** stay at 4.5:1 or better over the busiest pictures. The glass takes on more navy or more white as it needs to. With reduced transparency it's nearly solid.
+- **Nothing gets lost on the way down.** When most of what matched has no book that way, it lands by year instead.
 - **Loose prints.** A picture with no book in this set (nobody's face in it, or a search left it out) isn't hidden. It drifts, pale, behind the rest.
 - **Whose book.** A picture with several people goes to whoever's face is largest. Named people stand first. Someone not named yet has a plain description on the cover, never a guess.
 - **An open book.** The cover swings open and becomes the panel on the left, with what's in it as a list. The pictures land beside it, the cover print first and largest.
-- **One picture.** As large as the room allows, words and actions beside it (under it on a phone), and what comes before and after shown as pictures.
+- **One click opens a picture as large as the screen,** with a way out always showing. A second goes in closer.
+- **One picture, with its page.** As large as the room allows, words and actions beside it (under it on a phone), and what comes before and after shown as pictures.
 - **How sure we are.** A worked-out date has a dashed underline, like pencil. A known one is plain.
-- **The way back** is one button beside the name, and says where it goes: "All years", "Back to Christmas".
+- **The way back** is one piece of glass beside the name (at the top right on a phone), and says where it goes: "All years", "Back to Christmas".
 
 ## Motion
 

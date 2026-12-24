@@ -33,6 +33,7 @@
 | Every picture is one loose print, and the first version's swarm is prints between albums | It joins the two things that worked, and turns moving between years, people, places and traditions into the same move |
 | No menu. The pictures go up and come down in other books | A bar of links is a website. Being asked "which books?" is the album itself |
 | A picture lives in one book at a time, and goes to whoever's face is largest | The same print in two places at once would break the one rule |
+| The navigation is one piece of glass that changes shape, not a menu | It stays out of the pictures' way, and there's one thing to learn |
 | Damaged tape stays in, drawn dark and small | Some of it still has sound worth hearing |
 | A small server with no packages, on 127.0.0.1, that only accepts ids | Nothing in a request can name a file |
 

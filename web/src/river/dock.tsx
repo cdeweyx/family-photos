@@ -195,7 +195,7 @@ function Bar({ cat }: { cat: Catalog }) {
       </div>
       {asking && <div class="also">
         <p role="status">{n < 0 ? '' : n ? <><b>{n.toLocaleString()}</b> {n === 1 ? 'picture' : 'pictures'}</> : 'Nothing matches that yet'}</p>
-        {n < 0 && <button onClick={() => openTab(cat, 'age')}>Two people at the same age</button>}
+        {n < 0 && <div class="pages"><button onClick={() => openTab(cat, 'people')}>Put names to faces</button><button onClick={() => openTab(cat, 'age')}>Two people at the same age</button></div>}
       </div>}
     </>
   )

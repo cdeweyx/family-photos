@@ -86,7 +86,7 @@ export function App() {
       lab.draw(f, space)
       strip.current?.draw(f)
       // The words change color as the light goes, not before or after.
-      stage.current!.parentElement!.toggleAttribute('data-dusk', space.dusk > 0.5)
+      stage.current!.parentElement!.toggleAttribute('data-dusk', space.dusk > 0.5 && tab.value !== 'people')
       const [left, right] = space.more
       edges.current?.classList.toggle('left', left)
       edges.current?.classList.toggle('right', right)
@@ -137,7 +137,7 @@ export function App() {
     listen(stage.current!, space, { onKey: keys })
     const named = effect(() => { if (asking.value || telling.value || panel.value) { chrome.value = true; full.value = false } })
     const stop = effect(() => { space.chrome.to = chrome.value && !full.value && !intro.value ? 1 : 0; space.glass.alone = full.value; space.wake() })
-    const rests = effect(() => { space.paused = tab.value === 'people' || tab.value === 'age'; space.wake() })
+    const rests = effect(() => { space.paused = tab.value === 'people' || tab.value === 'age'; if (tab.value === 'people') stage.current!.parentElement!.removeAttribute('data-dusk'); space.wake() })
     void space.gpu.tex.microReady.then(() => {
       startIntro(space, shown.value!)
       const loop = (t: number) => { space.tick(t); requestAnimationFrame(loop) }
