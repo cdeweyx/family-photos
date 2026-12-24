@@ -3,7 +3,7 @@ import { effect } from '@preact/signals'
 import type { Catalog } from '../core/types.ts'
 import { PHOTO, Space, type Frame } from './space.ts'
 import { listen } from './input.ts'
-import { timeline, titleOf } from './groups.ts'
+import { timeline, titleOf, when } from './groups.ts'
 import { Labels } from './labels.ts'
 import { Shelf } from './shelf.ts'
 import { Contents, type ContentsHandle } from './contents.tsx'
@@ -18,7 +18,6 @@ import { Show } from './show.tsx'
 import { why } from './find.ts'
 import { next, pause, play, show, stop as stopShow } from './play.ts'
 import { listenIn } from './said.ts'
-import { say } from '../core/time.ts'
 import { before, by, cat as shown, center, chrome, full, level, live, muted, narrowed, open, playing, query, ready, searching, tell, toast } from './store.ts'
 import * as Icon from './icons.tsx'
 
@@ -46,7 +45,7 @@ export function App() {
     const lab = new Labels(labels.current!)
     const shelf = new Shelf(front.current!)
     space.onNumber = (x, y) => shelf.at(x, y)
-    lab.describe = (i) => { const it = space.items[i]; if (space.z.x > 0.8 && !(narrowed.value && query.value)) return ['', '']; const title = titleOf(space.cat, it, i); return [title, (narrowed.value && query.value && why(it, query.value, title)) || say(it.d.split('T')[0], it.conf)] }
+    lab.describe = (i) => { const it = space.items[i]; if (space.z.x > 0.8 && !(narrowed.value && query.value)) return ['', '']; const title = titleOf(space.cat, it, i); return [title, (narrowed.value && query.value && why(it, query.value, title)) || when(title, it.d, it.conf)] }
     let idle = 0
     const rest = (reach: boolean) => {
       clearTimeout(idle)
@@ -163,7 +162,7 @@ export function App() {
       {searching.value && <SearchBox cat={cat} />}
       <Show />
       {toast.value && <div class="toast" role="status">{toast.value}</div>}
-      <div class="sr" aria-live="polite">{i ? [titleOf(cat, i, o), say(i.d, i.conf)].filter(Boolean).join(', ') : ''}</div>
+      <div class="sr" aria-live="polite">{i ? [titleOf(cat, i, o), when(titleOf(cat, i, o), i.d, i.conf)].filter(Boolean).join(', ') : ''}</div>
     </main>
   )
 }

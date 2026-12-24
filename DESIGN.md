@@ -90,7 +90,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **Who's shown as a person.** Only people the family has named, anywhere: albums, marbles, search, and what a screen reader says. Other faces stay in the data and are never shown, not even as a description.
 - **Whose book.** A picture with several people goes to the named person with the largest face. A face with no name never wins. A picture with nobody named in it stays with the loose prints.
 - **Whose face.** The cover and the marble use a clear look at someone with room on both sides of them, so nobody's cut off by the window.
-- **No birth dates or ages, anywhere.** They're saved for the computer to use and never shown. A title drops the number: "Sam's 4th birthday" reads "Sam's birthday". Nothing on the site asks for one. The Birthdays album is fine, since it's parties.
+- **No birth dates or ages, anywhere.** They're saved for the computer to use and never shown. A title drops the number: "Sam's 4th birthday" reads "Sam's birthday", with only its year under it. Nothing on the site asks for one. The Birthdays album is fine, since it's parties.
 - **An open book.** The cover swings open and becomes the panel on the left, with what's in it as a list. The pictures land beside it, the cover print first and largest.
 - **A click on the open picture fills the screen with it,** with a way out always showing, however far in you are.
 - **One picture.** As large as the room allows, with the way back, the one before, the one after, and a film's own controls. No words.
