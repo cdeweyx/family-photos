@@ -1,6 +1,7 @@
 // Moving between books: what's kept, which way it's bound, and telling the room about it.
 import type { Catalog } from '../core/types.ts'
 import { bound, type Keep } from './binding.ts'
+import { dye } from '../core/look.ts'
 import { showable, timeline } from './groups.ts'
 import type { Group } from './layout.ts'
 import { by, live, narrowed, tab, type Tab, type Way } from './store.ts'
@@ -15,9 +16,15 @@ export const WAYS: { id: Way; one: string; all: string }[] = [
 let only: Set<string> | null = null
 const kept: Keep = (it) => !only || only.has(it.id)
 
+/** The books for what's kept. Each gets its color from the whole set, so it's the same book however few pictures are in it. */
+function books(cat: Catalog, way: Way, keep: Keep = kept): Group[] {
+  if (way !== 'year') dye([...new Set(bound(cat, way).map((g) => g.band.split('|').pop()!))])
+  return bound(cat, way, keep)
+}
+
 /** Everything goes up and comes down in other books. */
 export function bindBy(cat: Catalog, way: Way) {
-  const s = live.space!, groups = bound(cat, way, kept)
+  const s = live.space!, groups = books(cat, way)
   if (!groups.length) return
   if (tab.value !== 'time') openTab(cat, 'time')
   if (way === by.value && s.z.to < 0.5) return s.settle()
@@ -28,7 +35,7 @@ export function openTab(cat: Catalog, t: Tab) {
   const s = live.space!, page = t !== 'time'
   const was = tab.value
   tab.value = t
-  if (page) { if (s.open >= 0) { s.z.set(0); s.show(s.groups, { z: 0, instant: true }) } s.leave(); s.settle() } else if (was !== 'time') s.show(bound(cat, by.value, kept), { z: 0, instant: true })
+  if (page) { if (s.open >= 0) { s.z.set(0); s.show(s.groups, { z: 0, instant: true }) } s.leave(); s.settle() } else if (was !== 'time') s.show(books(cat, by.value), { z: 0, instant: true })
 }
 
 /** Which pictures match, without moving any: they light up in the air while you type. */
@@ -43,14 +50,14 @@ export function light(cat: Catalog, keep: Keep | null): number {
 /** Only these, bound this way: everything's in the air already, so they come down and the rest stay up. */
 export function bindOnly(cat: Catalog, way: Way, label: string, keep: Keep | null) {
   only = keep ? new Set(cat.items.filter((it, i) => showable(it) && keep(it, i)).map((it) => it.id)) : null
-  let w = way, groups = bound(cat, w, kept)
-  if (!groups.length) groups = bound(cat, (w = 'year'), kept)
+  let w = way, groups = books(cat, w)
+  if (!groups.length) groups = books(cat, (w = 'year'))
   live.space!.bind(groups, () => { by.value = w; narrowed.value = only ? { label, count: only.size } : null; live.space!.flock.lit = null })
 }
 
 /** What's showing now, laid out again after a change. When its last picture is gone, that's everything. */
 export function current(cat: Catalog): Group[] {
-  const v = bound(cat, by.value, kept)
+  const v = books(cat, by.value)
   if (v.length || !only) return v
   only = null
   narrowed.value = null
@@ -62,8 +69,8 @@ export function narrow(cat: Catalog, label: string, keep: Keep) {
   const mine = new Set(cat.items.filter((it, i) => showable(it) && keep(it, i)).map((it) => it.id))
   if (!mine.size) return 0
   only = mine
-  let groups = bound(cat, by.value, kept)
-  if (!groups.length) { by.value = 'year'; groups = bound(cat, 'year', kept) }
+  let groups = books(cat, by.value)
+  if (!groups.length) { by.value = 'year'; groups = books(cat, 'year') }
   narrowed.value = { label, count: mine.size }
   live.space!.show(groups, { z: 0 })
   return mine.size
@@ -71,7 +78,14 @@ export function narrow(cat: Catalog, label: string, keep: Keep) {
 export function widen(cat: Catalog) {
   only = null
   narrowed.value = null
-  live.space!.show(bound(cat, by.value), { z: 0 })
+  live.space!.show(books(cat, by.value), { z: 0 })
+}
+/** Every picture, by year, the way it opens. */
+export function everythingBack(cat: Catalog) {
+  const s = live.space!
+  if (by.value === 'year') return widen(cat)
+  only = null
+  s.bind(books(cat, 'year'), () => { by.value = 'year'; narrowed.value = null; s.flock.lit = null })
 }
 /** Makes sure a picture is in one of the books before going to it. */
 export function within(cat: Catalog, i: number) {

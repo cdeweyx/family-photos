@@ -20,7 +20,8 @@ export function inTheAir(o: Pose, i: number, rank: number, t: number, W: number,
   const rx = (small ? W * 0.56 : W * 0.37) + Math.cos(roll) * far, up = Math.sin(roll) * far
   const near = Math.sin(a)
   o[0] = Math.cos(a) * rx
-  o[1] = near * H * (small ? 0.31 : 0.335) - Math.cos(a) * H * 0.09 + up
+  // The far side stands a little higher, so there's a clear middle to write in.
+  o[1] = near * H * (small ? 0.31 : 0.335) * (near < 0 ? 1.16 : 1) - Math.cos(a) * H * 0.09 + up
   o[2] = near * 560 - 60 + Math.cos(roll * 1.3) * far * 0.8 + (stray ? 260 : 0)
   o[3] = (small ? 25 : 33) * (0.72 + rnd(i, 6) * 0.75)
   o[4] = Math.sin(t * 0.5 + i) * 0.24

@@ -4,7 +4,8 @@ import { spanOf } from '../../../shared/apply.ts'
 import { mediaUrl } from '../core/catalog.ts'
 import type { Print } from './facegl.ts'
 
-export const nameOf = (p: Person) => p.name ?? p.label ?? 'Not named yet'
+/** Someone nobody has named is a question, never a label that sounds like an answer. */
+export const nameOf = (p: Person) => p.name ?? (/^The (girl|boy|woman|man) /.test(p.label ?? '') ? `Who’s this ${p.label!.split(' ')[1]}?` : p.label ?? 'Who’s this?')
 
 export interface Look { face: FaceRef; item: Item; n: number; age: number; sure: boolean; print: Print }
 

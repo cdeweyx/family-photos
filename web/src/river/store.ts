@@ -20,6 +20,8 @@ export const center = signal(0)
 export const open = signal(-1)
 export const hover = signal(-1)
 export const chrome = signal(true)
+/** The whole picture, the whole screen, and nothing else but a way out. */
+export const full = signal(false)
 export const intro = signal(true)
 export const panel = signal<null | 'info' | 'about' | 'keys'>(null)
 export const searching = signal(false)

@@ -6,7 +6,7 @@ import { mediaUrl, videoUrl } from '../core/catalog.ts'
 import { Spring, Zoom, clamp, lerp, rubber, smooth } from '../core/spring.ts'
 import { Gpu, type Solo } from './gpu.ts'
 import { frontOf, layAll, rim, thread, type Box, type Group, type Layout } from './layout.ts'
-import { ROOM as TONE, dye, rgb } from '../core/look.ts'
+import { ROOM as TONE, rgb } from '../core/look.ts'
 import { Books, type Standing } from './books.ts'
 import { EXTRA, Flock } from './flock.ts'
 import { showable } from './groups.ts'
@@ -309,7 +309,6 @@ export class Space {
     this.crops.clear()
     for (const g of this.groups) if (g.front !== undefined && g.crop) this.crops.set(g.front, g.crop)
     for (const b of this.bandStart) this.front[this.coverOf(b)] = 1
-    dye(this.bandStart.map((b) => b.label))
     const [cam] = this.stripBounds(), S = this.stripL.rect
     this.stripMarks = this.bandStart.map((b) => {
       const i = this.order[b.from] * 4, j = this.order[b.to - 1] * 4, x = S[i] - S[i + 2] / 2
@@ -350,9 +349,11 @@ export class Space {
     this.wake()
   }
   /** Everything goes up, and stays there until it's told where to come down. */
+  /** How many times the books have changed. It's a show the first time or two, and quicker after that. */
+  private rounds = 0
   throwUp() {
     if (this.z.to > 0.5) this.go(this.centerItem(), 0, { remember: false })
-    this.air.response = this.reduced ? 0.01 : 1.5
+    this.air.response = this.reduced ? 0.01 : this.rounds > 1 ? 1 : 1.5
     this.air.to = 1
     this.onAir(true)
     this.flock.stir()
@@ -361,7 +362,7 @@ export class Space {
   /** Back into the same books. */
   settle() {
     this.next = null
-    this.air.response = this.reduced ? 0.01 : 1.7
+    this.air.response = this.reduced ? 0.01 : this.rounds > 1 ? 1.25 : 1.7
     this.air.to = 0
     this.onAir(false)
     this.flock.stir()
@@ -369,6 +370,7 @@ export class Space {
   }
   /** The same pictures, bound into other books. They all go up first, and come down where they belong now. */
   bind(groups: Group[], then: () => void = () => {}) {
+    this.rounds++
     this.next = () => {
       const at = this.centerItem()
       this.groups = groups

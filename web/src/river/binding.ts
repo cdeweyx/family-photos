@@ -37,7 +37,7 @@ const byId = (cat: Catalog, id: string) => { let m = ids.get(cat.items); if (!m)
 export function bound(cat: Catalog, way: Way, keep: Keep = () => true): Group[] {
   if (way === 'year') return timeline(cat, keep)
   const index = new Map(cat.items.map((it, i) => [it.id, i])), taken = new Set<number>()
-  const books: { key: string; label: string; items: string[]; front?: string; crop?: Group['crop'] }[] = way === 'person' ? peoplesBooks(cat) : (way === 'place' ? cat.places : cat.traditions) ?? []
+  const books: { key: string; label: string; items: string[]; front?: string; crop?: Group['crop'] }[] = way === 'person' ? peoplesBooks(cat) : (way === 'place' ? cat.places?.map((p) => ({ ...p, label: p.label.split(',')[0] })) : cat.traditions) ?? []
   return books.flatMap((b) => {
     const mine = new Set(b.items.map((id) => index.get(id)).filter((i): i is number => i !== undefined && !taken.has(i) && showable(cat.items[i]) && keep(cat.items[i], i)))
     mine.forEach((i) => taken.add(i))

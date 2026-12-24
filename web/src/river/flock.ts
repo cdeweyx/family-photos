@@ -32,6 +32,10 @@ export class Flock {
   /** While someone's typing in the middle of the wheel: 1 for the ones that match. They come forward and the rest go quiet. */
   lit: Uint8Array | null = null
   private glow: Float32Array
+  /** Room the pictures leave for words: middle and half its size on the screen. They step around it, so nothing is ever written over a face. */
+  hole: [number, number, number, number] | null = null
+  private room: [number, number, number, number] = [0, 0, 0, 0]
+  private leave = 0
   /** The wheel, turned by hand. */
   spin = 0
   spinV = 0
@@ -74,6 +78,10 @@ export class Flock {
     this.spinV *= Math.exp(-dt * 1.5)
     const K = this.last
     const up0 = air > 0.0005, theta = t * 0.11
+    const R = this.room, give = 1 - Math.exp(-dt * 6)
+    if (this.hole) for (let j = 0; j < 4; j++) R[j] = this.leave < 0.02 ? this.hole[j] : R[j] + (this.hole[j] - R[j]) * give
+    this.leave += ((this.hole ? 1 : 0) - this.leave) * (s.reduced ? 1 : give)
+    const leave = this.leave * loose
     this.n = 0
     for (let i = 0; i < s.n; i++) {
       if (!s.shown[i]) continue
@@ -146,6 +154,10 @@ export class Flock {
       }
       // On the way down to the page they come past you a little.
       if (home && u > 0 && u < 1 && calm) { const by = Math.sin(Math.PI * u) * (1 - up); d += by * (s.front[i] ? 150 : 30 + 210 * rnd(i, 17)); rz += by * (rnd(i, 18) - 0.5) * 0.5; ry += by * (rnd(i, 19) - 0.5) * 0.8 }
+      if (leave > 0.004 && !s.front[i]) {
+        const z = Math.max(0.05, 1 - d / EYE), X = ex + (x - ex) / z - R[0], Y = ey + (y - ey) / z - R[1], a = Math.abs(X) / (R[2] + w / z / 2), b = Math.abs(Y) / (R[3] + hh / z / 2), far = Math.cbrt(a * a * a + b * b * b)
+        if (far < 1.25) { const k = lerp(1, (1 + 0.2 * far) / Math.max(0.05, far), leave * (home || up > 0.3 ? 1 : 0)); x = ex + (X * k + R[0] - ex) * z; y = ey + (Y * k + R[1] - ey) * z }
+      }
       // What the hand does: they open out around it, face you, and are carried a little by the air it moves.
       let q = Math.max(0.05, 1 - d / EYE), X = ex + (x - ex) / q, Y = ey + (y - ey) / q
       const P = this.push, near = h.on > 0.01 ? Math.exp(-(((X - h.x) ** 2 + (Y - h.y) ** 2) / (reach * reach))) * h.on : 0

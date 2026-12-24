@@ -120,16 +120,27 @@ function stamp(c: C, b: Body, foil: string, light: boolean, mid: number, under: 
 }
 
 /** A name takes as many lines as it needs, as large as it can be. */
-function named(c: C, b: Body, foil: string, light: boolean, mid: number, under: number, g: number) {
-  const { far, h } = b, room = far > 0.5 ? b.w * 0.8 : b.w - b.pad * 2 - g, words = b.text.split(' ')
-  let size = far > 0.5 ? (h - under) * 0.5 : Math.min(b.num * 0.92, 60), lines: string[] = []
-  const most = far > 0.5 && b.text.length < 24 ? 2 : 3
+/** How big a name can be on its cover, and where its lines break. */
+export function fitName(c: C, text: string, room: number, start: number, most: number, high = 200) {
+  const words = text.split(' ')
+  let size = start, lines: string[] = []
   for (; size > 6; size *= 0.94) {
     c.font = `400 ${size}px Goudy, serif`
     lines = ['']
     for (const w of words) { const l = lines.length - 1, t = lines[l] ? `${lines[l]} ${w}` : w; if (c.measureText(t).width > room && lines[l]) lines.push(w); else lines[l] = t }
-    if (lines.length <= most && lines.every((l) => c.measureText(l).width <= room) && lines.length * size * 1.02 <= (far > 0.5 ? (h - under) * 0.8 : 200)) break
+    if (lines.length <= most && lines.every((l) => c.measureText(l).width <= room) && lines.length * size * 1.02 <= high) break
   }
+  return { size, lines }
+}
+const hinge = (w: number) => clamp(w * 0.055, 7, 15)
+/** Where the name on an open cover ends, from the top of the cover. */
+export function nameEnds(c: C, f: { w: number; pad: number; num: number; cap: number }, text: string) {
+  const { size, lines } = fitName(c, text, f.w - f.pad * 2 - hinge(f.w), Math.min(f.num * 0.92, 60), 3)
+  return f.cap + f.pad + size * 0.8 + (lines.length - 1) * size * 1.02 + size * 0.3
+}
+function named(c: C, b: Body, foil: string, light: boolean, mid: number, under: number, g: number) {
+  const { far, h } = b, shut = far > 0.5
+  const { size, lines } = fitName(c, b.text, shut ? b.w * 0.8 : b.w - b.pad * 2 - g, shut ? (h - under) * 0.5 : Math.min(b.num * 0.92, 60), shut && b.text.length < 24 ? 2 : 3, shut ? (h - under) * 0.8 : 200)
   const step = size * 1.02, first = far > 0.5 ? (under + h) / 2 - ((lines.length - 1) * step) / 2 + size * 0.36 : b.cap + b.pad + size * 0.8
   c.textBaseline = 'alphabetic'
   c.textAlign = far > 0.5 ? 'center' : 'left'

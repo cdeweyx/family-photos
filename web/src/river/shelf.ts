@@ -9,6 +9,7 @@ export class Shelf {
   private c: CanvasRenderingContext2D
   private el: HTMLCanvasElement
   private clean = true
+  private ledge = 0
   /** Where each book is on screen, front and all, for pointing at. */
   hits: Face[] = []
   constructor(el: HTMLCanvasElement) {
@@ -40,9 +41,8 @@ export class Shelf {
       c.textBaseline = 'middle'
       c.textAlign = 'center'
       const y = v.y(v.a.floor ?? 0, v.a.floor ?? 0) + (small ? 38 : 45)
+      if (Math.abs(y - this.ledge) > 0.5) document.documentElement.style.setProperty('--ledge', `${(this.ledge = y).toFixed(1)}px`)
       for (const b of v.a.boards ?? []) if (b.say && !small) c.fillText(`Nothing from ${b.say} yet`, v.x(b.x!, b.x!), y)
-      c.textAlign = 'left'
-      c.fillText(this.total(space), small ? 18 : 42, y)
     }
     c.globalAlpha = on * (v.k === 0 ? smooth(0.95, 1, v.u) : 1)
     for (const { a, b, rise } of v.boxes) {
@@ -56,14 +56,5 @@ export class Shelf {
       c.restore()
     }
     c.globalAlpha = 1
-  }
-  private said = { of: null as unknown, wide: 0, text: '' }
-  private total(space: Space) {
-    if (this.said.of === space.order && this.said.wide === space.W) return this.said.text
-    let n = 0, sec = 0
-    for (const i of space.order) { const it = space.items[i]; if (it.k === 's') sec += it.b! - it.a!; else n++ }
-    const hours = Math.round(sec / 3600), films = hours > 1 ? ` and ${hours} hours of home movies` : ''
-    this.said = { of: space.order, wide: space.W, text: `${n.toLocaleString()} pictures${films}` }
-    return this.said.text
   }
 }
