@@ -39,6 +39,8 @@ export interface Item {
   pt?: number
   /** Picked by eye to stand for its year, a higher number first. -1 is never shown large. */
   star?: number
+  /** Picked by eye for Play to stop at. */
+  pl?: 1
   dmg?: 1
   /** The story behind it, in Conor's words. */
   story?: string

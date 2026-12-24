@@ -27,7 +27,7 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
       space.pinch(s, e.clientX)
       pinchV = pinchV * 0.7 + Math.log(s) * 12
       clearTimeout(pinchTimer)
-      pinchTimer = window.setTimeout(endPinch, 90)
+      pinchTimer = window.setTimeout(endPinch, 60)
       return
     }
     if (pinchTimer) return
@@ -102,7 +102,7 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
       space.pinch(Math.exp(-dy / 420), e.clientX, dy * 0.4)
       return
     }
-    space.scroll(-dx, -dy)
+    space.scroll(-dx, -dy, 'drag')
   })
   const up = (e: PointerEvent) => {
     if (!pts.delete(e.pointerId)) return

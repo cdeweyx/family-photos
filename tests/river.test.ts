@@ -21,7 +21,7 @@ function made(sizes: [string, number][]): Catalog {
   }
   return { made: '', micro: { stamp: '', pages: 1, cell: 64, page: 2048 }, items, moments: ms, videos: [], people: [], gaps: [] }
 }
-const stage = { w: 1440, h: 700, pad: 48, fullH: 750, top: 0 }
+const stage = { w: 1440, h: 700, pad: 48, fullW: 1000, fullH: 650, top: 0 }
 const cat = made([['1969-07-04', 9], ['1969-12-25', 1], ['1998-08-29', 40], ['2003-06-01', 3], ['2008-10-19', 300], ['2008-12-25', 12], ['2009-07-04', 2]])
 
 describe('years', () => {
@@ -52,8 +52,10 @@ describe('layouts', () => {
   })
   it('fits the whole life on one screen', () => expect(all.everything.width).toBeLessThanOrEqual(stage.w - 2 * stage.pad + 0.5))
   it.each(['everything', 'years', 'close'] as const)('%s never overlaps two pictures', (k) => {
-    const r = all[k].rect
+    const r = all[k].rect, shown = all[k].alpha
     for (let a = 0; a < cat.items.length; a++) for (let b = a + 1; b < cat.items.length; b++) {
+      // What waits behind another picture isn't there to be seen.
+      if (!shown[a] || !shown[b]) continue
       const dx = Math.abs(r[a * 4] - r[b * 4]) - (r[a * 4 + 2] + r[b * 4 + 2]) / 2
       const dy = Math.abs(r[a * 4 + 1] - r[b * 4 + 1]) - (r[a * 4 + 3] + r[b * 4 + 3]) / 2
       if (dx < -0.6 && dy < -0.6) throw new Error(`${a} and ${b} overlap in ${k}`)

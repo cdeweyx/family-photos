@@ -6,6 +6,7 @@ from fp.paths import ANALYSIS, LIBRARY, MEDIA, read_json, write_json
 from fp.moments import sorter, split_moments
 from fp.dates import day_number, span
 from fp.lanes import lanes
+from fp.leads import choose
 from fp.clocks import right
 
 CELL, PAGE = 64, 2048
@@ -323,10 +324,6 @@ def main():
     for it in order:
         if seen.get(it["id"]):
             it["face"] = seen[it["id"]]
-    picks = read_json(ANALYSIS / "picks.json", {}) or {}   # 1 stands for its year, -1 stays off the shelves
-    for it in order:
-        if it["id"] in picks:
-            it["star"] = picks[it["id"]]
     people = read_json(ANALYSIS / "faces" / "people.json", {}) or {}
     traditions, places = lanes(order, groups)
     cat = {
@@ -338,6 +335,7 @@ def main():
         "traditions": traditions, "places": places,
         "about": read_json(ANALYSIS / "about.json"), "openers": read_json(ANALYSIS / "openers.json", []) or [],
     }
+    choose(cat)
     write_json(LIBRARY / "catalog.json", cat, separators=(",", ":"))
     files = {it["id"]: it["src"] for it in order if it["k"] == "p"} | {v["id"]: v["src"] for v in vids}
     write_json(LIBRARY / "files.json", files)

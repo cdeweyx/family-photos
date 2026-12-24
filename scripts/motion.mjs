@@ -5,6 +5,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 const [url, ...rest] = process.argv.slice(2)
 const csv = rest.includes('--csv') ? rest[rest.indexOf('--csv') + 1] : null
 const only = rest[0] && !rest[0].startsWith('--') ? rest[0] : null
+// --part 1/3 runs a third of them, so three can go side by side.
+const [part, of] = rest.includes('--part') ? rest[rest.indexOf('--part') + 1].split('/').map(Number) : [1, 1]
 if (csv) mkdirSync(csv, { recursive: true })
 const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, bypassCSP: true })
@@ -57,13 +59,14 @@ const CASES = {
   'dive from everything to one picture': [async () => { await at(0) }, async () => { await page.evaluate(() => space.go(window.__follow, 4)) }],
   'back out, then change your mind': [async () => { await at(4) }, async () => { await page.keyboard.press('Escape'); await wait(260); await page.keyboard.press('ArrowUp') }],
   'arrow in the middle of a dive': [async () => { await at(1) }, async () => { await page.evaluate(() => space.go(window.__follow, 4)); await wait(280); await page.keyboard.press('ArrowRight') }],
-  'scrub in the middle of a dive': [async () => { await at(1) }, async () => { await page.evaluate(() => space.go(window.__follow, 2)); await wait(220); await page.evaluate(() => { const s = window.space; const p = (s.stripL.rect[window.__follow * 4] - (s.stripL.width - s.W) / 2 - 48) / (s.W - 96); s.scrub(p + 0.002) }); await wait(200); await page.evaluate(() => space.scrubEnd()) }],
+  'scrub in the middle of a dive': [async () => { await at(1) }, async () => { await page.evaluate(() => space.go(window.__follow, 2)); await wait(220); await page.evaluate(() => { const s = window.space; const p = (s.stripL.rect[window.__follow * 4] - (s.stripL.width - s.W) / 2 - s.stripX0()) / s.stripW(); s.scrub(p + 0.002) }); await wait(200); await page.evaluate(() => space.scrubEnd()) }],
   'pinch in slowly': [async () => { await at(1) }, async () => pinch(60, -4)],
   'pinch out from a picture': [async () => { await at(4) }, async () => pinch(24, 8)],
   'flick into the end': [async () => { await at(1, 'i.d.startsWith("2009")&&i.face>0.3'); await page.evaluate(() => { const s = window.space; s.step(1); s.cam.set(s.layouts[1].width - s.W + s.W * 0.06 - 420) }) }, async () => { await page.mouse.move(900, 450); await page.mouse.down(); for (let i = 1; i <= 7; i++) { await page.mouse.move(900 - i * 55, 450); await wait(12) } await page.mouse.up() }],
 }
 let bad = 0
-for (const [name, [setup, act]] of Object.entries(CASES)) {
+for (const [n, [name, [setup, act]]] of Object.entries(CASES).entries()) {
+  if (n % of !== part - 1) continue
   if (only && !name.includes(only)) continue
   await setup(); await wait(1500)
   await page.evaluate(() => { window.__rows = []; window.__in = null; window.__on = true; window.__act = performance.now() })

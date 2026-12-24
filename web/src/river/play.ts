@@ -23,7 +23,11 @@ export function picks(space: Space): number[] {
   const { items } = space
   const worth = (i: number) => items[i].q + (items[i].face ?? 0) * 0.5 + (items[i].loved ? 2 : 0) + (items[i].story ? 1 : 0) + (items[i].voices?.length ? 3 : 0) - (items[i].dmg ? 9 : 0)
   const years = new Map<string, number[]>()
+  // Where someone chose by eye, that's what plays, along with anything loved or told since.
+  const told = (i: number) => items[i].loved || items[i].story || items[i].voices?.length
+  const chosen = new Set(space.groups.filter((g) => g.items.some((i) => items[i].pl)).map((g) => g.band))
   for (const g of space.groups) {
+    if (chosen.has(g.band)) { years.set(g.band, [...(years.get(g.band) ?? []), ...g.items.filter((i) => items[i].pl || told(i))]); continue }
     const best = [...g.items].sort((a, b) => worth(b) - worth(a)).filter((i) => worth(i) > 0.2)
     // The second has to be a different minute, not the same shot again.
     const second = g.items.length > 7 ? best.find((i) => i !== best[0] && Math.abs(g.items.indexOf(i) - g.items.indexOf(best[0])) > 2) : undefined
@@ -31,7 +35,7 @@ export function picks(space: Space): number[] {
     years.set(g.band, [...(years.get(g.band) ?? []), ...mine])
   }
   const few = space.order.length < 80
-  return [...years.values()].flatMap((l) => (few ? l : [...l].sort((a, b) => worth(b) - worth(a)).slice(0, Math.min(14, Math.max(3, Math.ceil(l.length * 0.6))))).sort((a, b) => space.order.indexOf(a) - space.order.indexOf(b)))
+  return [...years].flatMap(([band, l]) => (few || chosen.has(band) ? l : [...l].sort((a, b) => worth(b) - worth(a)).slice(0, Math.min(14, Math.max(3, Math.ceil(l.length * 0.6))))).sort((a, b) => space.order.indexOf(a) - space.order.indexOf(b)))
 }
 
 /** The time of year decides what comes first: Christmases in December, Halloweens at the end of October. */

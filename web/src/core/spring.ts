@@ -5,18 +5,28 @@ export class Spring {
   to: number
   response: number
   damping: number
+  /** Seconds a new goal takes to be felt in full. A little of this and nothing ever starts or turns with a kick. */
+  soft = 0
+  /** Close enough to its goal to stop, and slow enough. */
+  near = 1e-5
+  protected aim: number
   constructor(x: number, response = 0.4, damping = 1) {
-    this.x = this.to = x
+    this.x = this.to = this.aim = x
     this.response = response
     this.damping = damping
   }
   set(x: number) {
-    this.x = this.to = x
+    this.x = this.to = this.aim = x
     this.v = 0
   }
+  protected lead(dt: number, near: number) {
+    this.aim = this.soft > 0 && Math.abs(this.to - this.aim) > near ? this.aim + (this.to - this.aim) * (1 - Math.exp(-dt / this.soft)) : this.to
+    return this.aim
+  }
   step(dt: number): boolean {
-    const d = this.x - this.to
-    if (Math.abs(d) < 1e-5 && Math.abs(this.v) < 1e-4) {
+    const to = this.lead(dt, Math.max(1e-3, this.near))
+    const d = this.x - to
+    if (to === this.to && Math.abs(d) < this.near && Math.abs(this.v) < this.near * 10) {
       this.x = this.to
       this.v = 0
       return false
@@ -26,7 +36,7 @@ export class Spring {
     if (z >= 1) {
       const c = this.v + w * d
       const e = Math.exp(-w * dt)
-      this.x = this.to + (d + c * dt) * e
+      this.x = to + (d + c * dt) * e
       this.v = (this.v - w * c * dt) * e
     } else {
       const wd = w * Math.sqrt(1 - z * z)
@@ -34,7 +44,7 @@ export class Spring {
       const c = (this.v + z * w * d) / wd
       const cos = Math.cos(wd * dt)
       const sin = Math.sin(wd * dt)
-      this.x = this.to + e * (d * cos + c * sin)
+      this.x = to + e * (d * cos + c * sin)
       this.v = e * (this.v * cos - ((z * w * this.v + w * w * d) / wd) * sin)
     }
     return true
@@ -50,36 +60,56 @@ export class Zoom extends Spring {
   /** The followed picture's size at each whole level, as a logarithm. */
   sizes: number[] = [0, 1, 2, 3, 4]
   beyond = 1
-  follow(widths: number[], beyond: number) {
-    const s: number[] = []
-    for (const w of widths) s.push(Math.max(Math.log(Math.max(1, w)), s.length ? s[s.length - 1] + 0.12 : -Infinity))
+  /** Its size anywhere between two levels, when that's known exactly. */
+  private exact: ((k: number, u: number) => number) | null = null
+  private even: boolean[] = []
+  follow(widths: number[], beyond: number, exact?: (k: number, u: number) => number) {
+    const s: number[] = [], even: boolean[] = []
+    widths.forEach((w, k) => {
+      const l = Math.log(Math.max(1, w))
+      s.push(Math.max(l, k ? s[k - 1] + 0.12 : -Infinity))
+      if (!k || !exact) return
+      // Only where it grows all the way, so there's one closeness for every size.
+      let ok = s[k] === l && s[k - 1] === Math.log(Math.max(1, widths[k - 1]))
+      for (let n = 1, was = s[k - 1]; ok && n <= 12; n++) { const v = Math.log(Math.max(1, exact(k - 1, n / 12))); ok = v > was; was = v }
+      even[k - 1] = ok
+    })
     this.sizes = s
     this.beyond = beyond
+    this.exact = exact ?? null
+    this.even = even
   }
   private slope(z: number) {
     const { sizes } = this, k = Math.floor(z)
+    if (k >= 0 && k < sizes.length - 1 && this.even[k]) { const a = Math.max(k, z - 1e-3), b = Math.min(k + 1, z + 1e-3); return Math.max(0.05, (this.size(b === k + 1 ? k + 1 - 1e-9 : b) - this.size(a)) / (b - a)) }
     return k < 0 ? sizes[1] - sizes[0] : k >= sizes.length - 1 ? this.beyond : sizes[k + 1] - sizes[k]
   }
   size(z: number) {
     const { sizes } = this, k = clamp(Math.floor(z), 0, sizes.length - 1)
-    return sizes[k] + (z - k) * this.slope(z)
+    if (z >= 0 && this.even[k]) return Math.log(Math.max(1, this.exact!(k, z - k)))
+    return sizes[k] + (z - k) * (z < 0 ? sizes[1] - sizes[0] : k >= sizes.length - 1 ? this.beyond : sizes[k + 1] - sizes[k])
   }
   private level(s: number) {
     const { sizes } = this
     let k = 0
     while (k < sizes.length - 1 && s >= sizes[k + 1]) k++
-    return k + (s - sizes[k]) / (s < sizes[0] ? this.slope(0) : this.slope(k))
+    if (s >= sizes[0] && this.even[k]) {
+      let a = 0, b = 1
+      for (let n = 0; n < 26; n++) { const m = (a + b) / 2; if (Math.log(Math.max(1, this.exact!(k, m))) < s) a = m; else b = m }
+      return k + (a + b) / 2
+    }
+    return k + (s - sizes[k]) / (s < sizes[0] ? sizes[1] - sizes[0] : k >= sizes.length - 1 ? this.beyond : sizes[k + 1] - sizes[k])
   }
   step(dt: number): boolean {
-    if (this.x === this.to && this.v === 0) return false
-    const goal = this.to
+    if (this.x === this.to && this.aim === this.to && this.v === 0) return false
+    const goal = this.lead(dt, 2e-4)
     const run = new Spring(0, this.response, this.damping)
     run.x = this.size(this.x)
     run.v = this.v * this.slope(this.x)
     run.to = this.size(goal)
     run.step(dt)
     // Under a third of a pixel on a full picture: there's nothing left to see.
-    if (Math.abs(run.x - run.to) < 3e-4 && Math.abs(run.v) < 6e-3) {
+    if (goal === this.to && Math.abs(run.x - run.to) < 3e-4 && Math.abs(run.v) < 6e-3) {
       this.x = goal
       this.v = 0
       return false

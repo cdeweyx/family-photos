@@ -4,6 +4,7 @@ import type { Catalog } from '../core/types.ts'
 import { mediaUrl } from '../core/catalog.ts'
 import { say } from '../core/time.ts'
 import { clamp } from '../core/spring.ts'
+import { INK, coatOf } from '../core/palette.ts'
 import type { Space, Frame } from './space.ts'
 import { live } from './store.ts'
 
@@ -13,7 +14,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
   const root = useRef<HTMLDivElement>(null)
   const win = useRef<HTMLDivElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
-  const [marks, setMarks] = useState<{ label: string; x: number }[]>([])
+  const [marks, setMarks] = useState<{ label: string; x: number; w: number }[]>([])
   const [at, setAt] = useState<number | null>(null)
   const down = useRef(false)
 
@@ -21,17 +22,13 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
     handle.current = {
       layout() {
         const s = live.space!
-        // The fullest years get their label first, and the rest go wherever there's room.
-        const all = s.stripMarks.map((m, k) => ({ ...m, w: (s.stripMarks[k + 1]?.x ?? innerWidth - 48) - m.x, need: m.label.length > 4 ? 66 : 38 }))
-        const out: typeof all = []
-        for (const m of [...all].sort((a, b) => b.w - a.w)) if (out.every((o) => (m.x < o.x ? o.x - m.x > m.need : m.x - o.x > o.need))) out.push(m)
-        setMarks(out.sort((a, b) => a.x - b.x))
+        setMarks(s.stripMarks.map((m) => ({ ...m })))
       },
       draw(f) {
         const [x, , w] = f.strip
         const a = x + f.window[0] * w, b = x + f.window[1] * w
         const el = win.current!
-        const on = live.space!.slides ? 1 : clamp((f.z - 0.4) * 2, 0, 1)
+        const on = clamp((f.z - 0.4) * 2, 0, 1)
         root.current!.style.opacity = String(on * live.space!.chrome.x)
         root.current!.style.pointerEvents = on > 0.5 && live.space!.chrome.x > 0.4 ? 'auto' : 'none'
         const width = Math.max(6, b - a)
@@ -46,7 +43,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
 
   const space = () => live.space as Space
   const p = (e: PointerEvent) => {
-    const w = innerWidth < 700 ? 16 : 48
+    const w = innerWidth < 700 ? 16 : 40
     return clamp((e.clientX - w) / (innerWidth - w * 2), 0, 1)
   }
   const show = (e: PointerEvent) => {
@@ -73,7 +70,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         s.travel(s.groups[g].hero)
       }}>
       <div class="strip-window" ref={win} />
-      <div class="strip-years">{marks.map((m) => <span key={m.label + m.x} style={{ transform: `translateX(${m.x}px)` }}>{m.label}</span>)}</div>
+      <div class="strip-years">{marks.map((m) => { const c = coatOf(Number(m.label) || 0); return <span key={m.label + m.x} style={{ transform: `translateX(${m.x.toFixed(1)}px)`, width: `${m.w.toFixed(1)}px`, background: INK[c.box], color: INK[c.ink] }}>{m.w > 37 ? m.label : m.w > 19 ? m.label.slice(2) : ''}</span> })}</div>
       <div class={'strip-bubble' + (it ? ' on' : '')} ref={bubble}>
         {it && <div><img src={mediaUrl(it, 's')} alt="" style={it.rot ? { transform: `rotate(${it.rot}deg)` } : undefined} /><b>{say(it.d.split('T')[0], it.conf)}</b></div>}
       </div>

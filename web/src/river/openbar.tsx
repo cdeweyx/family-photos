@@ -1,7 +1,9 @@
-// Under an open picture: what it is, when, how sure we are, and what you can do with it.
+// Beside an open picture: what it is, when, how sure we are, and what you can do with it.
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Catalog, Item } from '../core/types.ts'
-import { clock } from '../core/time.ts'
+import type { ComponentChildren } from 'preact'
+import { mediaUrl } from '../core/catalog.ts'
+import { clock, say } from '../core/time.ts'
 import { clamp } from '../core/spring.ts'
 import { asking, before, live, muted, open, panel, playing, save, said, telling } from './store.ts'
 import { whoIn } from './tags.tsx'
@@ -22,25 +24,48 @@ export function OpenBar({ cat }: { cat: Catalog }) {
   if (i >= 0) last.current = i
   const n = last.current
   if (n < 0 || n >= cat.items.length) return null
-  const it = cat.items[n]
+  const it = cat.items[n], s = live.space!
   const who = it.k === 'p' ? whoIn(cat, it).map((x) => x.p) : cat.people.filter((p) => p.faces.some((f) => f.item === it.id))
   const later = (sel: string) => setTimeout(() => { const el = document.querySelector<HTMLElement>('.panel ' + sel); el?.focus(); el?.scrollIntoView({ block: 'center' }) }, 60)
   const heard = hearing.value === it.id
+  const m = cat.moments.find((m) => n >= m.from && n < m.to)
+  const known = it.conf >= 4
+  const date = say(it.d, it.conf, { time: it.conf === 4 && it.k === 'p' })
+  const title = titleOf(cat, it, n)
+  const year = s.yearOf(n), mine = Array.from(s.order).filter((j) => s.yearOf(j) === year)
+  const k = s.order.indexOf(n), was = s.order[k - 1], next = s.order[k + 1]
+  const film = it.k === 's'
   return (
-    <div class={'openbar' + (i >= 0 ? ' on' : '') + (it.k === 's' ? ' film' : '')} inert={i < 0}>
-      {it.k === 's' && <Player it={it} key={it.id} />}
-      <div class="open-actions">
-        {it.r && <button class={'textual' + (before.value ? ' on' : '')} onClick={() => { live.space!.toggleBefore(); before.value = live.space!.showBefore }}>
-          <Icon.Compare /><span class="long">{before.value ? 'See it restored' : 'See the original'}</span><span class="short">{before.value ? 'Restored' : 'Original'}</span>
-        </button>}
-        {who.length > 0 && <button class={'textual plain' + (asking.value ? ' on' : '')} aria-pressed={asking.value} onClick={() => { telling.value = false; if (it.k === 's') { panel.value = 'info'; later('.faces button') } else asking.value = !asking.value }}>{asking.value ? 'Done' : who.some((p) => !p.name) ? 'Who is this?' : 'Who’s here'}</button>}
-        {!!it.voices?.length && <button class="textual" onClick={() => (heard ? hush() : hear(it))}>{heard ? <Icon.Pause /> : <Icon.Play />}Hear the story<em>{clock(lengthOf(it))}</em></button>}
-        <button class={'textual plain' + (telling.value ? ' on' : '')} aria-pressed={telling.value} onClick={() => { asking.value = false; telling.value = !telling.value }}>{it.story && !it.voices?.length ? 'The story' : 'Tell the story'}</button>
-        <button class={it.loved ? 'loved' : ''} title={it.loved ? 'Remove from favorites' : 'Add to favorites'} aria-label={it.loved ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={!!it.loved} onClick={() => save({ type: 'love', item: it.id, loved: !it.loved })}><Icon.Heart on={!!it.loved} /></button>
-        <button aria-label="Details" aria-pressed={panel.value === 'info'} class={'textual plain' + (panel.value === 'info' ? ' on' : '')} onClick={() => (panel.value = panel.value === 'info' ? null : 'info')}><span class="long">Details</span><span class="short"><Icon.Info /></span></button>
+    <div class={'beside' + (i >= 0 ? ' on' : '') + (film ? ' film' : '')} inert={i < 0}>
+      <p class="count">{(mine.indexOf(n) + 1).toLocaleString()} of {mine.length.toLocaleString()} in {year}</p>
+      <h1 class={title.length > 26 ? 'long-title' : ''}>{title || date}</h1>
+      <p class="facts">
+        {title && <button class={known ? 'date known' : 'date'} aria-label={`${date}. How we know`} onClick={() => (panel.value = panel.value === 'info' ? null : 'info')}>{date}</button>}
+        {m?.place && <span>{m.place}</span>}
+        {it.dmg && <span>Damaged tape. The sound survives.</span>}
+      </p>
+      {film && <Player it={it} key={it.id} />}
+      <div class="do">
+        {!!it.voices?.length && <Do icon={heard ? <Icon.Pause /> : <Icon.Play />} label="Hear the story" more={clock(lengthOf(it))} main onClick={() => (heard ? hush() : hear(it))} />}
+        <Do icon={<Icon.Tell />} label={it.story && !it.voices?.length ? 'The story' : 'Tell the story'} more="Say it, or write it down" main={!it.voices?.length} on={telling.value} onClick={() => { asking.value = false; telling.value = !telling.value }} />
+        {who.length > 0 && <Do icon={<Icon.Who />} label={asking.value ? 'Done with names' : who.some((p) => !p.name) ? 'Who is this?' : 'Who’s here'} more={who.every((p) => p.name) ? who.map((p) => p.name).join(', ') : 'Put a name to a face'} on={asking.value} onClick={() => { telling.value = false; if (film) { panel.value = 'info'; later('.faces button') } else asking.value = !asking.value }} />}
+        {it.r && <Do icon={<Icon.Compare />} label={before.value ? 'See it restored' : 'See the original'} more={before.value ? 'With its color brought back' : 'As it was scanned'} on={before.value} onClick={() => { s.toggleBefore(); before.value = s.showBefore }} />}
+        <Do icon={<Icon.Heart on={!!it.loved} />} label={it.loved ? 'A favorite' : 'Favorite'} more={it.loved ? 'Press to take it off' : 'Keep it with the best'} loved={!!it.loved} onClick={() => save({ type: 'love', item: it.id, loved: !it.loved })} />
+        <Do icon={<Icon.List />} label="Details" more={known ? 'Date, people, the file' : 'How we guessed the date'} on={panel.value === 'info'} onClick={() => (panel.value = panel.value === 'info' ? null : 'info')} />
+      </div>
+      <div class="turns">
+        <Turn it={was === undefined ? null : cat.items[was]} label="Before" onClick={() => s.step(-1)} />
+        <Turn it={next === undefined ? null : cat.items[next]} label="Next" onClick={() => s.step(1)} />
       </div>
     </div>
   )
+}
+function Do({ icon, label, more, main, on, loved, onClick }: { icon: ComponentChildren; label: string; more: string; main?: boolean; on?: boolean; loved?: boolean; onClick: () => void }) {
+  return <button class={[main && 'main', on && 'on', loved && 'loved'].filter(Boolean).join(' ')} aria-pressed={on ?? loved} onClick={onClick}>{icon}<b>{label}</b><small>{more}</small></button>
+}
+function Turn({ it, label, onClick }: { it: Item | null; label: string; onClick: () => void }) {
+  if (!it) return <span />
+  return <button class={'turn ' + label.toLowerCase()} onClick={onClick}><img src={mediaUrl(it, 's')} alt="" style={{ objectPosition: `${(it.fx ?? 0.5) * 100}% ${(it.fy ?? 0.4) * 100}%`, ...(it.rot ? { transform: `rotate(${it.rot}deg)` } : {}) }} /><span>{label === 'Before' && <Icon.Left />}{label}{label === 'Next' && <Icon.Right />}</span></button>
 }
 
 function Player({ it }: { it: Item }) {
