@@ -2,6 +2,7 @@
 import type { Item } from '../core/types.ts'
 import { live, said } from './store.ts'
 import { tellsAge } from './groups.ts'
+import { stem } from './find.ts'
 
 export type Line = [start: number, end: number, text: string]
 let now: { id: string; lines: Line[] } = { id: '', lines: [] }
@@ -12,6 +13,14 @@ export function linesFor(it: Item): Promise<Line[]> {
   let p = seen.get(it.id)
   if (!p) seen.set(it.id, (p = fetch(`/lib/said/${it.id}.json`).then((r) => (r.ok ? r.json() : [])).catch(() => [])))
   return p
+}
+/** When a film matched because of something said in it, it starts at those words. */
+export async function cue(items: Item[], q: string) {
+  const want = q.toLowerCase().match(/[a-z0-9]+/g)?.map(stem) ?? []
+  for (const it of items.filter((it) => it.said).slice(0, 80)) {
+    const hit = (await linesFor(it)).find((l) => want.every((w) => l[2].toLowerCase().split(/[^a-z0-9]+/).map(stem).some((x) => x.startsWith(w))))
+    if (hit) live.space!.startAt.set(it.id, Math.max(0, hit[0] - 0.6))
+  }
 }
 export async function listenIn(it: Item | null) {
   said.value = ''

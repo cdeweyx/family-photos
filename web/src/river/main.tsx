@@ -17,5 +17,8 @@ Promise.all([loadCatalog(), fetch('/api/edits').then((r) => (r.ok ? r.json() : [
     base.value = cat
     render(<App />, root)
   },
-  (e) => render(<p class="broken">{String(e.message ?? e)}</p>, root),
+  () => {
+    render(<p class="broken">The pictures aren't answering. This page will open as soon as they do.</p>, root)
+    setInterval(() => void fetch('/lib/catalog.json', { method: 'HEAD' }).then((r) => r.ok && location.reload(), () => {}), 2500)
+  },
 )

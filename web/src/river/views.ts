@@ -43,9 +43,9 @@ export const instead = signal<Way | null>(null)
 /** Which pictures match, without moving any: they light up in the air while you type. */
 export function light(cat: Catalog, keep: Keep | null): number {
   const s = live.space!
-  if (!keep) { s.flock.lit = null; s.wake(); return 0 }
+  if (!keep) { s.flock.light(null); s.wake(); return 0 }
   const lit = Uint8Array.from(cat.items, (it, i) => Number(showable(it) && keep(it, i))), n = lit.reduce((a, v) => a + v, 0)
-  s.flock.lit = n ? lit : null
+  s.flock.light(n ? lit : null)
   s.wake()
   return n
 }
@@ -55,7 +55,7 @@ export function bindOnly(cat: Catalog, way: Way, label: string, keep: Keep | nul
   let w = way, groups = books(cat, w)
   if (only && new Set(groups.flatMap((g) => g.items)).size < only.size * 0.6) groups = books(cat, (w = 'year'))
   const was = w !== way ? way : null
-  live.space!.bind(groups, () => { by.value = w; narrowed.value = only ? { label, count: only.size } : null; live.space!.flock.lit = null; instead.value = was })
+  live.space!.bind(groups, () => { by.value = w; narrowed.value = only ? { label, count: only.size } : null; live.space!.flock.light(null); instead.value = was })
 }
 
 /** What's showing now, laid out again after a change. When its last picture is gone, that's everything. */
@@ -67,22 +67,11 @@ export function current(cat: Catalog): Group[] {
   return bound(cat, by.value)
 }
 
-/** Only these pictures stay in the books. The rest lift out and wait behind. */
-export function narrow(cat: Catalog, label: string, keep: Keep) {
-  const mine = new Set(cat.items.filter((it, i) => showable(it) && keep(it, i)).map((it) => it.id))
-  if (!mine.size) return 0
-  only = mine
-  let groups = books(cat, by.value)
-  if (!groups.length) { by.value = 'year'; groups = books(cat, 'year') }
-  narrowed.value = { label, count: mine.size }
-  live.space!.show(groups, { z: 0 })
-  return mine.size
-}
 export function widen(cat: Catalog) {
   only = null
   const back = instead.value, s = live.space!
   instead.value = null
-  if (back) return s.bind(books(cat, back), () => { by.value = back; narrowed.value = null; s.flock.lit = null })
+  if (back) return s.bind(books(cat, back), () => { by.value = back; narrowed.value = null; s.flock.light(null) })
   narrowed.value = null
   live.space!.show(books(cat, by.value), { z: 0 })
 }
@@ -91,5 +80,5 @@ export function everythingBack(cat: Catalog) {
   const s = live.space!
   if (by.value === 'year') return widen(cat)
   only = null
-  s.bind(books(cat, 'year'), () => { by.value = 'year'; narrowed.value = null; s.flock.lit = null })
+  s.bind(books(cat, 'year'), () => { by.value = 'year'; narrowed.value = null; s.flock.light(null) })
 }

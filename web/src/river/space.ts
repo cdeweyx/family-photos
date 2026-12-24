@@ -126,6 +126,8 @@ export class Space {
   get wide() { return this.glass.alone }
   onVideo: (el: HTMLVideoElement | null) => void = () => {}
   dirty = 2
+  /** The graphics card isn't ours right now. */
+  lost = false
   speed = 0
   private last = 0
   private backs: { z: number; i: number; sx: number }[] = []
@@ -158,6 +160,8 @@ export class Space {
   playFilm() {
     const { video } = this
     if (!video) return
+    // It broke, maybe only because the server was starting again. Pressing play tries from the top.
+    if (video.error) { this.stopVideo(); return this.wake() }
     this.stopping = false
     this.onPlaying(true)
     if (video.paused) void video.play().catch(() => {})
@@ -184,7 +188,7 @@ export class Space {
     video.addEventListener('seeked', () => setTimeout(() => { if (this.video === video && this.seekTo < 0 && !this.hushed && !this.filmPaused && !this.muted) void sound.to(1, 250) }, 70), { once: true })
   }
   private seekTo = -1
-  get filmPaused() { return !this.video || this.video.paused || this.stopping }
+  get filmPaused() { return !this.video || !!this.video.error || this.video.paused || this.stopping }
   private stopping = false
   onPlaying: (on: boolean) => void = () => {}
   /** Sound off or on, without a click. */
@@ -940,16 +944,16 @@ export class Space {
     const most = x1 - x0 <= W - 96 ? Infinity : Math.max(0, Math.min(W * 0.2, W / 2 - rect[i * 4 + 2] / 2 - 48))
     return W / 2 + clamp(off, -most, most)
   }
-  /** Out the way you came. */
-  /** How close going back would leave you. */
+  /** How close going back would leave you: where you came from, or the album a picture's in. */
   backTo(): number {
     if (this.z.to > PHOTO + 0.02) return PHOTO
     this.forget()
     const b = this.backs[this.backs.length - 1]
-    return b && b.z < this.z.to ? b.z : Math.max(0, Math.round(this.z.to) - 1)
+    return b && b.z < this.z.to ? b.z : this.z.to > 1.5 ? 1 : 0
   }
   /** Going closer and out again leaves steps that aren't back from here. */
   private forget() { while (this.backs.length && this.backs[this.backs.length - 1].z >= Math.round(this.z.to)) this.backs.pop() }
+  /** Out the way you came. */
   back(): boolean {
     if (this.z.to > PHOTO + 0.02) {
       this.z.response = this.offY.response = 0.45
@@ -968,7 +972,7 @@ export class Space {
       return true
     }
     if (this.z.to >= 1) {
-      this.go(i, Math.round(this.z.to) - 1, { remember: false })
+      this.go(i, this.backTo(), { remember: false })
       return true
     }
     return false
@@ -1137,7 +1141,7 @@ export class Space {
     const dt = clamp((ms - this.last) / 1000, 0.001, 0.05)
     const real = ms - this.last
     this.last = ms
-    if (!this.layouts.length) return
+    if (!this.layouts.length || this.lost) return
     const now = ms / 1000
     let moving = false
     if (this.morph < 1) {
@@ -1193,7 +1197,7 @@ export class Space {
     moving = this.air.step(dt) || moving
     if (this.next && this.air.x > 0.965) { const f = this.next; this.next = null; f() }
     // Once a page is open there's nobody left in the air to come back to.
-    if (this.air.x > 0 && this.z.x > 0.97 && !this.next && this.z.to < PHOTO) { this.air.set(0); this.onAir(false, false) }
+    if (this.air.x > 0 && this.z.x > 0.97 && !this.next && this.z.to >= 1 && this.z.to < PHOTO) { this.air.set(0); this.onAir(false, false) }
 
     // The pictures over the books are never quite still while someone's here.
     if (this.home && this.flock.calm > 0) moving = true
@@ -1365,6 +1369,8 @@ export class Space {
     if (this.glass.frame({ W, H, dt, now, dark: this.dim.x, busy: this.air.x, chrome: this.chrome.to, still: this.reduced, pointer: this.pointer })) this.fading = true
 
     if (loading || this.fading || flip.length) this.dirty = Math.max(this.dirty, 2)
+    // Something didn't come. Ask again when it's time, even with nothing moving.
+    if (!this.asking) { const due = Math.min(...[tex.mid, tex.large, tex.flip].map((p) => p.due || Infinity)); if (due < Infinity) this.asking = window.setTimeout(() => { this.asking = 0; this.wake() }, Math.max(250, due - performance.now())) }
     this.fading = false
     this.onFrame(this.report(nowOpen))
   }
@@ -1390,6 +1396,7 @@ export class Space {
     })
   }
   private settledOnce = false
+  private asking = 0
   private floorY = 0
   private drawBooks() {
     this.settledOnce = true
@@ -1515,6 +1522,8 @@ export class Space {
             mine.since = performance.now() / 1000
           }
           b?.forEach((x) => x.close())
+          // Until the full one comes, the smaller one stays up.
+          if (!b && this.full === mine) setTimeout(() => { if (this.full === mine) { this.full = { ...mine, i: -1 }; this.wake() } }, 4000)
           this.wake()
         })
       }

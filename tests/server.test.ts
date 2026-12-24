@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { addLine } from '../server/lines.ts'
+import { allowed } from '../server/allowed.ts'
 import { parseRange } from '../server/range.ts'
 import { cleanEdit, isPartialDate } from '../shared/edits.ts'
 
@@ -53,5 +54,14 @@ describe('the list of changes', () => {
     writeFileSync(file, readFileSync(file, 'utf8') + '{"a":')
     addLine(file, { a: 3 })
     expect(readFileSync(file, 'utf8').split('\n')).toEqual(['{"a":1}', '{"a":2}', '{"a":', '{"a":3}', ''])
+  })
+})
+
+describe('what the library gives out', () => {
+  it('gives what the page shows', () => {
+    for (const f of ['catalog.json', 'settings.json', 'name.svg', 'name-phone.svg', 'media/micro-0.jpg', 'media/s/p0123456789.jpg', 'media/r/l/p0123456789.jpg', 'media/flip/v0123456789-00412.jpg', 'said/v0123456789-00412.json']) expect(allowed(f), f).toBe(true)
+  })
+  it('and nothing else, by any name', () => {
+    for (const f of ['', 'edits.jsonl', 'edits-backup-2026-01-01.jsonl', 'files.json', 'analysis/faces/people.json', 'media/who/f1.jpg', 'media/s/../../edits.jsonl', '../x', 'media/s/', 'said/../catalog.json', 'catalog.json/../edits.jsonl', '/etc/passwd', 'catalog.json\n']) expect(allowed(f), f).toBe(false)
   })
 })

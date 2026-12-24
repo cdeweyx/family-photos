@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks'
-import { effect } from '@preact/signals'
+import { effect, signal } from '@preact/signals'
 import type { Catalog } from '../core/types.ts'
 import { PHOTO, Space, type Frame } from './space.ts'
 import { listen } from './input.ts'
@@ -10,15 +10,16 @@ import { Name } from './mark.tsx'
 import { Strip, type StripHandle } from './strip.tsx'
 import { wake } from './sound.ts'
 import { One, toggleMute, togglePlay } from './one.tsx'
-import { SearchBox } from './search.tsx'
 import { WAYS, current, everythingBack, widen } from './views.ts'
 import { Dock, choosing, seek, up, useGlass } from './dock.tsx'
 import { Show } from './show.tsx'
 import { next, pause, play, show, stop as stopShow } from './play.ts'
 import { listenIn } from './said.ts'
-import { by, cat as shown, center, chrome, full, level, live, muted, narrowed, open, playing, query, ready, searching, tell, toast } from './store.ts'
+import { address, follow, listenBack } from './back.ts'
+import { by, cat as shown, center, chrome, full, level, live, muted, narrowed, open, playing, ready, tell, toast } from './store.ts'
 import * as Icon from './icons.tsx'
 
+const failed = signal(false)
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const stage = useRef<HTMLDivElement>(null)
@@ -32,7 +33,11 @@ export function App() {
   useEffect(() => {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     const small = Math.min(innerWidth, innerHeight) < 700
-    const space = new Space(canvas.current!, cat, { small, reduced: reduced.matches })
+    let space: Space
+    try { space = new Space(canvas.current!, cat, { small, reduced: reduced.matches }) } catch { return void (failed.value = true) }
+    // The graphics card was taken away (a long sleep, another app). Coming back, the page opens again on the same picture.
+    canvas.current!.addEventListener('webglcontextlost', (e) => { e.preventDefault(); space.lost = true })
+    canvas.current!.addEventListener('webglcontextrestored', () => location.reload())
     live.space = space
     space.head = 22
     reduced.addEventListener('change', () => (space.reduced = reduced.matches))
@@ -50,7 +55,7 @@ export function App() {
       if (!chrome.value && (reach || level.value <= 4.2)) chrome.value = true
       idle = window.setTimeout(() => {
         // Once your hands are still, there's only the picture.
-        if (open.value >= 0 && (innerWidth >= 700 || level.value > 4.2) && !show.value && !searching.value && !document.activeElement?.closest('.one, .top') && !(HOVERS && document.querySelector('.one :hover, .top > :hover'))) chrome.value = false
+        if (open.value >= 0 && (innerWidth >= 700 || level.value > 4.2) && !show.value && !document.activeElement?.closest('.one, .top') && !(HOVERS && document.querySelector('.one :hover, .top > :hover'))) chrome.value = false
       }, level.value > 4.2 ? 1300 : 5200)
     }
     space.onAir = (on, ask) => { up.value = on; choosing.value = on && ask }
@@ -60,8 +65,7 @@ export function App() {
       level.value = Math.round(f.z * 4) / 4
       // Up close it's only the picture, until you reach for something.
       if (was <= 4.2 && level.value > 4.2) chrome.value = false
-      // Going into a year from a search puts the search away. What it found stays.
-      if (was < 0.75 && level.value >= 0.75) searching.value = false
+      follow()
       if (f.center !== center.value) center.value = f.center
       shelf.draw(f, space)
       lab.draw(f, space)
@@ -72,11 +76,8 @@ export function App() {
     }
     space.onOpen = (i) => {
       open.value = i
-      // The search did its job once you've opened something it found.
-      if (i >= 0) searching.value = false
-      else full.value = false
-      // The address follows the open picture, so a reload or a bookmark comes back to it.
-      history.replaceState(null, '', i >= 0 ? `#${space.items[i].id}` : location.pathname + location.search)
+      if (i < 0) full.value = false
+      address(i)
       void listenIn(i >= 0 ? space.items[i] : null)
       rest(true)
     }
@@ -85,7 +86,7 @@ export function App() {
       if (!el) return
       muted.value = space.muted
       el.onplay = () => (playing.value = true)
-      el.onerror = () => { if (live.space?.video === el) tell("This film won't play. Its file may have moved, or be waiting in iCloud.") }
+      el.onerror = () => { if (live.space?.video !== el) return; playing.value = false; tell("This film won't play. Its file may have moved, or be waiting in iCloud.") }
       el.onpause = () => (playing.value = false)
     }
     space.onPlaying = (on) => (playing.value = on)
@@ -109,6 +110,8 @@ export function App() {
     const asked = cat.items.findIndex((it) => it.id === location.hash.slice(1))
     space.show(timeline(cat), { z: 0, instant: true })
     if (space.groupOf[asked] >= 0) space.cut(asked)
+    else if (location.hash) address(-1)
+    listenBack(stepOut, (id) => { const i = space.items.findIndex((it) => it.id === id); if (i < 0 || space.groupOf[i] < 0) return false; stopShow(); space.cut(i); return true })
     listen(stage.current!, space, { onKey: keys })
     const stop = effect(() => { space.chrome.to = chrome.value && !full.value ? 1 : 0; space.glass.alone = full.value; space.wake() })
     ready.value = true
@@ -133,8 +136,9 @@ export function App() {
   const o = open.value
   const i = o >= 0 ? cat.items[o] : null
   const quiet = !chrome.value || full.value
+  if (failed.value) return <p class="broken">This browser can't draw the pictures. Try the latest Safari or Chrome.</p>
   return (
-    <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full', searching.value && 'searching'].filter(Boolean).join(' ')}>
+    <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full'].filter(Boolean).join(' ')}>
       <div class="stage" ref={stage} role="application" tabIndex={0} aria-label="The timeline. Arrow keys move through time, up and down move closer and farther, Escape goes back out.">
         <canvas ref={canvas} style={{ visibility: 'hidden' }} />
         <canvas ref={front} class="front" aria-hidden="true" />
@@ -152,7 +156,6 @@ export function App() {
         <button class="later" aria-label="Later" onClick={() => live.space!.page(1)}><Icon.Right /></button>
       </div>
       <Strip cat={cat} handle={strip} />
-      {searching.value && <SearchBox cat={cat} />}
       <Show />
       {toast.value && <div class="toast" role="status">{toast.value}</div>}
       <div class="sr" aria-live="polite">{i ? [titleOf(cat, i, o), when(titleOf(cat, i, o), i.d, i.conf)].filter(Boolean).join(', ') : ''}</div>
@@ -184,6 +187,18 @@ function goHome(cat: Catalog) {
   else if (s.z.to > 0.5) s.go(s.centerItem(), 0, { remember: false })
 }
 
+/** One step out from wherever this is: Escape, and the browser's Back. False when there's nowhere further out. */
+function stepOut(): boolean {
+  const s = live.space!
+  if (show.value) stopShow(true)
+  else if (full.value && s.z.to < 4.2) { full.value = false; chrome.value = true }
+  else if (up.value) s.settle()
+  else if (s.z.to >= 0.5) { s.back(); s.onInput() }
+  else if (narrowed.value) widen(shown.value!)
+  else return false
+  return true
+}
+
 const HOVERS = matchMedia('(hover: hover)').matches
 function keys(e: KeyboardEvent): boolean {
   const s = live.space!
@@ -194,14 +209,13 @@ function keys(e: KeyboardEvent): boolean {
     else if (e.key === 'ArrowRight') next(1)
     else if (e.key === 'ArrowLeft') next(-1)
     else if (e.key === 'm') toggleMute()
-    else if (e.key === 'Escape' || e.key === 'p') stopShow(true)
+    else if (e.key === 'p') stopShow(true)
+    else if (e.key === 'Escape') stepOut()
     else return false
     return true
   }
   if (e.key === 'p') { play(); return true }
-  if (e.key === 'Escape' && full.value && s.z.to < 4.2) { full.value = false; chrome.value = true; return true }
-  if (e.key === 'Escape' && up.value) { s.settle(); return true }
-  if (e.key === 'Escape' && s.z.to < 0.5 && narrowed.value) { widen(shown.value!); return true }
+  if (e.key === 'Escape') return stepOut()
   if (s.open >= 0) {
     if (e.key === ' ' && s.video) { togglePlay(); return true }
     if (e.key === 'm') { toggleMute(); return true }

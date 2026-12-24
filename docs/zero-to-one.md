@@ -21,7 +21,8 @@
 | Someone picked every lead picture by eye | A score finds sharp faces, not the picture you'd stop on. Of 70 changed leads, three blind critics preferred the new one for 48. The other 22 went back |
 | Every step closer makes the chosen picture bigger | It once got smaller on the way in, and people felt they'd missed |
 | A picture goes by its moment's title, in the few places one shows | Someone looked at each moment. The computer's description of one photo is kept for search |
-| Search shows what's in the picture first, and offers what's only said | "Snow" is said on plenty of green lawns |
+| Search shows what's in the picture, and turns to what's said only when nothing shows it | "Snow" is said on plenty of green lawns |
+| One search, up in the air | A second box inside albums looked and worked differently. One way in is one thing to learn |
 | Five whole levels of closeness, with everything in between worked out live | Each resting level can be laid out with care, and a pinch still never cuts |
 | The picture under your fingers never moves while you zoom | It's what keeps you from getting lost |
 | Every picture stays on the graphics card at 64 px, all the time | Scrubbing never shows a hole. Sharper ones arrive over the top |
@@ -42,7 +43,7 @@
 | One light, six type sizes, one set of edges | Everything was borrowed from real things but lit and measured separately, so it read as effects. Two critics who didn't know which was which picked the version with these rules in 11 of 11 comparisons, and a third picked the last round of fixes in 5 of 5. The critics were AI |
 | The books of birthdays, holidays and trips are bound by "occasion" | It says what's in them more plainly than "tradition". The catalog still calls it `tradition` inside, so nothing saved had to change |
 | Damaged tape stays in, drawn dark and small | Some of it still has sound worth hearing |
-| A small server with no packages, on 127.0.0.1, that only accepts ids | Nothing in a request can name a file |
+| A small server with no packages, on 127.0.0.1, that only gives out the catalog, the name, pictures by id and captions | Nothing in a request can reach another file, even one in the library folder |
 
 ## The three directions
 

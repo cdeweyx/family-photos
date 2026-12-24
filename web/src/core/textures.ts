@@ -55,7 +55,10 @@ export class Pool {
   private itemIn: Int32Array
   private used: Float64Array
   private pending = new Map<number, number>()
-  private failed = new Map<number, number>()
+  /** Ones that didn't come, how often, and when to ask again: soon at first, then once a minute. The server may only be restarting. */
+  private failed = new Map<number, { n: number; at: number }>()
+  /** When the next of those is due, in milliseconds, or 0. */
+  get due() { let at = 0; for (const f of this.failed.values()) at = at ? Math.min(at, f.at) : f.at; return at }
   private ready: { item: number; levels: (ImageBitmap | Pixels)[] }[] = []
   private frame = 0
   private free: number[]
@@ -102,7 +105,7 @@ export class Pool {
     }
     for (let i = 0; i < max && this.pending.size < this.spec.inflight; i++) {
       const it = list[i]
-      if (this.slotOf[it] >= 0 || this.pending.has(it) || (this.failed.get(it) ?? 0) > 1) continue
+      if (this.slotOf[it] >= 0 || this.pending.has(it) || (this.failed.get(it)?.at ?? 0) > performance.now()) continue
       if (this.ready.some((r) => r.item === it)) continue
       const url = this.spec.url(this.items[it])
       if (!url) continue
@@ -110,9 +113,10 @@ export class Pool {
       const id = this.items[it].id
       const job = this.dec.get({ url, w: this.spec.cell[0], h: this.spec.cell[1], mips: this.spec.mips, rot: this.spec.rot ? this.items[it].rot ?? 0 : 0, fit: 'stretch', raw: RAW }, (levels) => {
         if (this.pending.get(it) === job) this.pending.delete(it)
+        if (levels) this.failed.delete(it)
         if (levels && this.items[it]?.id === id) this.ready.push({ item: it, levels })
         else if (levels) shut(levels)
-        else if (keep.has(it)) this.failed.set(it, (this.failed.get(it) ?? 0) + 1)
+        else if (keep.has(it)) { const n = (this.failed.get(it)?.n ?? 0) + 1; this.failed.set(it, { n, at: performance.now() + Math.min(60000, 1000 * 2 ** n) }) }
       })
       this.pending.set(it, job)
     }
@@ -195,18 +199,18 @@ export class Textures {
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, mips, gl.RGBA8, page, page, pages)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    this.microReady = Promise.all(
-      Array.from({ length: pages }, async (_, i) => {
-        const blob = await (await fetch(`/lib/media/micro-${i}.jpg?${stamp}`)).blob()
-        const bmp = await createImageBitmap(blob)
-        gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.micro)
-        gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, page, page, 1, gl.RGBA, gl.UNSIGNED_BYTE, bmp)
-        bmp.close()
-      }),
-    ).then(() => {
+    const load = async (i: number) => {
+      const res = await fetch(`/lib/media/micro-${i}.jpg?${stamp}`)
+      if (!res.ok) throw new Error(String(res.status))
+      const bmp = await createImageBitmap(await res.blob())
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.micro)
-      gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
-    })
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, page, page, 1, gl.RGBA, gl.UNSIGNED_BYTE, bmp)
+      bmp.close()
+    }
+    const smooth = () => { gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.micro); gl.generateMipmap(gl.TEXTURE_2D_ARRAY) }
+    // The page opens even when one of these won't come. It keeps asking, and the sharper pictures arrive on their own.
+    const again = (i: number, wait: number) => void setTimeout(() => load(i).then(smooth, () => again(i, Math.min(60000, wait * 2))), wait)
+    this.microReady = Promise.all(Array.from({ length: pages }, (_, i) => load(i).catch(() => again(i, 1000)))).then(smooth)
     this.mid = new Pool(gl, this.dec, cat.items, { cell: [320, 320], grid: [6, 6], layers: small ? 6 : 14, mips: 4, inflight: 24, perFrame: 10, url: (it) => mediaUrl(it, 's'), rot: true })
     this.large = new Pool(gl, this.dec, cat.items, { cell: [1280, 1280], grid: [1, 1], layers: small ? 9 : 30, mips: 4, inflight: 4, perFrame: 1, url: (it) => mediaUrl(it, 'm'), rot: true })
     this.flip = new Pool(gl, this.dec, cat.items, { cell: [1152, 576], grid: [1, 1], layers: small ? 10 : 48, mips: 2, inflight: 4, perFrame: 2, url: (it) => (it.flip ? flipUrl(it) : null), rot: false })

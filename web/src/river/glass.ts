@@ -248,6 +248,7 @@ export class Glass {
   }
   /** Writes the choices once, so the lens has something to bend. */
   private write(el: HTMLElement, r: DOMRect) {
+    if (r.width < 1) return
     const all = [...el.querySelectorAll<HTMLElement>('[data-word]')].map((e) => { const b = e.getBoundingClientRect(), c = getComputedStyle(e); return { t: e.textContent!, x: b.left - r.left + b.width / 2, y: b.top - r.top + b.height / 2, f: `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`, o: Number(e.dataset.word) || 1 } })
     const key = JSON.stringify(all.map((a) => [a.t, Math.round(a.x * 2), Math.round(a.y * 2), a.f])) + this.gpu.dpr
     if (key === this.written) return
