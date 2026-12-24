@@ -21,8 +21,6 @@ export const open = signal(-1)
 export const chrome = signal(true)
 /** The whole picture, the whole screen, and nothing else but a way out. */
 export const full = signal(false)
-export const searching = signal(false)
-export const query = signal('')
 /** What the timeline is narrowed to, in words, with its number of pictures. */
 export const narrowed = signal<{ label: string; count: number } | null>(null)
 export const muted = signal(localStorage.getItem('muted') === '1')

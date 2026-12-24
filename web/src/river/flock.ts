@@ -29,9 +29,16 @@ export class Flock {
   /** Seconds since each one was told to move somewhere else, and where it was last. */
   private since: Float32Array
   private last: Float32Array
-  /** While someone's typing in the middle of the wheel: 1 for the ones that match. They come forward and the rest go quiet. */
-  lit: Uint8Array | null = null
+  /** While someone's typing: a seat for each picture that matches, from 1. They gather in the middle, large enough to look at, and the rest go quiet. */
+  private seat: Int32Array | null = null
+  private seats = 0
   private glow: Float32Array
+  /** Which pictures match, or null when nobody's asking. */
+  light(lit: Uint8Array | null) {
+    this.seats = 0
+    this.seat = lit && Int32Array.from(lit, (v) => (v ? ++this.seats : 0))
+    this.stir()
+  }
   /** Room the pictures leave for words: middle and half its size on the screen. They step around it, so nothing is ever written over a face. */
   hole: [number, number, number, number] | null = null
   private room: [number, number, number, number] = [0, 0, 0, 0]
@@ -82,6 +89,9 @@ export class Flock {
     if (this.hole) for (let j = 0; j < 4; j++) R[j] = this.leave < 0.02 ? this.hole[j] : R[j] + (this.hole[j] - R[j]) * give
     this.leave += ((this.hole ? 1 : 0) - this.leave) * (s.reduced ? 1 : give)
     const leave = this.leave * loose
+    // The room for the ones that match: a ring around whatever's written in the middle. With too many to fit, they stay in the wheel and light up there.
+    const many = this.seats, ox = W * (W < 700 ? 0.46 : 0.4), oy = H * (W < 700 ? 0.3 : 0.34), ix = Math.min(ox * 0.7, R[2] + 24), iy = Math.min(oy * 0.7, R[3] + 18)
+    const side = clamp(Math.sqrt((Math.PI * (ox * oy - ix * iy)) / Math.max(1, many)) * 0.74, 22, H * 0.2), fits = 1 - smooth(220, 420, many), hollow = (ix / ox + iy / oy) / 2
     this.n = 0
     for (let i = 0; i < s.n; i++) {
       if (!s.shown[i]) continue
@@ -148,9 +158,13 @@ export class Flock {
         haze = lerp(haze, clamp((-d - 120) / 760, 0, 0.62), up)
         alpha[i] = Math.max(alpha[i], up)
         // 1 comes forward, -1 goes quiet.
-        const want = this.lit ? (this.lit[i] ? 1 : -1) : 0, gl = (this.glow[i] += (want - this.glow[i]) * (1 - Math.exp(-dt * (4 + 4 * rnd(i, 24)))))
-        if (gl > 0.01) { d += gl * up * (150 + 200 * rnd(i, 25)); w *= 1 + 0.34 * gl * up; hh *= 1 + 0.34 * gl * up; haze *= 1 - gl; ry *= 1 - 0.7 * gl }
-        else if (gl < -0.01) { d += gl * up * 260; haze = lerp(haze, 0.86, -gl * up) }
+        const seat = this.seat ? this.seat[i] : 0, want = this.seat ? (seat ? 1 : -1) : 0, gl = (this.glow[i] += (want - this.glow[i]) * (1 - Math.exp(-dt * (4 + 4 * rnd(i, 24)))))
+        if (gl > 0.01) {
+          const by = gl * up * (seat ? fits : 0), far = Math.sqrt(hollow * hollow + (1 - hollow * hollow) * ((seat - 0.5) / Math.max(1, many))), out = (far - hollow) / (1 - hollow), a = seat * 2.399963 + t * 0.03
+          d += gl * up * (150 + 200 * rnd(i, 25)); w *= 1 + 0.34 * gl * up; hh *= 1 + 0.34 * gl * up; haze *= 1 - gl; ry *= 1 - 0.7 * gl
+          x = lerp(x, W / 2 + Math.cos(a) * lerp(ix, ox, out), by); y = lerp(y, H * 0.44 + Math.sin(a) * lerp(iy, oy, out), by)
+          w = lerp(w, side * g, by); hh = lerp(hh, side / g, by); d = lerp(d, 40 * rnd(i, 25), by); rx *= 1 - by; ry *= 1 - by; rz = lerp(rz, (rnd(i, 26) - 0.5) * 0.16, by)
+        } else if (gl < -0.01) { d = lerp(d, Math.min(d - 260, -120), -gl * up); haze = lerp(haze, 0.9, -gl * up) }
       }
       // On the way down to the page they come past you a little.
       if (home && u > 0 && u < 1 && calm) { const by = Math.sin(Math.PI * u) * (1 - up); d += by * (s.front[i] ? 150 : 30 + 210 * rnd(i, 17)); rz += by * (rnd(i, 18) - 0.5) * 0.5; ry += by * (rnd(i, 19) - 0.5) * 0.8 }

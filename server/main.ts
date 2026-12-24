@@ -6,6 +6,7 @@ import { createReadStream, existsSync, statSync, readFileSync, watchFile } from 
 import { join, normalize, extname, sep } from 'node:path'
 import { paths } from './paths.ts'
 import { parseRange } from './range.ts'
+import { allowed } from './allowed.ts'
 import { cleanEdit } from '../shared/edits.ts'
 
 const PORT = Number(process.env.FAMILY_PORT ?? 1969)
@@ -131,7 +132,7 @@ const server = createServer(async (req, res) => {
       return file ? sendFile(req, res, file, 'private, max-age=86400') : fail(res, 404, 'Not here')
     }
     if (path.startsWith('/lib/')) {
-      const file = inside(paths.library, path.slice(5))
+      const file = allowed(path.slice(5)) ? inside(paths.library, path.slice(5)) : null
       if (!file) return fail(res, 404, 'Not here')
       // The name may not have been drawn. That's an answer, not a mistake.
       if (path === '/lib/name.svg' && !existsSync(file)) { res.writeHead(204, { 'Cache-Control': 'no-cache' }); res.end(); return }

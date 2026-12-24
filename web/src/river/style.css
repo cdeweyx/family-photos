@@ -100,7 +100,8 @@ ul { list-style: none; }
 .dock input::placeholder { color: inherit; opacity: 0.78; }
 .dock label button, .dock .set button:last-child { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 99px; opacity: 0.8; }
 .dock .set { display: flex; align-items: center; padding-right: 6px; }
-.dock .what { display: flex; align-items: center; gap: 10px; height: 100%; max-width: 250px; padding: 0 2px 0 18px; border-radius: 99px; font: 400 var(--f4)/1 var(--serif); }
+.dock .what { display: flex; align-items: center; gap: 10px; height: 100%; max-width: 250px; padding: 0 14px 0 18px; border-radius: 99px; font: 400 var(--f4)/1 var(--serif); }
+body:not(.tabbed) .what:focus-visible { outline: none; }
 .dock .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 0; }
 .dock :focus-visible { outline-offset: -4px; }
 @media (hover: hover) { .dock label button:hover, .dock .set button:last-child:hover { opacity: 1; } }
@@ -116,8 +117,8 @@ ul { list-style: none; }
 /* A first name over a last one, for everybody, so a row of people is one shape. */
 .marbles .who { width: min-content; }
 .also { position: fixed; z-index: 4; left: 50%; top: var(--also); translate: -50% 0; display: grid; justify-items: center; text-align: center; }
-.also p { font: 400 var(--f4)/1.2 var(--serif); } .also b { font-weight: 400; font-size: var(--f3); }
-.also .bring { margin-top: 12px; height: 46px; padding: 0 24px; border-radius: 99px; background: var(--navy); color: #fff; font: 400 var(--f4)/1 var(--serif); white-space: nowrap; animation: seep 0.25s both; }
+.also p { font: 400 var(--f4)/1.2 var(--serif); }
+.also .bring { height: 46px; padding: 0 24px; border-radius: 99px; background: var(--navy); color: #fff; font: 400 var(--f4)/1 var(--serif); white-space: nowrap; animation: seep 0.25s both; }
 .marbles span, .also p { text-shadow: 0 0 3px var(--wall), 0 0 8px var(--wall), 0 0 16px var(--wall); }
 
 /* ---- More of a year, to either side ---- */
@@ -166,16 +167,6 @@ ul { list-style: none; }
 .strip-bubble img { display: block; max-width: 184px; max-height: 150px; border-radius: 6px; box-shadow: 0 1px 2px rgb(20 40 70 / 0.4), 0 8px 20px rgb(20 40 70 / 0.28); }
 .strip-bubble b { padding: 3px 11px; border-radius: 99px; background: var(--paper); font-size: var(--f6); font-weight: 550; white-space: nowrap; }
 
-/* ---- Looking for something from inside a book ---- */
-.search { position: fixed; z-index: 5; top: 10px; left: 50%; translate: -50% 0; width: min(680px, calc(100vw - 32px)); padding: 18px 20px 14px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; background: var(--paper); border-radius: 14px; box-shadow: 0 0 0 1px rgb(20 35 55 / 0.06), 0 2px 6px rgb(20 35 55 / 0.08), 0 24px 60px rgb(20 35 55 / 0.22); animation: drop 0.2s var(--out); }
-.search input { grid-column: 1 / -1; width: 100%; min-height: 34px; font-size: var(--f3); font-weight: 550; letter-spacing: -0.015em; outline: 0; }
-.search input::placeholder { color: var(--ink-3); font-weight: 400; }
-.search p { color: var(--ink-2); line-height: 28px; }
-.textual { height: 28px; padding: 0 8px; font-weight: 550; color: var(--ink-2); }
-.search [role=status] .textual { height: auto; min-height: 24px; padding: 0 0 0 8px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 4px; }
-.chips button { height: 38px; padding: 0 14px; border-radius: 99px; background: var(--press); font-weight: 550; }
-@media (hover: hover) { .chips button:hover { background: var(--navy); color: #fff; } }
 .toast { position: fixed; z-index: 6; left: 50%; bottom: 100px; translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 14px; background: var(--navy); color: #fff; font-weight: 550; animation: drop 0.3s var(--out); }
 
 /* ---- Playing by itself: the one place the lights go down ---- */
@@ -201,7 +192,6 @@ ul { list-style: none; }
 @media (max-width: 860px) {
   .top { height: auto; padding: 10px 16px 0; gap: 15px; }
   .way-back { margin-left: auto; height: 40px; padding: 0 13px 0 9px; }
-  .search [role=status] .textual { display: block; padding: 0; }
   .show-said { bottom: 40px; width: calc(100vw - 40px); }
 }
 @media (max-width: 700px) {

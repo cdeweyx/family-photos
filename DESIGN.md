@@ -85,6 +85,8 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
   - *On the ledge* it's three pieces: a round one to look for something, a bar that says how the books are bound, and a dark one to play. A lens sits on the word that's true. Click a word, or drag the lens to it.
   - *In the air* the round one stretches into a field. People, occasions and places wait in glass marbles, each with its own picture. Choose one and it comes to the middle, its pictures light up, and only those come down. A chip keeps its name, with an × that brings everything back.
   - *In a book* the bar flies up and becomes the way back. With a picture filling the screen it's the way out.
+  *Typing* gathers what matches in the middle, large enough to look at, around one button that says how many and brings them down. The rest fade. With hundreds of matches they stay in the wheel and light up there.
+- **One search.** `/` works the same everywhere: from inside an album everything comes out and goes up.
 - **Words on glass** stay at 4.5:1 or better over the busiest pictures. The glass takes on more navy or more white as it needs to. With reduced transparency it's nearly solid.
 - **Nothing gets lost on the way down.** When most of what matched has no book that way, it lands by year instead.
 - **Loose prints.** A picture with no book in this set (nobody's face in it, or a search left it out) isn't hidden. It drifts far behind the rest, nearly the color of the wall and out of focus, so it reads as depth.
@@ -96,6 +98,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **The original scan.** Press and hold a restored picture and it shows as it was scanned, until you let go. Moving or a second finger lets go of it, so it never gets in the way of a drag or a pinch.
 - **A click on the open picture fills the screen with it,** with a way out always showing, however far in you are.
 - **One picture.** As large as the room allows, with the way back, the one before, the one after, and a film's own controls. No words.
+- **Back is one step out,** the same for Escape, the browser's Back button and the glass: a picture goes back to its album, an album to the ledge, and only then does Back leave the site.
 - **The way back** is one piece of glass beside the name (at the top right on a phone), and says where it goes: "All years", "Back to Christmas". On a phone it's just the album's name.
 
 ## Motion

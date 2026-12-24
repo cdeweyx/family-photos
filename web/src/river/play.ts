@@ -2,7 +2,7 @@
 import { signal } from '@preact/signals'
 import { clamp } from '../core/spring.ts'
 import { PHOTO, type Space } from './space.ts'
-import { cat, chrome, live, narrowed, searching } from './store.ts'
+import { cat, chrome, live, narrowed } from './store.ts'
 
 export const show = signal<{ paused: boolean; dark: boolean; year: string } | null>(null)
 const NOTHING = { paused: false, dark: false, year: '' }
@@ -56,7 +56,6 @@ export function play() {
   const s = live.space!
   list = picks(s)
   if (!list.length) return
-  searching.value = false
   chrome.value = false
   // From where you are. With the whole life in view, from the start.
   const here = s.order.indexOf(s.centerItem())
