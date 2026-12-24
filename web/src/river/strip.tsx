@@ -39,8 +39,8 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         el.style.transform = `translate3d(${((a + b) / 2 - width / 2).toFixed(1)}px,0,0)`
         el.style.width = `${width.toFixed(1)}px`
         el.classList.toggle('thin', width < 9)
-        const mid = (a + b) / 2, phone = innerWidth < 700
-        for (const c of years.current!.children as Iterable<HTMLElement>) c.classList.toggle('here', phone && mid >= +c.dataset.a! && mid < +c.dataset.b!)
+        const mid = (a + b) / 2
+        for (const c of years.current!.children as Iterable<HTMLElement>) c.classList.toggle('here', mid >= +c.dataset.a! && mid < +c.dataset.b!)
         if (down.current) root.current!.setAttribute('aria-valuenow', String(Math.round(((f.window[0] + f.window[1]) / 2) * 100)))
         root.current!.setAttribute('aria-valuetext', say(cat.items[f.center].d.split('T')[0], cat.items[f.center].conf))
       },

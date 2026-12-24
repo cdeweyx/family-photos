@@ -42,7 +42,7 @@ check('and goes to the next one', await s(() => window.space.order.indexOf(windo
 check('previous can be reached', await reach(/^Previous picture$/)); await key('Enter', 1, 1000); check('and goes back', (await s(() => window.space.open)) === b4)
 await p.goto(`${url}/#${await s((i) => window.space.items[i].id, photo)}`); await p.reload(); await wait(1500)
 check('a link to one picture opens that picture', (await s(() => window.space.open)) === photo)
-const film = await s(() => [...window.space.order].find((i) => window.space.items[i].k === 's' && !window.space.items[i].quiet && !window.space.items[i].dmg)); await s((i) => window.space.go(i, 4), film); await wait(2600)
+const film = await s(() => [...window.space.order].find((i) => window.space.items[i].k === 's' && !window.space.items[i].quiet && !window.space.items[i].dmg && window.space.items[i].b - window.space.items[i].a > 30)); await s((i) => window.space.go(i, 4), film); await wait(2600)
 check('a film plays', await s(() => !!window.space.video && !window.space.video.paused))
 check('pause can be reached', await reach(/^Pause$/)); await key('Enter', 1, 500); check('and pauses it', await s(() => window.space.filmPaused)); await key('Enter', 1, 500)
 check('its place can be reached', await reach(/^Place in this film$/)); const sec = await s(() => window.space.video.currentTime); await key('ArrowRight', 1, 700); check('right arrow skips ahead in it', (await s(() => window.space.video.currentTime)) > sec + 3)
@@ -51,8 +51,8 @@ await reach(/timeline/i); for (let i = 0; i < 5 && (await s(() => window.space.z
 check('escape goes back out to every album', await s(() => window.space.open < 0 && window.space.z.to < 0.4))
 let seenPeople = 0
 for (const w of ['place', 'tradition', 'person', 'year']) { const said = w === 'tradition' ? 'occasion' : w; check(`By ${said} can be reached`, await reach(new RegExp(`^By ${said}$`))); await key('Enter', 1, 4200); check(`the books are by ${w}`, await s(() => document.querySelector('.bar [aria-pressed=true]')?.dataset.way) === w && await s(() => window.space.groups.length > 1), (await s(() => window.space.groups.length)) + ' groups'); if (w === 'person') seenPeople = await s(() => window.space.stripMarks.length) }
-const people = await s(() => fetch('/api/edits').then((r) => r.json()).then((e) => new Set(e.filter((x) => x.type === 'name' && x.name).map((x) => x.name)).size))
-check('only people with a name have a book', people === seenPeople, `${seenPeople} books, ${people} names saved`)
+const people = await s(() => window.space.cat.people.filter((p) => p.name && p.faces.length).length)
+check('only people with a name have a book', people === seenPeople, `${seenPeople} books, ${people} people named`)
 await key('/', 1, 2600)
 check('slash goes to the field', /^Look for anything/.test((await at()) ?? ''))
 await p.keyboard.type('birthday', { delay: 20 }); await wait(700)

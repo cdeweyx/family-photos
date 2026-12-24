@@ -73,8 +73,10 @@ function seats(words: Word[], W: number, H: number) {
   const r = small ? Math.min(35, W * 0.088) : Math.min(68, Math.max(38, Math.min(W * 0.036, H * 0.06))), dx = small ? Math.min(r * 2 + 27, (W - 26) / 4) : r * 2 + (Math.max(...rows) > 6 ? 42 : 60), dy = r * 2 + (small ? Math.min(56, H * 0.082) : H < 820 ? 58 : 66), out: { x: number; y: number; r: number }[] = []
   const use = rows.filter(Boolean), half = ((use.length - 1) / 2) * dy
   // On a short phone the last names still clear the search glass.
-  const mid = small ? Math.min(H * 0.41 - 4, H - 186 - r - half) : H * (H < 820 ? 0.452 : 0.435)
-  use.forEach((k, j) => { for (let i = 0; i < k; i++) out.push({ x: W / 2 + (i - (k - 1) / 2) * dx, y: mid - half + j * dy, r }) })
+  const mid = small ? Math.min(H * 0.41 - 4, H - 186 - r - half) : H * 0.458
+  // People's names take two lines, so what's under them starts a little lower.
+  const names = rows === kinds ? 1 : kinds[0] > 4 ? 2 : 1, low = small ? Math.min(12, H * 0.014) : 16
+  use.forEach((k, j) => { for (let i = 0; i < k; i++) out.push({ x: W / 2 + (i - (k - 1) / 2) * dx, y: mid - half + j * dy + (j < names ? -low / 2 : low / 2), r }) })
   return out
 }
 

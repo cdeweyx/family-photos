@@ -10,8 +10,9 @@ const MONTH = '(?:january|february|march|april|may|june|july|august|september|oc
 const PARTY = new RegExp(`\\b${NTH}[ -](?=(?:birthday|bday)\\b)`, 'gi')
 const COUNTED = new RegExp(`\\b(birthday) (?:number |no\\. ?|#)?${NUM}\\b`, 'gi')
 const AGE = new RegExp(`\\b(?:${NTH}[ -](?:birthday|bday)|(?:turn(?:s|ed|ing)?|aged?) ${NUM}\\b|${NUM}[ -](?:years?|months?)[ -]old|born)\\b|birthday.*\\b${MONTH}\\b|\\b${MONTH}\\b.*birthday`, 'i')
-/** Nobody's age is ever shown. "Sam's 4th birthday" is Sam's birthday. */
-export const ageless = (title: string) => title.replace(PARTY, '').replace(COUNTED, '$1')
+const CAKE = new RegExp(`\\b${NUM} candles\\b`, 'gi')
+/** Nobody's age is ever shown. "Sam's 4th birthday" is Sam's birthday, and nobody counts the candles. */
+export const ageless = (title: string) => title.replace(PARTY, '').replace(COUNTED, '$1').replace(CAKE, (_, at: number) => (at ? 'candles' : 'Candles'))
 /** Words that would give away how old someone is, or when they were born. They still work in a search. */
 export const tellsAge = (words: string) => AGE.test(words)
 

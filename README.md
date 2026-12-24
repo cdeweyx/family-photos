@@ -16,24 +16,23 @@ Only code lives here. The originals stay in their own folder and are never chang
 
 ## Finding your way
 
-- **Scroll or drag** to move through time. **Pinch, or hold Command and scroll,** to go closer. Click anything to open it.
+- **It opens on every album,** with their pictures over them. Click an album to open it, and a picture to see it large.
+- **Scroll or drag** to move along. **Pinch, or hold Command and scroll,** to go closer.
+- **By year, person, place or occasion** puts the same pictures in different albums.
+- **Look for anything** sends every picture up into the air. Type, or choose someone, somewhere or something, and only those come down.
 - **Play** runs through the years by itself, starting with the season it is now.
-- **People, Places, Occasions, Same age** rearrange the same pictures.
-- **Who is this?** puts marks on the faces in an open picture. Click one to name it.
-- **Tell the story** records you, or takes it in writing. Play uses your voice.
 
 | Key | What it does |
 |---|---|
-| Arrows | Move through time, closer and farther |
+| Arrows | Move along, closer and farther |
 | Escape | Back out one step |
 | Space | Pause or play |
 | `P` | Play |
-| `/` | Search |
-| `I` | Details |
+| `/` | Look for something |
 | `O` | The original scan |
 | `M` | Sound |
 
-Names, dates, stories and recordings are saved in `library/edits.jsonl` and `library/stories/`. **Those two can't be made again, so back them up.**
+The site only shows. Names, birthdays, dates and stories are added in chat and saved in `library/edits.jsonl` and `library/stories/`. **Those two can't be made again, so back them up.** Only people with a name there appear as people, and birthdays and ages are never shown.
 
 The two other timelines that were tried still open at `/flight.html` and `/projector.html`, in the first look. `docs/directions.md` says why the river won.
 

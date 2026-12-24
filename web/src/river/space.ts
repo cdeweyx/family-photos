@@ -1317,7 +1317,7 @@ export class Space {
         if (j !== undefined && !large.includes(j)) large.push(j)
       }
     }
-    for (const m of this.glass.marbles) if (!mid.includes(m.item)) mid.unshift(m.item)
+    if (this.glass.marbles.length) mid.unshift(...this.glass.marbles.map((m) => m.item))
     let loading = tex.mid.want(mid, now)
     loading = tex.large.want(large, now) || loading
     loading = tex.flip.want(flip, now) || loading

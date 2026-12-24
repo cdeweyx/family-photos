@@ -232,6 +232,7 @@ describe('ages', () => {
     expect(ageless("Sam's 4th birthday")).toBe("Sam's birthday")
     expect(ageless("Ann's first birthday party")).toBe("Ann's birthday party")
     expect(ageless('Birthday number 36')).toBe('Birthday')
+    expect(ageless('Six candles on the cake')).toBe('Candles on the cake')
     expect(ageless('First day of school')).toBe('First day of school')
   })
   it('and words that give one away are left out', () => {

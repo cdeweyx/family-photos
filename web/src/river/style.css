@@ -64,14 +64,13 @@ ul { list-style: none; }
 /* ---- Inside an open book's cover ---- */
 .contents { position: absolute; inset: 0; overflow: hidden; }
 .inside-lid { position: absolute; left: 0; top: 0; overflow: hidden; }
-.inside-lid .lid { position: absolute; left: 0; bottom: calc(var(--pad) * 0.9); padding-left: calc(var(--pad) + 8px); font-size: var(--f6); opacity: 0.9; }
 .inside-lid ul { position: absolute; top: calc(var(--head) + var(--more, 0px)); left: calc(var(--pad) + 2px); right: calc(var(--pad) - 6px); }
 .inside-lid ul.two { columns: 2; column-gap: 12px; }
 /* Titles are whole, and every line sits on the same rows. A second line hangs in under the first. */
 .inside-lid li { break-inside: avoid; font-family: var(--serif); font-size: var(--line, 17px); line-height: var(--row, 23px); }
 .inside-lid button { width: 100%; padding: 0 6px 0 20px; text-indent: -14px; text-align: left; text-wrap: pretty; font-weight: 450; border-radius: 6px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .inside-lid button:focus-visible { outline-color: currentColor; outline-offset: -2px; }
-.inside-lid .rest { padding: 0 6px; opacity: 0.85; }
+.inside-lid .rest { padding: 0 6px; }
 @media (hover: hover) { .inside-lid button:hover { background: rgb(255 255 255 / 0.16); } }
 
 /* ---- The name, and the way back ---- */
