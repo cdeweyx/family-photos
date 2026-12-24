@@ -1,6 +1,7 @@
 // Where every picture sits at each closeness. Pure functions, so they can be tested without a screen.
 // Left to right is always time. From far away every year is a box on a shelf. Closer, the box is open and everything in it is laid out beside it.
 import type { Item } from '../core/types.ts'
+import { LOOK } from '../core/look.ts'
 
 export interface Group {
   key: string
@@ -48,11 +49,12 @@ export function rim(it: Item): [number, number, number, number] {
 }
 let slim = false
 const whole = (it: Item): [number, number, number, number] => {
-  const k = holder(it)
+  const k = LOOK ? 'print' : holder(it)
+  if (LOOK === 'white') return [0, 0, 0, 0]
   if (k === 'slide') return it.w >= it.h ? [0.055, 0.075, 0.055, 0.125] : [0.075, 0.055, 0.125, 0.055]
   if (k === 'film') return [0.125, 0.03, 0.035, 0.03]
   if (k === 'tape') return [0.026, 0.026, 0.026, 0.105]
-  return [0.035, 0.035, 0.035, 0.035]
+  return [0.028, 0.028, 0.028, 0.028]
 }
 
 const blank = (n: number) => ({ rect: new Float32Array(n * 4), alpha: new Float32Array(n) })
@@ -102,14 +104,14 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
   const bands = bandsOf(groups)
   const out: Layout = { ...blank(items.length), unit: 1, width: 0, boxes: [], boards: [], words: new Float32Array(groups.length * 3) }
   const small = s.w < 700
-  const room = s.w - s.pad * 2, g = small ? 5 : 7
+  const room = s.w - s.pad * 2, g = LOOK === 'white' ? (small ? 8 : 14) : small ? 10 : 20
   // A long stretch with nothing in it is where one shelf ends and the next begins.
   const parts: (typeof bands)[] = []
   for (const b of bands) if (!parts.length || b.gap?.wide === 1) parts.push([b]); else parts[parts.length - 1].push(b)
   const most = s.w < s.h * 1.1 ? 5 : 11
   const rows = parts.flatMap((p) => { const n = Math.ceil(p.length / most); return Array.from({ length: n }, (_, k) => p.slice(Math.round((k * p.length) / n), Math.round(((k + 1) * p.length) / n))) })
   const top = -s.h / 2 + (small ? 4 : 2), low = s.h / 2 + (small ? 66 : 74)
-  const thick = small ? 21 : Math.min(32, Math.max(22, s.h * 0.036)), air = small ? 11 : Math.max(16, s.h * 0.034)
+  const thick = LOOK === 'white' ? 0 : small ? 7 : 10, air = small ? 26 : Math.max(46, s.h * 0.066)
   const each = Math.min((low - top) / rows.length, small ? 260 : s.h * 0.72) - thick - air
   // Fuller years get wider boxes.
   const weight = (b: { items: number[] }) => 0.62 + 0.5 * Math.min(2.2, Math.max(0, Math.log10(b.items.length / 8)))
@@ -122,11 +124,13 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
     row.forEach((b, j) => {
       const w = cells[j], year = Number(yearOfBand(b.band)) || 0
       // Real boxes are never quite the same height.
-      const h = each * (0.93 + 0.07 * (((year * 37) % 10) / 9))
-      const cap = small ? 7 : each * 0.052, pad = small ? 7 : Math.max(9, w * 0.07)
-      const num = Math.min(each * 0.21, (w - pad * 2) * 0.52), face = num + pad * 2
+      const h = LOOK === 'white' ? each : each * (0.95 + 0.05 * (((year * 37) % 10) / 9))
+      const pad = LOOK === 'white' ? 0 : small ? 6 : LOOK === 'club' ? Math.max(15, Math.min(20, w * 0.115)) : Math.max(11, Math.min(16, w * 0.085)), cap = LOOK === 'white' ? 0 : pad
+      const num = LOOK === 'white' ? (small ? 17 : 27) : LOOK === 'club' ? (small ? 13 : 22) : Math.min(small ? 15 : 27, (w - pad * 2) * 0.27)
+      const face = LOOK === 'white' ? num * 1.9 : LOOK === 'club' ? num * 2.5 : num + pad * 2.1
       const front = cover(items, b.items)
-      put(out, front, x + w / 2, floor - face - (h - face - cap) / 2, w, h - face - cap)
+      const in0 = LOOK === 'albums' ? w * 0.055 : 0
+      put(out, front, x + w / 2 + in0 / 2, floor - face - (h - face - cap) / 2, w - pad * 2 - in0, h - face - cap)
       behind(out, b.items, front)
       out.boxes!.push({ text: yearOfBand(b.band), x, w, lid: floor - h, y: floor - face, h: face, cap, pad, num })
       x += w + g
@@ -249,7 +253,7 @@ function lay(items: Item[], groups: Group[], s: Stage, between: number, year: (b
   for (const b of bandsOf(groups)) {
     if (first) x += between + (b.gap ? Math.min(330, s.w * 0.42) * b.gap.wide : 0)
     const w = openBox(s, b.groups.length), pad = (s.w < 700 ? 12 : 22) * k, cap = (s.w < 700 ? 26 : 38) * k
-    out.boxes!.push({ text: yearOfBand(b.band), x, w, lid: top, y: top + cap, h: h - cap, cap, pad, num: Math.min((b.groups.length > listed(s) ? 168 : 112) * k, (w - pad * 2) * 0.42) })
+    out.boxes!.push({ text: yearOfBand(b.band), x, w, lid: top, y: top + cap, h: h - cap, cap, pad, num: Math.min((b.groups.length > listed(s) ? 104 : 76) * k, (w - pad * 2) * 0.3) })
     x = year(b, x + w + (s.w < 700 ? 16 : 30) * k, first, out.words!, out)
     first += b.groups.length
   }

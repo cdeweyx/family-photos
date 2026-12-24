@@ -7,10 +7,11 @@ import { Spring, Zoom, clamp, lerp, rubber, smooth } from '../core/spring.ts'
 import { Gpu, type Solo } from './gpu.ts'
 import { cover, holder, lanes, layAll, rim, thread, type Box, type Group, type Lane, type LaneBox, type LaneMark, type Layout } from './layout.ts'
 import { INK, coatOf, rgb } from '../core/palette.ts'
+import { LOOK, ROOMS } from '../core/look.ts'
 
 export const PHOTO = 4
 // The room: a pale blue wall behind the shelves, a cool white table once a box is open. For one picture the lights go down, and all the way down when it's left alone.
-const WALL = rgb('#a9cddc'), TABLE = rgb('#e9f0f3'), ROOM = rgb('#131a3c'), OPEN = rgb('#0c101f'), DARK = rgb('#08090d')
+const WALL = rgb(ROOMS[LOOK].wall), TABLE = rgb(ROOMS[LOOK].table), ROOM = rgb(ROOMS[LOOK].room), OPEN = rgb(ROOMS[LOOK].open), DARK = rgb(ROOMS[LOOK].dark)
 const KIND = { slide: 0, film: 1, tape: 2, print: 3 } as const
 /** How far a box comes up when it's pointed at. */
 export const RISE = 12
@@ -190,6 +191,8 @@ export class Space {
     if (on) void sound.to(0, 100).then(() => { if (this.muted) video.muted = true })
     else { video.muted = false; if (!this.hushed && !this.filmPaused) void sound.to(1, 220) }
   }
+  /** The picture everything moves around. */
+  get pinned() { return this.pin.i }
   /** The year or shelf a picture is under. */
   bandOf(i: number) { return this.groups[this.groupOf[i]]?.band }
   /** Straight to a picture with nothing in between, for when the screen is dark. */
@@ -294,7 +297,7 @@ export class Space {
   side = 0
   /** Every picture's place when it's the open one, as things are right now: larger, and in the middle, once it has the room to itself. */
   private photo: Float32Array = new Float32Array(0)
-  private bandOfItem: Int32Array
+  bandOfItem: Int32Array
   /** How far each box is off its shelf, 0 to 1, and the one being pointed at. */
   private rise = new Float32Array(0)
   hoverBox = -1
@@ -1274,10 +1277,10 @@ export class Space {
     this.raised[4] = 0
     for (const v of heads) if (pts[v * 6] === hover) this.raised = [pts[v * 6 + 1], pts[v * 6 + 2], pts[v * 6 + 3], pts[v * 6 + 4], lift[hover]]
     // What each picture came in shows once its box is open. A few at a time so that a picture never slides under another's holder.
-    const held = smooth(0.3, 0.8, z)
+    const held = LOOK === 'white' ? 1 : smooth(0.3, 0.8, z)
     for (const set of [back, main, lead, heads]) {
       if (!set.length) continue
-      if (held > 0.003) {
+      if (held > 0.003 && LOOK !== 'white') {
         const m = gpu.count
         const pile = smooth(0.6, 0.95, z) * (1 - smooth(1.08, 1.5, z))
         for (const v of set) {
@@ -1320,8 +1323,8 @@ export class Space {
     const x = v[p + 1] + off, y = v[p + 2] + off * 0.9, w = v[p + 3], h = v[p + 4]
     const g = Math.sqrt(w * h), [l, t, r, b] = rim(it).map((q) => q * g)
     const coat = coatOf(this.yearOf(i))
-    gpu.mat(x + (r - l) / 2, y + (b - t) / 2, w + l + r, h + t + b, [x - (x + (r - l) / 2), y - (y + (b - t) / 2), w, h],
-      this.paint(coat.box === 'white' ? coat.lid : coat.box), this.paint(coat.lid === 'white' ? coat.band : coat.lid), KIND[holder(it)], g, v[p + 5] * held * this.fadeIn.x * (1 - this.bare), dim * (1 - 0.14 * this.dusk - 0.4 * this.alone), w >= h)
+    gpu.mat(x + (r - l) / 2, y + (b - t) / 2, w + l + r, h + t + b, [x - (x + (r - l) / 2), y - (y + (b - t) / 2), off ? 0 : w, off ? 0 : h],
+      this.paint(coat.box === 'white' ? coat.lid : coat.box), this.paint(coat.lid === 'white' ? coat.band : coat.lid), LOOK ? KIND.print : KIND[holder(it)], g, v[p + 5] * held * this.fadeIn.x * (1 - this.bare), dim * (1 - 0.14 * this.dusk - 0.4 * this.alone), w >= h)
   }
   private paints = new Map<string, [number, number, number]>()
   private paint(k: keyof typeof INK) { let c = this.paints.get(k); if (!c) this.paints.set(k, (c = rgb(INK[k]))); return c }
@@ -1537,6 +1540,8 @@ export class Space {
   }
   /** How round the corners of its window are. */
   private corner(i: number, w: number, h: number) {
+    if (LOOK === 'white') return Math.min(12, Math.sqrt(w * h) * 0.045) * (1 - 0.6 * this.bare)
+    if (LOOK) return 0
     const k = holder(this.items[i])
     return Math.sqrt(w * h) * (k === 'slide' ? 0.022 : k === 'film' ? 0.026 : k === 'tape' ? 0.01 : 0) * (1 - 0.6 * this.bare)
   }

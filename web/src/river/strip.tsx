@@ -4,7 +4,7 @@ import type { Catalog } from '../core/types.ts'
 import { mediaUrl } from '../core/catalog.ts'
 import { say } from '../core/time.ts'
 import { clamp } from '../core/spring.ts'
-import { INK, coatOf } from '../core/palette.ts'
+import { clothOf } from '../core/look.ts'
 import type { Space, Frame } from './space.ts'
 import { live } from './store.ts'
 
@@ -90,7 +90,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         s.travel(s.groups[g].hero)
       }}>
       <div class="strip-window" ref={win} />
-      <div class="strip-years" ref={years}>{marks.map((m) => { const c = coatOf(Number(m.label) || 0); return <span key={m.label + m.x} data-a={m.x} data-b={m.x + m.w} style={{ transform: `translateX(${m.x.toFixed(1)}px)`, width: `${m.w.toFixed(1)}px`, background: INK[c.box], color: INK[c.ink] }}>{m.w > 37 ? m.label : m.w > 15 ? m.label.slice(2) : ''}</span> })}</div>
+      <div class="strip-years" ref={years}>{marks.map((m) => { const c = clothOf(Number(m.label) || 0); return <span key={m.label + m.x} data-a={m.x} data-b={m.x + m.w} style={{ transform: `translateX(${m.x.toFixed(1)}px)`, width: `${m.w.toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil }}>{m.w > 37 ? m.label : m.w > 15 ? m.label.slice(2) : ''}</span> })}</div>
       <div class={'strip-bubble' + (it ? ' on' : '')} ref={bubble}>
         {it && <div><img src={mediaUrl(it, 's')} alt="" style={it.rot ? { transform: `rotate(${it.rot}deg)` } : undefined} /><b>{say(it.d.split('T')[0], it.conf)}</b></div>}
       </div>

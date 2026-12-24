@@ -1,7 +1,7 @@
 // What's in the box: a list of everything that happened that year, written on the open box itself.
 import { useRef } from 'preact/hooks'
 import type { Catalog } from '../core/types.ts'
-import { INK, coatOf } from '../core/palette.ts'
+import { LOOK, clothOf } from '../core/look.ts'
 import { smooth } from '../core/spring.ts'
 import type { Face } from './shelf.ts'
 import type { Frame, Space } from './space.ts'
@@ -31,7 +31,7 @@ export function Contents({ cat, handle }: { cat: Catalog; handle: { current: Con
         el.style.opacity = on.toFixed(3)
         el.style.pointerEvents = on > 0.9 ? 'auto' : 'none'
         el.style.setProperty('--cap', `${m.cap.toFixed(1)}px`)
-        el.style.setProperty('--head', `${(m.y - m.top + m.pad * 1.7 + m.num).toFixed(1)}px`)
+        el.style.setProperty('--head', `${(m.y - m.top + m.pad * 1.7 + m.num * 1.5).toFixed(1)}px`)
         el.style.setProperty('--pad', `${m.pad.toFixed(1)}px`)
       }
     },
@@ -41,18 +41,17 @@ export function Contents({ cat, handle }: { cat: Catalog; handle: { current: Con
 }
 
 const pen = document.createElement('canvas').getContext('2d')!
-const measure = (text: string, size: number) => { pen.font = `600 ${size}px Familjen, sans-serif`; return pen.measureText(text).width }
+const measure = (text: string, size: number) => { pen.font = `400 ${size * 1.09}px Goudy, sans-serif`; return pen.measureText(text).width }
 
 function write(s: Space, k: number): HTMLElement {
-  const b = bandsOf(s.groups)[k], coat = coatOf(Number(b.band.split('|').pop()) || 0)
+  const b = bandsOf(s.groups)[k], cloth = clothOf(Number(b.band.split('|').pop()) || 0)
   const el = document.createElement('div')
   el.className = 'inside-lid'
-  el.style.color = INK[coat.ink]
+  el.style.color = LOOK === 'white' ? '#152238' : LOOK === 'club' ? '#1a3b32' : cloth.foil
   const n = b.items.length
   const good = b.groups.filter((g) => g.items.some((i) => s.items[i].star !== -1 && !s.items[i].dmg))
   const lid = document.createElement('p')
   lid.className = 'lid'
-  lid.style.color = INK[coat.lidInk]
   const films = b.items.filter((i) => s.items[i].k === 's').length, some1 = (k: number, a: string, z: string) => (k ? `${k.toLocaleString()} ${k === 1 ? a : z}` : '')
   lid.textContent = [some1(n - films, 'picture', 'pictures'), some1(films, 'home movie', 'home movies')].filter(Boolean).join(', ')
   const list = document.createElement('ul')
@@ -65,15 +64,15 @@ function write(s: Space, k: number): HTMLElement {
   list.className = (two ? 'two' : '') + (some.length <= room * 0.8 ? ' airy' : '')
   const face = s.layouts[1].boxes![k], airy = some.length <= room * 0.8 && s.H >= 700 && s.W < 1800
   el.dataset.size = airy ? '18' : '16.5'
-  const room1 = (face.w - face.pad * 2 - (two ? 12 : 0)) / (two ? 2 : 1) - 2
+  const room1 = (face.w - face.pad * 2 - (two ? 12 : 0)) / (two ? 2 : 1) - (two ? 14 : 12)
   for (const g of some) {
     const li = document.createElement('li'), a = document.createElement('button')
     a.textContent = g.label || g.sub || ''
     // A long name gets a little smaller before it gets cut.
     const size = el.dataset.size ? Number(el.dataset.size) : 16.5
     const over = measure(a.textContent, size) / room1
-    if (over > 1 && size / over >= 13.5) a.style.fontSize = `${(size / over).toFixed(1)}px`
-    a.title = over * 13.5 > size ? a.textContent : ''
+    if (over > 1 && size / over >= 12.4) a.style.fontSize = `${((size * 1.09) / over).toFixed(1)}px`
+    a.title = over * 12.4 > size ? a.textContent : ''
     a.onclick = () => { s.onInput(); s.go(g.hero, 2) }
     li.append(a)
     list.append(li)

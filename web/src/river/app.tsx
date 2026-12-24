@@ -8,6 +8,8 @@ import { Labels } from './labels.ts'
 import { Shelf } from './shelf.ts'
 import { Contents, type ContentsHandle } from './contents.tsx'
 import { Mark } from './mark.tsx'
+import { LOOK } from '../core/look.ts'
+document.documentElement.dataset.look = LOOK
 import { Strip, type StripHandle } from './strip.tsx'
 import { wake } from './sound.ts'
 import { OpenBar, toggleMute, togglePlay, titleOf } from './openbar.tsx'

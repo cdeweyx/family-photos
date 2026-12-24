@@ -1,0 +1,103 @@
+@font-face { font-family: Goudy; src: url('../fonts/goudy.woff2') format('woff2'); font-weight: 400; font-display: block; }
+@font-face { font-family: Hanken; src: url('../fonts/hanken.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: Ysabeau; src: url('../fonts/ysabeau.woff2') format('woff2'); font-weight: 1 1000; font-display: block; }
+:root { --navy: #152238; --tomato: #d9653b; --yellow: #f0c04f; --paper: #fff; --field: #f1f4f7; --go-over: #263a5a; --line: rgb(21 34 56 / 0.14); --ink-2: rgb(21 34 56 / 0.78); --ink-3: rgb(21 34 56 / 0.7); --press: rgb(21 34 56 / 0.06); --sans: Hanken; --serif: Goudy; --r: 10px; }
+:root { font: 450 17px/1.4 var(--sans), 'Helvetica Neue', Arial, sans-serif; }
+[data-look=albums] { --wall: #eef2f5; --table: #f8fafb; --room: #16263b; --open: #0f1826; }
+[data-look=club] { --wall: #1a4238; --table: #1a4238; --room: #143229; --open: #0d221c; --navy: #1a3b32; --go-over: #f1e9d2; }
+[data-look=club] body { --ink: #f4f6f1; --ink-2: rgb(244 246 241 / 0.84); --ink-3: rgb(244 246 241 / 0.74); --press: rgb(255 255 255 / 0.1); --line: rgb(255 255 255 / 0.2); color: var(--ink); }
+[data-look=club] .top .go { background: #f4f6f1 !important; color: #1a3b32 !important; }
+[data-look=white] { --wall: #fff; --table: #fff; --room: #10161d; --open: #0d1117; --sans: Ysabeau; --serif: Ysabeau; font-size: 18px; }
+[data-dusk], .showing, .intro, .app.age { --line: rgb(255 255 255 / 0.2); --press: rgb(255 255 255 / 0.1); }
+
+.top { height: 76px; gap: 22px; }
+.home-link { font: 400 27px/1 var(--serif), serif; letter-spacing: -0.005em; font-variation-settings: normal; }
+.home-link .mark { display: none; }
+.ways { gap: 4px; }
+.ways button { font-size: 16.5px; font-weight: 500; padding: 0 13px; border-radius: 99px; height: 40px; }
+.ways button[aria-current] { box-shadow: none; background: var(--press); }
+@media (hover: hover) { .ways button:not(.go):hover { box-shadow: none; background: var(--press); } }
+.ways .go, .way-back { background: var(--navy); color: #fff; border-radius: 99px; font-size: 16.5px; font-weight: 550; height: 40px; padding: 0 18px 0 12px; }
+.ways .go:hover { background: var(--go-over); }
+.way-back { background: var(--press); color: var(--ink); }
+.way-back:hover { background: var(--line); }
+[data-dusk] .ways .go, .app.age .ways .go { background: rgb(255 255 255 / 0.14); box-shadow: none; }
+.edges button { border-radius: 99px; width: 36px; height: 36px; background: #fff; color: var(--navy); box-shadow: 0 1px 2px rgb(20 35 55 / 0.2), 0 6px 18px rgb(20 35 55 / 0.16); top: calc(50% - 40px); }
+.edges .earlier { left: 2px; } .edges .later { right: 2px; } .edges svg { width: 20px; height: 20px; }
+@media (hover: hover) { .edges button:hover { background: #fff; scale: 1.06; } }
+
+.label b { font-weight: 550; font-size: 18px; letter-spacing: -0.005em; }
+.label span { font-size: 15.5px; }
+:is([data-look=albums], [data-look=club]) .label.moment b { font: 400 21px/1.14 Goudy, serif; }
+:is([data-look=albums], [data-look=club]) .inside-lid li { font-family: Goudy, serif; font-size: 18px; }
+:is([data-look=albums], [data-look=club]) .inside-lid .airy li { font-size: 19.5px; }
+.label.lane b, .label.gap b { font: 400 26px/1.06 var(--serif), serif; font-variation-settings: normal; }
+.inside-lid .lid { font-size: 15px; font-weight: 500; opacity: 0.9; padding-left: calc(var(--pad) + 8px); }
+.inside-lid ul { left: calc(var(--pad) + 2px); }
+.inside-lid button { font-weight: 480; border-radius: 6px; }
+.inside-lid li { font-size: 16.5px; }
+@media (hover: hover) { .inside-lid button:hover { background: rgb(255 255 255 / 0.16); color: inherit; } }
+[data-look=white] .inside-lid button:hover { background: rgb(21 34 56 / 0.06); }
+
+.beside { background: linear-gradient(90deg, transparent, var(--open) 26px); }
+.beside h1, .beside h1.long-title { font: 400 clamp(32px, 2.9vw, 54px)/1.06 var(--serif), serif; font-variation-settings: normal; letter-spacing: -0.01em; }
+.beside .count, .beside .also { font-weight: 450; font-size: 16.5px; }
+.date { font-weight: 450; font-size: 19px; border-bottom: 1.5px dashed rgb(255 255 255 / 0.4); }
+.date.known { font: 450 19px/1.2 var(--sans), sans-serif; font-variation-settings: normal; color: #fff; border: 0; padding: 0; rotate: 0deg; }
+@media (hover: hover) { .date.known:hover { background: none; color: #fff; text-decoration: underline; text-underline-offset: 4px; } }
+.do button { border-bottom: 1px solid var(--line); border-radius: 0; }
+.do button.main, .do button.on { border-radius: 12px; }
+.do button.main { background: rgb(255 255 255 / 0.09); margin-bottom: 8px; }
+.do b { font-size: 17.5px; font-weight: 520; }
+.turn img { border: 0; border-radius: 4px; box-shadow: none; }
+.turn span { font-size: 16.5px; font-weight: 500; }
+.player > button:first-child { border-radius: 99px; }
+.track::before, .track i { height: 4px; border-radius: 9px; }
+.track i { background: #fff; }
+.said { border-radius: 10px; font-weight: 500; }
+.chosen h1, .panel h2, .telling h2, section.people h2, .age-now h2, .age-who .who { font-family: var(--serif), serif; font-weight: 400; font-variation-settings: normal; letter-spacing: -0.005em; }
+section.people h2, .panel h2, .telling h2 { font-size: 30px; }
+.age-now h2 { font-size: 50px; } .age-who .who { font-size: 28px; }
+.panel, .search, .telling, .name-form, .toast, .show-keys { border-radius: 14px; box-shadow: 0 0 0 1px rgb(20 35 55 / 0.06), 0 2px 6px rgb(20 35 55 / 0.08), 0 24px 60px rgb(20 35 55 / 0.22); }
+.panel { border-radius: 0; }
+.primary, .grow, .record, .chips button, .tag > button, .same .yes button, .panel label input, .name-form input { border-radius: 10px; font-weight: 520; }
+.grow, .chips button, .tag > button, .same .yes button { border-radius: 99px; }
+.tag > button { background: #fff; color: var(--navy); }
+.face, .same figure img { border: 0; border-radius: 4px; box-shadow: 0 1px 2px rgb(20 35 55 / 0.25), 0 8px 22px rgb(20 35 55 / 0.14); }
+.who { font-weight: 520; }
+.intro { font: 400 50px/1 var(--serif), serif; font-variation-settings: normal; }
+.show-words h2 { font: 400 clamp(32px, 3.3vw, 62px)/1.05 var(--serif), serif; font-variation-settings: normal; }
+
+/* The years along the bottom. */
+.strip-years::after { display: none; }
+.strip-years span { font: 400 16px/1 var(--serif), serif; font-variation-settings: normal; }
+[data-look=albums] .strip-years span { background: linear-gradient(90deg, rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.16) 5px, transparent 12px, transparent calc(100% - 8px), rgb(0 0 0 / 0.16)), var(--cloth); color: var(--foil); border-radius: 2px; box-shadow: 0 1px 2px rgb(20 35 55 / 0.25); }
+[data-look=club] .strip-years span { background: none; color: var(--ink); box-shadow: inset 0 1px 0 var(--line); }
+[data-look=white] .strip-years span { background: none; color: var(--ink); font-weight: 420; font-size: 17px; border-radius: 99px; }
+.strip-window { border: 0; box-shadow: none; background: none; }
+.strip-years .here { box-shadow: 0 4px 10px rgb(20 35 55 / 0.3); }
+[data-look=white] .strip-years .here, [data-look=club] .strip-years .here { background: var(--navy); color: #fff; box-shadow: none; translate: 0 0; height: 32px !important; }
+.strip-window.thin { background: none; }
+.strip-bubble img { border: 0; border-radius: 6px; }
+.strip-bubble b { border-radius: 99px; font-weight: 520; font-size: 15px; padding: 3px 11px; }
+
+/* The lacquered room is dark from the start. */
+
+@media (max-width: 860px) { .home-link { font-size: 24px; } .ways button { font-size: 15.5px; } .label b { font-size: 16px; } .label span { font-size: 14.5px; } .strip-years span { font-size: 12.5px; } .age-now h2 { font-size: 24px; } }
+
+@media (max-width: 860px) {
+  .top { height: auto; gap: 0 12px; }
+  .ways button { padding: 0 1px; height: 42px; font-size: 16px; border-radius: 0; }
+  .ways button[aria-current] { background: none; box-shadow: inset 0 -2px 0 currentColor; }
+  .ways .go { height: 40px; padding: 0 15px 0 9px; border-radius: 99px; }
+  .top { column-gap: 15px; }
+}
+@media (max-width: 999px) {
+  .turn span { font-size: 0; }
+  .do button { border: 0; border-radius: 10px; }
+  .do button.main { margin: 0; }
+  .do b { font-size: 15px; }
+  .beside { background: none; }
+  .beside h1, .beside h1.long-title { font-size: 28px; }
+  .date, .date.known { font-size: 16.5px; }
+}

@@ -105,9 +105,9 @@ void main() {
   vec2 h = size * 0.5;
   float d = box(q, h, r);
   // It lies on the table, so it throws a small soft shadow, down and a little to the right.
-  float far = clamp(g * 0.022, 2.0, 9.0);
+  float far = clamp(g * 0.034, 3.0, 15.0);
   float s = box(q - vec2(far * 0.25, far * 0.6), h, r);
-  float shade = 0.3 * exp(-pow(max(s + far * 0.4, 0.0) / far, 2.0)) + 0.2 * on(d - 0.6);
+  float shade = 0.17 * exp(-pow(max(s + far * 0.4, 0.0) / far, 2.0)) + 0.13 * on(d - 0.6);
   vec2 w = q - vPic.xy, wh = vPic.zw * 0.5;
   float hole = box(w, wh, 0.022 * g);
   vec3 c;
@@ -148,7 +148,7 @@ void main() {
     c = vec3(0.988, 0.992, 0.994);
   }
   c = mix(c, vec3(0.03), on(hole));
-  c *= vLook.y;
+  c *= mix(1.0, vLook.y, 0.55);
   float a = max(solid, shade * (1.0 - solid) * (kind > 0.5 && kind < 1.5 ? step(0.0, d) : 1.0)) ;
   vec3 col = c * solid;
   o = vec4(col, a) * vLook.z;
