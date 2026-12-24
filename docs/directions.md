@@ -22,7 +22,7 @@ Three critics scored each from the same recordings and stills. They didn't know 
 
 - It's the only one that shows a whole life and a single afternoon in the same space.
 - Its shape says something true: thick where more was photographed, empty where nothing survives.
-- Search, people, places and traditions are all the same pictures, rearranged. The other two would need new screens for them.
+- Search, people, places and occasions are all the same pictures, rearranged. The other two would need new screens for them.
 
 Flight had the best opening and the best mood. It lost because you can't see where you are in a life while you're flying through it. The projector was calm and handsome, but it shows one picture at a time, so there was little to explore.
 

@@ -11,7 +11,7 @@ export const WAYS: { id: Way; one: string; all: string }[] = [
   { id: 'year', one: 'year', all: 'All years' },
   { id: 'person', one: 'person', all: 'Everyone' },
   { id: 'place', one: 'place', all: 'All places' },
-  { id: 'tradition', one: 'tradition', all: 'All traditions' },
+  { id: 'tradition', one: 'occasion', all: 'All occasions' },
 ]
 /** What's kept right now, by item id, so a saved change can bind the new catalog the same way. */
 let only: Set<string> | null = null

@@ -18,7 +18,7 @@ Only code lives here. The originals stay in their own folder and are never chang
 
 - **Scroll or drag** to move through time. **Pinch, or hold Command and scroll,** to go closer. Click anything to open it.
 - **Play** runs through the years by itself, starting with the season it is now.
-- **People, Places, Traditions, Same age** rearrange the same pictures.
+- **People, Places, Occasions, Same age** rearrange the same pictures.
 - **Who is this?** puts marks on the faces in an open picture. Click one to name it.
 - **Tell the story** records you, or takes it in writing. Play uses your voice.
 

@@ -30,11 +30,12 @@
 | Descriptions written by a computer say so | Same rule as dates: a guess never dresses up as a fact |
 | Restoration only changes color, contrast and dust, and the original is one tap away | Anything invented would make it a different picture |
 | Cloth albums, picked from three live looks (a green room and bare white were the others) | The bright toy-box brand was wrong for a family. Fun belongs in the motion |
-| Every picture is one loose print, and the first version's swarm is prints between albums | It joins the two things that worked, and turns moving between years, people, places and traditions into the same move |
+| Every picture is one loose print, and the first version's swarm is prints between albums | It joins the two things that worked, and turns moving between years, people, places and occasions into the same move |
 | No menu. The pictures go up and come down in other books | A bar of links is a website. Being asked "which books?" is the album itself |
 | A picture lives in one book at a time, and goes to whoever's face is largest | The same print in two places at once would break the one rule |
 | The navigation is one piece of glass that changes shape, not a menu | It stays out of the pictures' way, and there's one thing to learn |
 | One light, six type sizes, one set of edges | Everything was borrowed from real things but lit and measured separately, so it read as effects. Two critics who didn't know which was which picked the version with these rules in 11 of 11 comparisons, and a third picked the last round of fixes in 5 of 5. The critics were AI |
+| The books of birthdays, holidays and trips are bound by "occasion" | It says what's in them more plainly than "tradition". The catalog still calls it `tradition` inside, so nothing saved had to change |
 | Damaged tape stays in, drawn dark and small | Some of it still has sound worth hearing |
 | A small server with no packages, on 127.0.0.1, that only accepts ids | Nothing in a request can name a file |
 
@@ -48,7 +49,7 @@ Three timelines were built on the real pictures. See `docs/directions.md` for ho
 
 ## Where it stands
 
-Albums are running from the main checkout. The glass navigation and the craft pass are finished on a branch and wait for Conor's yes. Shipping them includes rebuilding the catalog, which takes three misfiled films out of Birthdays. After that, next is Conor's: who's who, then real birthdays, then stories.
+The albums, the glass navigation and the craft pass are running from the main checkout. Next is Conor's: who's who, then real birthdays, then stories.
 
 ## Known soft spots
 

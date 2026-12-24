@@ -71,7 +71,7 @@ const t0 = await s(() => document.querySelector('.dial')?.getAttribute('aria-val
 check('arrows change the age', (await s(() => document.querySelector('.dial')?.getAttribute('aria-valuenow'))) !== t0)
 await key('Escape', 1, 900)
 check('escape goes back to the timeline', await s(() => !document.querySelector('section.age')))
-for (const w of ['place', 'tradition', 'person', 'year']) { check(`By ${w} can be reached`, await reach(new RegExp(`^By ${w}$`))); await key('Enter', 1, 4200); check(`the books are by ${w}`, await s(() => document.querySelector('.bar [aria-pressed=true]')?.dataset.way) === w && await s(() => window.space.groups.length > 1), (await s(() => window.space.groups.length)) + ' books') }
+for (const w of ['place', 'tradition', 'person', 'year']) { const said = w === 'tradition' ? 'occasion' : w; check(`By ${said} can be reached`, await reach(new RegExp(`^By ${said}$`))); await key('Enter', 1, 4200); check(`the books are by ${w}`, await s(() => document.querySelector('.bar [aria-pressed=true]')?.dataset.way) === w && await s(() => window.space.groups.length > 1), (await s(() => window.space.groups.length)) + ' books') }
 await key('/', 1, 2600)
 check('slash goes to the field', /^Look for anything/.test((await at()) ?? ''))
 await p.keyboard.type('birthday', { delay: 20 }); await wait(700)

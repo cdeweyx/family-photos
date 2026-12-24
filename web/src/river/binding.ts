@@ -1,4 +1,4 @@
-// The same pictures, bound into different books: one for every year, person, place or tradition.
+// The same pictures, bound into different books: one for every year, person, place or occasion. In the code and the catalog an occasion is still a `tradition`.
 import type { Catalog, Item, Person } from '../core/types.ts'
 import { showable, timeline } from './groups.ts'
 import type { Group } from './layout.ts'

@@ -30,7 +30,7 @@
 | Dark | `#07090d` | A picture left alone, and Play |
 | `--navy` | `#152238` | Words and the main button |
 
-Ten cloths, in `web/src/core/look.ts`: claret, straw, navy, chalk, bottle green, sage, Nile blue, shell, slate blue and lawn, each with its own foil and ribbon. A year takes its cloth from its last digit, so it never changes. Books for people, places and traditions are dyed in the order they stand. A pale cloth takes a dark stamp, a dark cloth a pale one.
+Ten cloths, in `web/src/core/look.ts`: claret, straw, navy, chalk, bottle green, sage, Nile blue, shell, slate blue and lawn, each with its own foil and ribbon. A year takes its cloth from its last digit, so it never changes. Books for people, places and occasions are dyed in the order they stand. A pale cloth takes a dark stamp, a dark cloth a pale one.
 
 ## Type
 
@@ -71,11 +71,11 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 
 ## Patterns
 
-- **The ledge.** One album for each year (or person, place or tradition), thicker when it's fuller, its cover picture a real print sitting in the window. Its other pictures rise over it in a slowly turning column, taller when there are more.
+- **The ledge.** One album for each year (or person, place or occasion), thicker when it's fuller, its cover picture a real print sitting in the window. Its other pictures rise over it in a slowly turning column, taller when there are more.
 - **The air.** Everything goes up at once into a wheel in time order, near ones passing close by. It's the only way from one set of books to another.
 - **The glass.** One piece of it does all the steering (`web/src/river/glass.ts`, `dock.tsx`). It's drawn in the same picture as the prints, so it really bends what's behind it.
   - *On the ledge* it's three pieces: a round one to look for something, a bar that says how the books are bound, and a dark one to play. A lens sits on the word that's true. Click a word, or drag the lens to it.
-  - *In the air* the round one stretches into a field. People, traditions and places wait in glass marbles, each with its own picture. Choose one and it comes to the middle, its pictures light up, and only those come down. A chip keeps its name, with an × that brings everything back.
+  - *In the air* the round one stretches into a field. People, occasions and places wait in glass marbles, each with its own picture. Choose one and it comes to the middle, its pictures light up, and only those come down. A chip keeps its name, with an × that brings everything back.
   - *In a book* the bar flies up and becomes the way back. With a picture filling the screen it's the way out.
 - **Words on glass** stay at 4.5:1 or better over the busiest pictures. The glass takes on more navy or more white as it needs to. With reduced transparency it's nearly solid.
 - **Nothing gets lost on the way down.** When most of what matched has no book that way, it lands by year instead.
