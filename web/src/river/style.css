@@ -544,7 +544,7 @@ section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 var
 /* Each row of marks says whose pictures it holds. */
 .dial { margin-left: 122px; }
 .ticks b, .ages b { position: absolute; left: -122px; width: 112px; font-size: 15px; line-height: 18px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ages b { line-height: 14px; }
+.ages b { top: -3px; line-height: 20px; }
 @media (max-width: 759px) {
   section.age canvas { clip-path: inset(96px 0 var(--under, 192px) 0); }
   .age-now h2 { font-size: 21px; white-space: nowrap; }
