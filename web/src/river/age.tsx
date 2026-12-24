@@ -199,7 +199,7 @@ function Pair({ cat, pair, people, pick }: { cat: Catalog; pair: Side[]; people:
           const l = shown.at[k]
           return (
             <div class={'age-who side' + k} key={s.p.id}>
-              <button class="who" onClick={() => setNaming(naming === k ? null : (k as 0 | 1))}>{nameOf(s.p)}</button>
+              <button class="who" onClick={() => setNaming(naming === k ? null : (k as 0 | 1))}>{nameOf(s.p)}<Icon.Down /></button>
               <p>{l ? <button class="when" onClick={() => open(l)} aria-label={`Open the picture from ${say(l.item.d.split('T')[0], l.item.conf)}`}>{say(l.item.d.split('T')[0], l.item.conf)}</button> : shown.held[k] ? <button class="when" onClick={() => open(shown.held[k]!)}>{yearsOld(shown.held[k]!.age)} here</button> : 'No picture yet'}</p>
               {naming === k && <NameForm p={s.p} done={() => setNaming(null)} others={(k ? people.now : people.old).filter((x) => x.p.id !== s.p.id).map((x) => x.p)} pick={(id) => { setNaming(null); pick(k as 0 | 1, id) }} />}
             </div>

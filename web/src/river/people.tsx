@@ -117,6 +117,7 @@ export function NameForm({ p, done, others, pick }: { p: Person; done: () => voi
   const [name, setName] = useState(p.name ?? '')
   const [born, setBorn] = useState(p.born ?? '')
   const date = readDate(born)
+  const [fix, setFix] = useState(false)
   const first = useRef<HTMLInputElement>(null)
   // Swapping comes before typing where there's someone to swap with.
   useEffect(() => { if (!pick) first.current?.focus() }, [])
@@ -137,12 +138,15 @@ export function NameForm({ p, done, others, pick }: { p: Person; done: () => voi
       done()
     }}>
       {pick && others.length > 0 && <div class="swap"><span>Compare someone else</span><div>{others.slice(0, 6).map((o) => <button type="button" key={o.id} onClick={() => pick(o.id)}><img src={crop(o.hero)} alt="" /><small>{o.name ?? nameOf(o)}</small></button>)}</div></div>}
-      <label>{pick ? 'Or change this name' : 'Who is this?'}<input ref={first} value={name} placeholder="Name" onInput={(e) => setName(e.currentTarget.value)} /></label>
+      {pick && !fix && <button type="button" class="textual fix" onClick={() => setFix(true)}>Change {p.name ?? nameOf(p)}’s name or birthday</button>}
+      {(!pick || fix) && <>
+      <label>{pick ? 'Name' : 'Who is this?'}<input ref={first} value={name} placeholder="Name" onInput={(e) => setName(e.currentTarget.value)} /></label>
       <label>Birthday<input value={born} placeholder="June 1980" onInput={(e) => setBorn(e.currentTarget.value)} /></label>
       {p.bornGuess && !p.born && <details><summary>Best guess: {say(p.bornGuess, 4)}</summary><p>{p.bornWhy}</p></details>}
       {match && <p>This joins them with the {match.name} you already named.</p>}
       {born && !date && <p>Try a year, or a month and year.</p>}
       <div><button class="primary" disabled={!name.trim() || (!!born && !date)}>Save</button><button type="button" class="textual" onClick={done}>Cancel</button></div>
+      </>}
     </form>
   )
 }

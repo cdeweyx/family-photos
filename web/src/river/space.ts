@@ -256,7 +256,7 @@ export class Space {
     const small = this.W < 1000
     this.side = small ? 0 : clamp(Math.round(this.W * 0.3), 372, 620)
     // An open picture has the room between the top bar and the shelf of years, beside its words.
-    const edge = this.W < 700 ? 0 : 34, foot = this.W < 700 ? 262 : small ? 280 : 92
+    const edge = this.W < 700 ? -30 : 34, foot = this.W < 700 ? 262 : small ? 280 : 92
     const fullH = this.H - this.top - edge - foot
     const s = { w: this.W, h: this.stageH, pad: this.W < 700 ? 16 : 40, fullW: this.W - this.side - (this.W < 700 ? 36 : 130), fullH, top: this.top + edge + fullH / 2 - this.midY }
     this.layouts = layAll(this.items, this.groups, s)
@@ -269,6 +269,8 @@ export class Space {
     }
     this.photo = this.layouts[PHOTO].rect.slice()
     this.order = Int32Array.from(this.groups.flatMap((g) => g.items))
+    this.lean = new Float32Array(this.items.length)
+    for (const i of this.order) { const r = rim(this.items[i]), w = this.layouts[PHOTO].rect[i * 4 + 2], h = this.layouts[PHOTO].rect[i * 4 + 3]; this.lean[i] = ((r[0] - r[2]) / 2) * Math.sqrt(w * h) }
     this.groupOf.fill(-1)
     this.groups.forEach((g, k) => g.items.forEach((i) => (this.groupOf[i] = k)))
     this.bandStart = []
@@ -435,6 +437,8 @@ export class Space {
   }
   /** How far an open picture sits left of the middle, to leave room for its words. */
   private sh = 0
+  /** How far each picture sits off the middle of what it came in, so it's the whole thing that's centered. */
+  private lean = new Float32Array(0)
   /** Works out every tile's place for this instant. */
   place() {
     const z = this.z.x
@@ -456,7 +460,7 @@ export class Space {
       const i = this.pin.i
       const px = r[i * 4] + this.pin.lx * r[i * 4 + 2], py = r[i * 4 + 1] + this.pin.ly * r[i * 4 + 3]
       for (const j of this.order) {
-        cur[j * 4] = this.sx.x + this.sh + (r[j * 4] - px) * s
+        cur[j * 4] = this.sx.x + this.sh + this.lean[i] * this.chrome.x + (r[j * 4] - px) * s
         cur[j * 4 + 1] = midY + py + offY + (r[j * 4 + 1] - py) * s
         cur[j * 4 + 2] = r[j * 4 + 2] * s
         cur[j * 4 + 3] = r[j * 4 + 3] * s
@@ -479,10 +483,11 @@ export class Space {
     const sx = this.zooming ? clamp(this.sx.x, -W, W * 2) : W / 2
     const pa = ca + sx, pb = cb + sx
     const sh = (this.sh = -aside * smooth(PHOTO - 1, PHOTO, z))
+    const lean = this.chrome.x * smooth(PHOTO - 1, PHOTO, z)
     this.see = { sx, pa, pb, fa, fb }
     for (const j of this.order) {
       const o = j * 4
-      cur[o] = sx + sh + (ra[o] - pa) * fa + (u > 0 ? (rb[o] - pb) * fb : 0)
+      cur[o] = sx + sh + this.lean[j] * lean + (ra[o] - pa) * fa + (u > 0 ? (rb[o] - pb) * fb : 0)
       cur[o + 1] = midY + offY + ra[o + 1] * fa + rb[o + 1] * fb
       cur[o + 2] = ra[o + 2] * fa + rb[o + 2] * fb
       cur[o + 3] = ra[o + 3] * fa + rb[o + 3] * fb

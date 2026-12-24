@@ -6,6 +6,7 @@ import { mediaUrl } from '../core/catalog.ts'
 import { clock, say } from '../core/time.ts'
 import { clamp } from '../core/spring.ts'
 import { asking, before, live, muted, open, panel, playing, save, said, telling } from './store.ts'
+import { cover } from './layout.ts'
 import { whoIn } from './tags.tsx'
 import { hear, hearing, hush, lengthOf } from './voice.ts'
 import * as Icon from './icons.tsx'
@@ -31,14 +32,18 @@ export function OpenBar({ cat }: { cat: Catalog }) {
   const m = cat.moments.find((m) => n >= m.from && n < m.to)
   const known = it.conf >= 4
   const date = say(it.d, it.conf, { time: it.conf === 4 && it.k === 'p' })
-  const title = titleOf(cat, it, n)
+  const own = titleOf(cat, it, n)
   const year = s.yearOf(n), mine = Array.from(s.order).filter((j) => s.yearOf(j) === year)
+  // The picture that stands for a moment is called what the moment was called where you clicked it.
+  const g = s.groups[s.groupOf[n]], front = !!m?.title && it.ns !== 'you' && (g?.hero === n || (!!g?.items.includes(n) && cover(cat.items, mine) === n))
+  const title = front ? m!.title! : own
   const k = s.order.indexOf(n), was = s.order[k - 1], next = s.order[k + 1]
   const film = it.k === 's'
   return (
     <div class={'beside' + (i >= 0 ? ' on' : '') + (film ? ' film' : '')} inert={i < 0}>
-      <p class="count">{m?.title && m.title !== title ? m.title + ', ' : ''}{(mine.indexOf(n) + 1).toLocaleString()} of {mine.length.toLocaleString()} in {year}</p>
+      <p class="count">{m?.title && m.title !== title ? <><b>{m.title}</b> · </> : ''}{(mine.indexOf(n) + 1).toLocaleString()} of {mine.length.toLocaleString()} in {year}</p>
       <h1 class={title.length > 26 ? 'long-title' : ''}>{title || date}</h1>
+      {own && own !== title && <p class="also">{own}</p>}
       <p class="facts">
         {title && <button class={known ? 'date known' : 'date'} aria-label={`${date}. How we know`} onClick={() => (panel.value = panel.value === 'info' ? null : 'info')}>{date}</button>}
         {m?.place && <span>{m.place}</span>}
@@ -55,7 +60,7 @@ export function OpenBar({ cat }: { cat: Catalog }) {
         <Do icon={<Icon.List />} label="Details" more={known ? 'Date, people, the file' : 'How we guessed the date'} on={panel.value === 'info'} onClick={() => (panel.value = panel.value === 'info' ? null : 'info')} />
       </div>
       <div class="turns">
-        <Turn it={was === undefined ? null : cat.items[was]} label="Before" onClick={() => s.step(-1)} />
+        <Turn it={was === undefined ? null : cat.items[was]} label="Previous" onClick={() => s.step(-1)} />
         <Turn it={next === undefined ? null : cat.items[next]} label="Next" onClick={() => s.step(1)} />
       </div>
     </div>
@@ -66,7 +71,7 @@ function Do({ icon, label, short, more, main, on, loved, onClick }: { icon: Comp
 }
 function Turn({ it, label, onClick }: { it: Item | null; label: string; onClick: () => void }) {
   if (!it) return <span />
-  return <button class={'turn ' + label.toLowerCase()} onClick={onClick}><img src={mediaUrl(it, 's')} alt="" style={{ objectPosition: `${(it.fx ?? 0.5) * 100}% ${(it.fy ?? 0.4) * 100}%`, ...(it.rot ? { transform: `rotate(${it.rot}deg)` } : {}) }} /><span>{label === 'Before' && <Icon.Left />}{label}{label === 'Next' && <Icon.Right />}</span></button>
+  return <button class={'turn ' + label.toLowerCase()} onClick={onClick}><img src={mediaUrl(it, 's')} alt="" style={{ objectPosition: `${(it.fx ?? 0.5) * 100}% ${(it.fy ?? 0.4) * 100}%`, ...(it.rot ? { transform: `rotate(${it.rot}deg)` } : {}) }} /><span>{label === 'Previous' && <Icon.Left />}{label}{label === 'Next' && <Icon.Right />}</span></button>
 }
 
 function Player({ it }: { it: Item }) {

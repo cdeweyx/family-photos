@@ -21,6 +21,7 @@ import { why } from './find.ts'
 import { Telling } from './tell.tsx'
 import { hush } from './voice.ts'
 import { Tags, type TagsHandle } from './tags.tsx'
+import { TapeLabel, type TapeLabelHandle } from './tapelabel.tsx'
 import { next, pause, play, show, stop as stopShow } from './play.ts'
 import { listenIn } from './said.ts'
 import { People } from './people.tsx'
@@ -47,6 +48,7 @@ export function App() {
   const strip = useRef<StripHandle | null>(null)
   const words = useRef<Labels | null>(null)
   const tags = useRef<TagsHandle | null>(null)
+  const written = useRef<TapeLabelHandle | null>(null)
   const asked = useRef(-1)
   const cat = shown.value!
 
@@ -70,7 +72,7 @@ export function App() {
       if (!chrome.value && (reach || level.value <= 4.2)) chrome.value = true
       idle = window.setTimeout(() => {
         // An open picture gets the whole room once your hands are still.
-        if (open.value >= 0 && !before.value && !show.value && !asking.value && !telling.value && !panel.value && !searching.value && !document.activeElement?.closest('.beside, .strip, .top') && !(HOVERS && document.querySelector('.beside:hover, .strip:hover, .top > :hover'))) chrome.value = false
+        if (open.value >= 0 && (innerWidth >= 700 || level.value > 4.2) && !before.value && !show.value && !asking.value && !telling.value && !panel.value && !searching.value && !document.activeElement?.closest('.beside, .strip, .top') && !(HOVERS && document.querySelector('.beside:hover, .strip:hover, .top > :hover'))) chrome.value = false
       }, level.value > 4.2 ? 1300 : 5200)
     }
     space.onLayout = () => { strip.current?.layout(); contents.current?.layout() }
@@ -79,6 +81,8 @@ export function App() {
       level.value = Math.round(f.z * 4) / 4
       // Up close it's only the picture, until you reach for something.
       if (was <= 4.2 && level.value > 4.2 && !panel.value) chrome.value = false
+      // Going into a year from a search puts the search away. What it found stays.
+      if (was < 0.75 && level.value >= 0.75) searching.value = false
       if (f.z > 1.5 && !seen.value && !intro.value) { seen.value = true; localStorage.setItem('seen', '1') }
       if (f.z > 2.5) tags.current?.place(f.openRect)
       if (f.center !== center.value) center.value = f.center
@@ -88,6 +92,7 @@ export function App() {
       contents.current?.draw(f, shelf.hits)
       lab.draw(f, space)
       strip.current?.draw(f)
+      written.current?.draw(f)
       // What's being said is written along the bottom of the picture itself.
       if (f.open >= 0) document.documentElement.style.setProperty('--said', `${Math.max(16, innerHeight - f.openRect[1] - f.openRect[3] / 2 + 14).toFixed(0)}px`)
     }
@@ -163,13 +168,14 @@ export function App() {
         <canvas ref={canvas} />
         <canvas ref={front} class="front" aria-hidden="true" />
         <div class="labels" ref={labels} aria-hidden="true" />
+        <TapeLabel cat={cat} handle={written} />
       </div>
       <Contents cat={cat} handle={contents} />
       <div class="shade" aria-hidden="true" />
       <div class="top">
         <button class="home-link" onClick={() => goHome(cat)} aria-label={`${NAME.value}. Every year at once`}><Mark />{NAME.value}</button>
         <WayBack cat={cat} />
-        <Chosen cat={cat} />
+        <Chosen />
         <nav class="ways" aria-label="Ways to look">
           {TABS.map((t) => (
             <button key={t.id} aria-current={tab.value === t.id ? 'page' : undefined} onClick={() => { panel.value = null; openTab(cat, t.id) }}>{t.label}</button>

@@ -49,7 +49,7 @@ export class Shelf {
       const y = v.y(b.y, b.y > 0 ? b.y * 4 : b.y * 3), t = b.thick
       this.board(0, y, W, t, 26)
       if (b.say) {
-        const size = clamp(t * 0.56, 13, 19)
+        const size = clamp(t * 0.64, 14, 20)
         c.font = `600 ${size}px Familjen, sans-serif`
         c.fillStyle = INK.navy
         c.textBaseline = 'middle'

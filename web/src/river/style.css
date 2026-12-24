@@ -431,6 +431,13 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .date { font-weight: 600; font-size: 20px; text-align: left; border-bottom: 2px dashed rgb(23 32 74 / 0.5); padding-bottom: 1px; }
 .date.known { font: 800 19px/1 Anybody, sans-serif; font-variation-settings: 'wdth' 84; color: #4a3d9c; border: 2.500px solid #4a3d9c; padding: 6px 10px 5px; rotate: -1.200deg; }
 @media (hover: hover) { .date:hover { border-bottom-color: var(--navy); } .date.known:hover { background: #4a3d9c; color: #fff; } }
+.beside .also { margin-top: 8px; font-size: 18px; font-weight: 600; color: var(--ink-2); }
+.beside .count b { font-weight: 700; color: var(--ink); }
+.age-who .who { display: inline-flex; align-items: center; gap: 4px; }
+.age-who .who svg { width: 18px; height: 18px; }
+.name-form .fix { justify-self: start; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 1000px) { .opened .toast { left: auto; right: 40px; bottom: 150px; translate: none; } }
+.tape-label { position: absolute; left: 0; top: 0; margin: 0; opacity: 0; color: #17204a; font: 850 20px/1 Anybody, sans-serif; font-variation-settings: 'wdth' 84; white-space: nowrap; overflow: hidden; pointer-events: none; transition: color 0.5s; }
 .told { margin-top: 16px; font-size: 18px; line-height: 1.4; white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
 .lines .now button { background: var(--press); color: var(--ink); font-weight: 600; }
 .do { display: grid; margin-top: 22px; gap: 0; padding-left: 8px !important; }
@@ -443,7 +450,7 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .do button.on small { color: rgb(255 255 255 / 0.85); }
 .do button.loved svg { color: var(--tomato); }
 .loved { color: inherit !important; }
-@media (hover: hover) { .do button:not(.main, .on):hover { background: var(--press); } .do button.main:hover { background: #ffcd4d; } }
+@media (hover: hover) { .do button:not(.main, .on):hover { background: var(--press); } .do button.main:not(.on):hover { background: #ffcd4d; } }
 .turns { margin-top: auto; padding-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .turn { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 12px; text-align: left; }
 .turn img { width: 72px; height: 58px; object-fit: cover; border: 4px solid #fff; box-shadow: 0 1px 2px rgb(20 40 70 / 0.35), 0 4px 10px rgb(20 40 70 / 0.16); }
@@ -537,7 +544,7 @@ section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 var
   .turn span { font-size: 0; gap: 0; }
   .turn svg { width: 25px; height: 25px; }
   .beside h1, .beside h1.long-title { padding-right: 92px; }
-  .said { left: 50%; max-width: calc(100vw - 32px); }
+  .said { left: 50%; max-width: calc(100vw - 48px); font-size: 15px; padding: 5px 10px; }
   .panel { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 72vh; }
 }
 @media (max-width: 860px) {
@@ -546,6 +553,9 @@ section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 var
   .home-link { font-size: 21px; gap: 9px; }
   .way-back { margin-left: auto; height: 40px; font-size: 16px; padding: 0 13px 0 9px; order: 1; }
   .chosen { order: 6; flex-basis: 100%; }
+  /* The search box covers this, and it already says what it found. */
+  .app:has(.search) :is(.chosen, .ways button) { visibility: hidden; }
+  .way-back ~ .ways button:last-child { display: none !important; }
   /* Play and the rest sit beside the name, and the ways to look get a row to themselves. */
   .ways { display: contents; }
   .top::after { content: ''; order: 4; flex-basis: 100%; }
