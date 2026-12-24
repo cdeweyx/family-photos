@@ -115,20 +115,18 @@ void main() {
   o = vec4(c * a + vec3(0.04, 0.08, 0.14) * soft * vPic.w * (1.0 - vAir.x), a + soft * vPic.w * (1.0 - vAir.x));
 }`
 
-/** What a picture came in: a card slide mount, a frame of film, a tape, or a print with a white border. */
+/** The white border a picture was printed with, and the shadow it throws. */
 const MAT_FS = `#version 300 es
 precision highp float;
 in vec2 q;
-flat in vec4 vPic, vTex, vFilm, vLook, vMore;
+flat in vec4 vPic, vLook, vMore;
 flat in vec2 size;
 uniform float dpr;
 out vec4 o;
 float box(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float on(float d) { return clamp(0.5 - d * dpr, 0.0, 1.0); }
 void main() {
-  float g = vLook.w, kind = vTex.w;
-  float r = kind < 0.5 ? 0.03 * g : kind < 1.5 ? 0.004 * g : kind < 2.5 ? 0.024 * g : 0.004 * g;
+  float g = vLook.w, r = 0.004 * g;
   vec2 h = size * 0.5;
   float d = box(q, h, r);
   // It lies on the table, so it throws a small soft shadow, down and a little to the right.
@@ -140,48 +138,12 @@ void main() {
   // And a tighter one right under its edge, so it still has weight.
   if (near > 0.0) { float t = box(q - vec2(2.0, 6.0), h, r); shade += near * 0.10 * exp(-pow(max(t + 3.0, 0.0) / 11.0, 2.0)); }
   vec2 w = q - vPic.xy, wh = vPic.zw * 0.5;
-  // Only a slide mount's window has round corners. A print's picture is cut square.
-  float hole = box(w, wh, kind > 2.5 ? 0.0 : 0.022 * g);
-  vec3 c;
-  float solid = on(d);
-  if (kind < 0.5) {
-    float n = hash(floor(q * 1.3 / max(g / 420.0, 0.6)));
-    c = vec3(0.925, 0.948, 0.957) + (n - 0.5) * 0.022;
-    // The press left a ring around the window.
-    float ring = abs(hole - 0.017 * g) - max(0.4, 0.0016 * g);
-    c = mix(c, vec3(0.80, 0.84, 0.86), on(ring) * 0.8);
-    c = mix(c, vec3(1.0), on(abs(hole - 0.0205 * g) - max(0.4, 0.0016 * g)) * 0.9);
-    c = mix(c, vec3(1.0), on(hole - 0.005 * g));
-    // The year's stripes, on the wide side.
-    float t = vMore.x > 0.5 ? (q.y - (vPic.y + wh.y)) / (h.y - vPic.y - wh.y) : (q.x - (vPic.x + wh.x)) / (h.x - vPic.x - wh.x);
-    float px = (vMore.x > 0.5 ? h.y - vPic.y - wh.y : h.x - vPic.x - wh.x);
-    c = mix(c, vTex.rgb, on((abs(t - 0.52) - 0.15) * px));
-    c = mix(c, vFilm.rgb, on((abs(t - 0.78) - 0.045) * px));
-    c -= 0.10 * smoothstep(-0.012 * g, 0.0, d) * smoothstep(0.2, 1.0, q.y / h.y);
-  } else if (kind < 1.5) {
-    c = vec3(0.075, 0.08, 0.095);
-    // One hole for every frame. The table shows through it.
-    float lane = vPic.x - wh.x + h.x;
-    float notch = box(q - vec2(-h.x + lane * 0.5, 0.0), vec2(lane * 0.27, min(lane * 0.36, h.y * 0.3)), lane * 0.09);
-    solid *= 1.0 - on(notch) * smoothstep(0.2, 0.6, vLook.y);
-    c = mix(c, vTex.rgb, on(abs(q.x + h.x - lane * 0.93) - max(0.5, lane * 0.018)) * 0.9);
-  } else if (kind < 2.5) {
-    c = vec3(0.095, 0.105, 0.125) + 0.09 * smoothstep(-0.012 * g, 0.0, d) * smoothstep(0.0, -1.0, q.y / h.y);
-    // Its label, with the year's color along the top.
-    float y0 = vPic.y + wh.y, room = h.y - y0;
-    vec2 lc = vec2(-h.x * 0.36, y0 + room * 0.5), lh = vec2(h.x * 0.56, room * 0.27);
-    float lab = box(q - lc, lh, room * 0.07);
-    c = mix(c, vec3(0.955, 0.965, 0.97), on(lab));
-    c = mix(c, vTex.rgb, on(lab) * on(q.y - (lc.y - lh.y * 0.3)));
-    // Five ribs where a thumb goes.
-    float rib = abs(fract((q.x - h.x * 0.42) / (g * 0.022)) - 0.5) - 0.18;
-    c = mix(c, vec3(0.02), on(rib * g * 0.022) * step(h.x * 0.42, q.x) * step(q.x, h.x * 0.42 + g * 0.11) * on(abs(q.y - lc.y) - lh.y) * 0.9);
-  } else {
-    c = vec3(0.988, 0.992, 0.994);
-  }
+  // The picture is cut square.
+  float hole = box(w, wh, 0.0), solid = on(d);
+  vec3 c = vec3(0.988, 0.992, 0.994);
   c = mix(c, vec3(0.03), on(hole));
   c *= mix(1.0, vLook.y, 0.55);
-  float a = max(solid, shade * (1.0 - solid) * (kind > 0.5 && kind < 1.5 ? step(0.0, d) : 1.0)) ;
+  float a = max(solid, shade * (1.0 - solid));
   // Shadows here are the wall in less light, so they're blue, never gray.
   vec3 col = c * solid + vec3(0.07, 0.13, 0.22) * (a - solid);
   o = vec4(col, a) * vLook.z;
@@ -212,11 +174,11 @@ in vec2 q;
 flat in vec4 vPic, vTex, vFilm, vLook, vMore;
 flat in vec2 size;
 uniform sampler2D now, before;
-uniform vec4 mixes;  // now's mix, how much of the scan as it was, nothing, lines in the frame when it needs combing out
+uniform vec3 mixes;  // now's mix, how much of the scan as it was, lines in the frame when it needs combing out
 uniform float dpr;
 out vec4 o;
 float box(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
-vec3 row(float x, float n) { return textureLod(now, vec2(x, (n + 0.5) / mixes.w), 0.0).rgb; }
+vec3 row(float x, float n) { return textureLod(now, vec2(x, (n + 0.5) / mixes.z), 0.0).rgb; }
 // Old tape draws odd and even lines at different moments, so movement looks like a comb. Where a line disagrees with both neighbors, use the neighbors.
 vec3 calm(vec3 up, vec3 c, vec3 down, float n) {
   if (mod(n, 2.0) < 0.5) return c;
@@ -225,8 +187,8 @@ vec3 calm(vec3 up, vec3 c, vec3 down, float n) {
   return mix(c, (up + down) * 0.5, smoothstep(0.0015, 0.008, comb));
 }
 vec3 film(vec2 uv) {
-  if (mixes.w < 1.0) return texture(now, uv).rgb;
-  float y = uv.y * mixes.w - 0.5, n = floor(y);
+  if (mixes.z < 1.0) return texture(now, uv).rgb;
+  float y = uv.y * mixes.z - 0.5, n = floor(y);
   vec3 a = row(uv.x, n - 1.0), b = row(uv.x, n), c = row(uv.x, n + 1.0), d = row(uv.x, n + 2.0);
   return mix(calm(a, b, c, n), calm(b, c, d, n + 1.0), y - n);
 }
@@ -369,15 +331,14 @@ export class Gpu {
     })
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from)
   }
-  /** Adds a holder to the list. `win` is where the picture's middle is from its own, and how large. */
-  mat(x: number, y: number, w: number, h: number, win: [number, number, number, number], a: number[], b: number[], kind: number, g: number, alpha: number, light: number, wide: boolean, lies = false, near = 0) {
+  /** Adds a print's white paper to the list. `win` is where the picture's middle is from its own, and how large. */
+  mat(x: number, y: number, w: number, h: number, win: [number, number, number, number], g: number, alpha: number, light: number, lies = false, near = 0) {
     const o = this.count++ * FLOATS, d = this.data
     d[o] = x; d[o + 1] = y; d[o + 2] = w; d[o + 3] = h
     d[o + 4] = win[0]; d[o + 5] = win[1]; d[o + 6] = win[2]; d[o + 7] = win[3]
-    d[o + 8] = a[0]; d[o + 9] = a[1]; d[o + 10] = a[2]; d[o + 11] = kind
-    d[o + 12] = b[0]; d[o + 13] = b[1]; d[o + 14] = b[2]; d[o + 15] = 0
+    for (let k = 8; k < 16; k++) d[o + k] = 0
     d[o + 16] = 0; d[o + 17] = light; d[o + 18] = alpha; d[o + 19] = g
-    d[o + 20] = wide ? 1 : 0; d[o + 21] = lies ? 1 : 0; d[o + 22] = near; d[o + 23] = 0
+    d[o + 20] = 0; d[o + 21] = lies ? 1 : 0; d[o + 22] = near; d[o + 23] = 0
     for (let k = 24; k < 32; k++) d[o + k] = 0
   }
   mats(from: number, to: number) {
@@ -403,7 +364,7 @@ export class Gpu {
     gl.uniform1f(solo.u('reach'), EYE)
     gl.uniform1f(solo.u('grow'), 0)
     gl.uniform1f(solo.u('dpr'), this.dpr)
-    gl.uniform4f(solo.u('mixes'), nowMix, before ? beforeMix : 0, 0, lines)
+    gl.uniform3f(solo.u('mixes'), nowMix, before ? beforeMix : 0, lines)
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_2D, (before ?? now).tex)
     gl.activeTexture(gl.TEXTURE0)

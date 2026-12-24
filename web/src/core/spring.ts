@@ -126,7 +126,5 @@ export const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1)
   return t * t * (3 - 2 * t)
 }
-/** Apple's scroll projection: where a flick would come to rest. */
-export const project = (v: number, rate = 0.998) => ((v / 1000) * rate) / (1 - rate)
 /** Past an edge, follow less and less. */
 export const rubber = (over: number, size: number, c = 0.55) => (over * size * c) / (size + c * Math.abs(over))

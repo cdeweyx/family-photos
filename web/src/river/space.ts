@@ -15,9 +15,6 @@ import { showable } from './groups.ts'
 export const PHOTO = 4
 // One room, the same pale wall however close you are. It goes a shade deeper behind an open picture. Only Play turns the lights off.
 const WALL = rgb(TONE.wall), DEEP = rgb(TONE.deep), DARK = rgb(TONE.dark)
-/** The one kind of holder left: a print with a white border. */
-const KIND_PRINT = 3
-const CARD = rgb('#f7f9f8')
 /** Tape is torn along its last few lines. This much of every edge stays out of sight, so the picture keeps its shape. */
 const TORN = [0.025, 0, 0.025, 0.05]
 /** How gently a move begins, in seconds. */
@@ -1431,7 +1428,7 @@ export class Space {
     const x = v[p + 1] + off, y = v[p + 2] + off * 0.9, w = v[p + 3], h = v[p + 4]
     const g = Math.sqrt(w * h), n = this.near, thin = lerp(1, 0.5, n) * (this.W < 700 ? 1 - this.fill.x : 1), [l, t, r, b] = rim(it).map((q) => q * g * thin)
     gpu.mat(x + (r - l) / 2, y + (b - t) / 2, w + l + r, h + t + b, [x - (x + (r - l) / 2), y - (y + (b - t) / 2), off ? 0 : w, off ? 0 : h],
-      CARD, CARD, KIND_PRINT, g, v[p + 5] * held * (1 - this.dim.x), dim, w >= h, lies, n)
+      g, v[p + 5] * held * (1 - this.dim.x), dim, lies, n)
   }
   private coverOf(b: { from: number; to: number }) { return frontOf(this.items, [this.groups[this.groupOf[this.order[b.from]]]], Array.from(this.order.subarray(b.from, b.to))) }
   /** The name on the book a picture's in. */

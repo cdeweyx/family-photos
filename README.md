@@ -8,7 +8,7 @@ A private way to wander through decades of family photos and home videos. It run
 ./start status   # is it running?
 ```
 
-It needs Node 24 or newer and pnpm. The first start installs packages and builds the page.
+It needs Node 24 or newer, pnpm, and a `library/` folder (below). The first start installs packages and builds the page.
 
 The site keeps running after the chat or workspace that started it is gone. macOS still counts it as part of the app it was started from, so quitting that app (Terminal, or whatever ran the command) can stop it. The log in `$TMPDIR/family-photos.log` says when it started and what stopped it.
 
@@ -36,12 +36,22 @@ The site only shows. Names, birthdays, dates and stories are added in chat and s
 
 ## Rebuilding the library
 
-The pipeline is Python, in `pipeline/`. Each step skips what's already done.
+The pipeline is Python, in `pipeline/`. It reads the originals from `~/Documents/personal/family-photos` (or `FAMILY_ORIGINALS`) and never writes there. Each step skips what's already done, so any of them can be stopped and run again.
 
 ```sh
 cd pipeline && uv sync
-uv run python -m fp.catalog     # rebuild what the app loads, after any other step
+uv run python -m fp.catalog     # what the app loads: run this after any other step
 ```
+
+From nothing, run them in this order. It takes many hours, mostly for the films, and needs `ffmpeg`, the Xcode command line tools and a Mac with Apple silicon.
+
+```sh
+for step in photos video.all vision embed tags similar restore faces people captions about catalog loudness catalog; do
+  uv run python -m fp.$step || break
+done
+```
+
+What was chosen or written by hand (names, dates, titles, covers) isn't remade. `docs/library.md` marks which files those are.
 
 ## Working on it
 

@@ -40,7 +40,7 @@
 | No menu. The pictures go up and come down in other books | A bar of links is a website. Being asked "which books?" is the album itself |
 | A picture lives in one book at a time, and goes to whoever's face is largest | The same print in two places at once would break the one rule |
 | The navigation is one piece of glass that changes shape, not a menu | It stays out of the pictures' way, and there's one thing to learn |
-| One light, six type sizes, one set of edges | Everything was borrowed from real things but lit and measured separately, so it read as effects. Two critics who didn't know which was which picked the version with these rules in 11 of 11 comparisons, and a third picked the last round of fixes in 5 of 5. The critics were AI |
+| One light, five type sizes, one set of edges | Everything was borrowed from real things but lit and measured separately, so it read as effects. Two critics who didn't know which was which picked the version with these rules in 11 of 11 comparisons, and a third picked the last round of fixes in 5 of 5. The critics were AI |
 | The books of birthdays, holidays and trips are bound by "occasion" | It says what's in them more plainly than "tradition". The catalog still calls it `tradition` inside, so nothing saved had to change |
 | Damaged tape stays in, drawn dark and small | Some of it still has sound worth hearing |
 | A small server with no packages, on 127.0.0.1, that only gives out the catalog, the name, pictures by id and captions | Nothing in a request can reach another file, even one in the library folder |
