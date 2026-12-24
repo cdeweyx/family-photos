@@ -10,6 +10,8 @@ A private way to wander through decades of family photos and home videos. It run
 
 It needs Node 24 or newer and pnpm. The first start installs packages and builds the page.
 
+The site keeps running after the chat or workspace that started it is gone. macOS still counts it as part of the app it was started from, so quitting that app (Terminal, or whatever ran the command) can stop it. The log in `$TMPDIR/family-photos.log` says when it started and what stopped it.
+
 Only code lives here. The originals stay in their own folder and are never changed. Everything made from them (thumbnails, restored slides, transcripts, the catalog) goes in `library/`, which git ignores. `docs/library.md` says what's in it.
 
 ## Finding your way

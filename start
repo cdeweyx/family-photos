@@ -30,7 +30,16 @@ if ! running; then
     echo "Building the page"
     node_modules/.bin/vite build --logLevel error
   fi
-  nohup node server/main.ts >"$log" 2>&1 </dev/null &
+  # The site must outlive whatever ran this script. It gets its own session, a working folder nobody will
+  # delete, and none of the caller's settings, so nothing that cleans up after a chat or a workspace finds it.
+  node -e '
+    const { spawn } = require("node:child_process"), fs = require("node:fs")
+    const [log, main] = process.argv.slice(1), out = fs.openSync(log, "a")
+    const keep = /^(HOME|PATH|USER|LOGNAME|SHELL|TMPDIR|LANG|LC_.*|FAMILY_.*)$/
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => keep.test(k)))
+    for (const k of ["FAMILY_LIBRARY", "FAMILY_ORIGINALS", "FAMILY_DIST"]) if (env[k] && !/^[~/]/.test(env[k])) env[k] = require("node:path").resolve(env[k])
+    spawn(process.execPath, [main], { detached: true, cwd: "/", env, stdio: ["ignore", out, out] }).unref()
+  ' "$log" "$PWD/server/main.ts"
   n=0
   until running; do
     n=$((n + 1))
