@@ -18,6 +18,8 @@ const WALL = rgb(TONE.wall), DEEP = rgb(TONE.deep), DARK = rgb(TONE.dark)
 /** The one kind of holder left: a print with a white border. */
 const KIND_PRINT = 3
 const CARD = rgb('#f7f9f8')
+/** Tape is torn along its last few lines. This much of every edge stays out of sight, so the picture keeps its shape. */
+const TORN = [0.025, 0, 0.025, 0.05]
 /** How gently a move begins, in seconds. */
 const SOFT = 0.045
 const DEEPEST = 5.6
@@ -991,7 +993,7 @@ export class Space {
     this.go(i, this.z.to < 0.5 ? 1 : clamp(Math.round(this.z.to) + 1, 1, PHOTO - 1), { remember: true })
     const L = this.layouts[Math.round(this.z.to)], [lo, hi] = this.bounds(Math.round(this.z.to))
     // The open box a little in from the left, and the year running on from it.
-    this.sx.to = L.rect[i * 4] - clamp(L.boxes![band].x - (this.W < 700 ? 16 : 40), lo, hi)
+    this.arrive(i, clamp(L.boxes![band].x - (this.W < 700 ? 16 : 40), lo, hi), L)
   }
   /** Whether there's more to see to the left and to the right, with a year's pictures laid out. */
   get more(): [boolean, boolean] {
@@ -1028,7 +1030,12 @@ export class Space {
     this.backs = []
     this.go(i, 1, { remember: false })
     const L = this.layouts[1], [lo, hi] = this.bounds(1)
-    this.sx.to = L.rect[i * 4] - clamp(L.boxes![band].x - (this.W < 700 ? 16 : 40), lo, hi)
+    this.arrive(i, clamp(L.boxes![band].x - (this.W < 700 ? 16 : 40), lo, hi), L)
+  }
+  /** Where the last move ends. When that was too far to fly, it's there already. */
+  private arrive(i: number, to: number, l: Layout) {
+    this.sx.to = l.rect[i * 4] - to
+    if (!this.zooming) this.cam.set(to)
   }
   /** Next or previous picture, or whole moment. */
   step(d: number, moment = false) {
@@ -1478,13 +1485,14 @@ export class Space {
     }
     d[o + 16] = 0
     d[o + 17] = 1
+    if (it.comb) d.set(TORN, o + 20)
     if (this.home) {
       const e = i * EXTRA, x = this.flock.extra
       for (let q = 0; q < EXTRA; q++) d[o + 24 + q] = x[e + q]
       const crop = this.front[i] ? this.crops.get(i) : undefined, inn = (1 - smooth(0.05, 0.6, this.z.x)) * (1 - smooth(0.1, 0.9, this.air.x))
       if (crop && inn > 0.001) {
         // Someone's own book is about them, so the window looks at the middle of the crop, wherever the picture's own middle is.
-        for (let q = 0; q < 4; q++) d[o + 20 + q] = crop[q] * inn
+        for (let q = 0; q < 4; q++) d[o + 20 + q] = lerp(d[o + 20 + q], crop[q], inn)
         d[o + 5] = lerp(d[o + 5], (1 + crop[0] - crop[2]) / 2, inn); d[o + 6] = lerp(d[o + 6], (1 + crop[1] - crop[3]) / 2, inn)
       }
       d[o + 30] = Math.max(0.9, 0.028 * Math.sqrt(pts[p + 3] * pts[p + 4]))
@@ -1627,8 +1635,9 @@ export class Space {
     if (this.videoTex && this.videoFor === i) {
       const m = clamp((now - this.videoSince) / 0.14, 0, 1)
       const at = push()
-      gpu.data.set(this.items[i].trim ?? [0, 0, 0, 0], at * 32 + 20)
-      gpu.one(at, this.videoTex, m, null, 0, this.items[i].comb ? this.videoTex.h : 0)
+      const it = this.items[i], [l, t, r, b] = it.trim ?? [0, 0, 0, 0], cut = it.comb ? TORN : [0, 0, 0, 0]
+      gpu.data.set([l + cut[0] * (1 - l - r), t + cut[1] * (1 - t - b), r + cut[2] * (1 - l - r), b + cut[3] * (1 - t - b)], at * 32 + 20)
+      gpu.one(at, this.videoTex, m, null, 0, it.comb ? this.videoTex.h : 0)
       if (m < 1) this.fading = true
     } else if (full.i === i && full.now) {
       const m = clamp((now - full.since) / 0.25, 0, 1)

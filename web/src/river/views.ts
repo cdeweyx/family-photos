@@ -3,7 +3,7 @@ import type { Catalog } from '../core/types.ts'
 import { bound, type Keep } from './binding.ts'
 import { dye } from '../core/look.ts'
 import { showable } from './groups.ts'
-import type { Group } from './layout.ts'
+import { cover, type Group } from './layout.ts'
 import { signal } from '@preact/signals'
 import { by, live, narrowed, tell, type Way } from './store.ts'
 
@@ -16,11 +16,16 @@ export const WAYS: { id: Way; one: string; all: string }[] = [
 /** What's kept right now, by item id, so a saved change can bind the new catalog the same way. */
 let only: Set<string> | null = null
 const kept: Keep = (it) => !only || only.has(it.id)
+/** Of those, the ones that plainly show what was asked for. Their best goes on the front of each book. */
+let plain: Set<string> | null = null
 
 /** The books for what's kept. Each gets its color from the whole set, so it's the same book however few pictures are in it. */
 function books(cat: Catalog, way: Way, keep: Keep = kept): Group[] {
   if (way !== 'year') dye([...new Set(bound(cat, way).map((g) => g.band))])
-  return bound(cat, way, keep)
+  const groups = bound(cat, way, keep), books = new Map<string, number[]>()
+  if (!plain?.size) return groups
+  for (const g of groups) books.set(g.band, [...(books.get(g.band) ?? []), ...g.items.filter((i) => { const it = cat.items[i]; return plain!.has(it.id) && it.k === 'p' && !it.dmg && it.star !== -1 })])
+  return groups.map((g) => { const l = books.get(g.band)!; return g.front === undefined && l.length ? { ...g, front: cover(cat.items, l) } : g })
 }
 
 /** Everything goes up and comes down in other books. */
@@ -50,7 +55,8 @@ export function light(cat: Catalog, keep: Keep | null): number {
   return n
 }
 /** Only these, bound this way: everything's in the air already, so they come down and the rest stay up. When most of them have no book that way, they come down by year, which has a place for every one. */
-export function bindOnly(cat: Catalog, way: Way, label: string, keep: Keep | null) {
+export function bindOnly(cat: Catalog, way: Way, label: string, keep: Keep | null, first: Set<string> | null = null) {
+  plain = first
   only = keep ? new Set(cat.items.filter((it, i) => showable(it) && keep(it, i)).map((it) => it.id)) : null
   let w = way, groups = books(cat, w)
   if (only && new Set(groups.flatMap((g) => g.items)).size < only.size * 0.6) groups = books(cat, (w = 'year'))
@@ -68,7 +74,7 @@ export function current(cat: Catalog): Group[] {
 }
 
 export function widen(cat: Catalog) {
-  only = null
+  only = plain = null
   const back = instead.value, s = live.space!
   instead.value = null
   if (back) return s.bind(books(cat, back), () => { by.value = back; narrowed.value = null; s.flock.light(null) })
@@ -79,6 +85,6 @@ export function widen(cat: Catalog) {
 export function everythingBack(cat: Catalog) {
   const s = live.space!
   if (by.value === 'year') return widen(cat)
-  only = null
+  only = plain = null
   s.bind(books(cat, 'year'), () => { by.value = 'year'; narrowed.value = null; s.flock.light(null) })
 }

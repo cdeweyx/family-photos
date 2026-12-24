@@ -28,7 +28,7 @@ const still = (f: Person['faces'][0], it: Item) => f.t !== undefined && it.pt !=
 const aside = (f: Person['faces'][0], it: Item) => { const [x, , w, h] = f.box, wide = Math.min(1, (Math.min(1, Math.max(h * 2.7, 0.34)) * it.h) / it.w), cx = x + w / 2; return Math.max(0, wide / 2 - cx, cx + wide / 2 - 1) / wide * 1.6 }
 /** The clearest look at someone, and how much to leave out around it so the window of their book is about them. */
 export function portrait(cat: Catalog, p: Person, mine: Set<string>): { front?: string; crop?: Group['crop']; round?: Group['crop'] } {
-  const of = (f: Person['faces'][0]) => { const it = byId(cat, f.item); return !it || !mine.has(it.id) || it.dmg || (it.k === 's' && !still(f, it)) ? -1 : (it.k === 's' ? -0.9 : 0) + 1 + (f.q ?? 0) + Math.min(0.5, f.box[3] * 1.6) + (f.id === p.hero ? 0.35 : 0) + Math.max(0, it.star ?? 0) * 0.05 - aside(f, it) }
+  const of = (f: Person['faces'][0]) => { const it = byId(cat, f.item); return !it || !mine.has(it.id) || it.dmg || (it.k === 's' && !still(f, it)) ? -1 : (it.k === 's' ? -0.9 : 0) + 1 + (f.q ?? 0) + Math.min(0.5, f.box[3] * 1.6) + (f.item === p.front ? 9 : 0) + (f.id === p.hero ? 0.35 : 0) + Math.max(0, it.star ?? 0) * 0.05 - aside(f, it) }
   const f = [...p.faces].sort((a, b) => of(b) - of(a))[0], it = f && byId(cat, f.item)
   if (!f || !it || of(f) < 0) return {}
   // A window about three faces tall, never past the edge of the picture.

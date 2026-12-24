@@ -123,7 +123,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
     put(out, front, cx + inset / 2, at + cap + (h - cap - face) / 2, w - pad * 2 - inset, h - cap - face)
     pose.set([thick / 2 + 0.6, 0, 0, 0], front * 4)
     const rest = b.items.filter((i) => i !== front), m = rest.length
-    const tall = air * Math.min(1, (upright ? 0.76 : 0.3) + (upright ? 0.24 : 0.62) * Math.pow(b.items.length / most, 0.42))
+    const tall = air * Math.min(1, (upright ? 0.76 : 0.36) + (upright ? 0.24 : 0.48) * Math.pow(b.items.length / most, 0.5))
     const each = Math.min(small ? 22 : 34, Math.max(small ? 9 : 11, Math.sqrt((sw * tall) / Math.max(1, m)) * 0.84))
     const lead = new Set([...rest].sort((p, q) => worth(items[q]) - worth(items[p])).slice(0, Math.min(7, Math.round(1.4 + tall / (sw * 0.95)))))
     let l = 0
@@ -131,7 +131,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
     rest.forEach((i, j) => {
       const q = plume(j, m, sw * 0.98, tall), a = Math.sqrt(aspect(items[i])), big = lead.has(i)
       let e = each * (0.78 + 0.5 * rnd(i, 41)), px = q.x, pz = q.z
-      if (big) { e = Math.min(sw * 0.78, Math.max(each * 1.8, q.r * 1.2)); px = (l % 2 ? 0.2 : -0.2) * q.r; pz = q.r * 2.05; l++; out.lead![i] = 1; e = Math.min(e, (sw * 0.92) / a); const side = Math.max(0, sw * 0.54 - (e * a) / 2); px = Math.min(side, Math.max(-side, px)) }
+      if (big) { e = Math.min(sw * (m < 8 ? 0.6 : 0.78), Math.max(each * 1.8, q.r * 1.2)); px = (l % 2 ? 0.2 : -0.2) * q.r; pz = q.r * 2.05; l++; out.lead![i] = 1; e = Math.min(e, (sw * 0.92) / a); const side = Math.max(0, sw * 0.54 - (e * a) / 2); px = Math.min(side, Math.max(-side, px)) }
       // Nearer the eye is larger and farther from the middle. So a big one is placed by what you'll see: over its own book, and never across the one beside it.
       if (big && !small && wide <= room + 1) {
         const near = 1 - (pz + 30) / 1500, mid = (s.w - s.pad * 2) / 2
@@ -227,6 +227,8 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
     const place = (list: number[], w: number, most?: (n: number) => number) => {
       let y = top
       for (const n of list) {
+        // On a phone the second row starts at the same height in every column.
+        if (s.w < 700 && n === list[1] && list.length === 2) y = Math.max(y, top + tall / 2)
         const i = heads[n], h = hold(out, items, i, x, y, most ? Math.min(w, most(n) * outer(items[i])) : w)
         behind(out, b.groups[n].items, i)
         words.set([x, y + h, w], (first + n) * 3)
@@ -249,7 +251,7 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
     if (s.w < 700) {
       // A phone is tall: every column is the same width, and holds as many as fit.
       // The year's cover gets a column's full width, and the rest are sized so two always fit.
-      const w = s.w * 0.63
+      const w = s.w * 0.69
       const tight = new Map<number, number>()
       const most = (n: number) => tight.get(n) ?? (n === at ? tall - under(b.groups[n], w) : Math.min(tall * 0.405, tall / 2 - under(b.groups[n], w)))
       let c: number[] = [], used = 0
