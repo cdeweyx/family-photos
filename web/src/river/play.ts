@@ -8,8 +8,8 @@ import { cat, chrome, live, narrowed, muted, panel, searching, tab, telling } fr
 import { hear, hold, hush, lengthOf } from './voice.ts'
 import { openTab } from './views.ts'
 
-export const show = signal<{ paused: boolean; dark: boolean; title: string; date: string; story: string } | null>(null)
-const NOTHING = { paused: false, dark: false, title: '', date: '', story: '' }
+export const show = signal<{ paused: boolean; dark: boolean; title: string; date: string; story: string; year: string } | null>(null)
+const NOTHING = { paused: false, dark: false, title: '', date: '', story: '', year: '' }
 
 const HOLD = 6200
 const FILM = 15
@@ -48,13 +48,15 @@ function seasonFirst(s: Space, l: number[]): number[] {
   if (!mine.size) return l
   // Two from each year of it, then the whole life from the beginning.
   const by = new Map<string, number[]>()
-  for (const i of s.order) if (mine.has(s.items[i].id) && !s.items[i].dmg) { const y = s.items[i].d.slice(0, 4); by.set(y, [...(by.get(y) ?? []), i]) }
-  const best = (i: number) => (s.items[i].star ? 2 : 0) + s.items[i].q + (s.items[i].face ?? 0) + (s.items[i].voices?.length ? 3 : 0) + (s.items[i].said ? 0.3 : 0)
+  for (const i of s.order) if (mine.has(s.items[i].id) && !s.items[i].dmg && s.items[i].star !== -1) { const y = s.items[i].d.slice(0, 4); by.set(y, [...(by.get(y) ?? []), i]) }
+  const best = (i: number) => (s.items[i].pl ? 3 : 0) + (s.items[i].star ?? 0) / 3 + s.items[i].q + (s.items[i].face ?? 0) + (s.items[i].voices?.length ? 3 : 0) + (s.items[i].said ? 0.3 : 0)
   const first = [...by.values()].flatMap((g) => g.sort((a, b) => best(b) - best(a)).slice(0, 2)).sort((a, b) => s.items[a].t - s.items[b].t)
   const taken = new Set(first)
   return [...first, ...l.filter((i) => !taken.has(i))]
 }
 
+/** Where Play was started from, to go back there. */
+let from: { i: number; z: number } | null = null
 export function play() {
   const s = live.space!
   if (tab.value === 'people' || tab.value === 'age') openTab(cat.value!, 'time')
@@ -68,11 +70,12 @@ export function play() {
   if (s.z.to < 0.5 && !narrowed.value && tab.value === 'time') list = seasonFirst(s, list)
   at = s.z.to < 0.5 ? 0 : Math.max(0, list.findIndex((i) => s.order.indexOf(i) >= here))
   hush()
+  from = { i: s.centerItem(), z: Math.round(s.z.to) }
   show.value = NOTHING
   s.touring = true
   void to(at, true)
 }
-export function stop() {
+export function stop(home = false) {
   if (!show.value) return
   clearTimeout(timer)
   turn++
@@ -82,6 +85,9 @@ export function stop() {
   s.touring = false
   s.push(0)
   chrome.value = true
+  // Closing it goes back to where it started. Reaching for a picture stays with that picture.
+  if (home && from && from.z < 3.5) s.go(from.z < 0.5 ? s.centerItem() : from.i, from.z, { remember: false })
+  from = null
   s.wake()
 }
 export function pause() {
@@ -107,6 +113,9 @@ const wait = (ms: number) => new Promise<void>((ok) => {
 })
 const set = (x: Partial<NonNullable<typeof show.value>>) => { show.value = { ...NOTHING, ...x, paused: show.value?.paused ?? false } }
 
+/** Films begin at their best frame, or a little before it when there'd be nothing left to see. */
+const starts = (it: Space['items'][number]) => it.k === 's' ? Math.min(it.pt ?? it.a!, Math.max(it.a!, it.b! - FILM)) : 0
+
 async function to(n: number, first = false) {
   const s = live.space!
   clearTimeout(timer)
@@ -114,7 +123,8 @@ async function to(n: number, first = false) {
   const mine = ++turn
   const was = list[at]
   at = (n + list.length) % list.length
-  const i = list[at], it = s.items[i]
+  const i = list[at], it = s.items[i], from = starts(it)
+  if (it.k === 's') s.startAt.set(it.id, from)
   show.value = NOTHING
   hush()
   if (s.video && !first) s.hush(500)
@@ -132,14 +142,14 @@ async function to(n: number, first = false) {
     if (mine !== turn) return
     set({})
   } else {
-    // Another year: out far enough to see the years go by, along to the next one, and in again.
-    s.go(was, 1, { remember: false, response: 1.25 })
-    await wait(1500)
+    // Another year: the front of its box comes up over everything, and then lifts away.
+    set({ dark: true, year: s.items[i].d.slice(0, 4) })
+    await wait(640)
     if (mine !== turn) return
-    s.travel(i, 0.95)
+    s.cut(i)
     await wait(1250)
     if (mine !== turn) return
-    s.go(i, PHOTO, { remember: false, response: 1.15 })
+    set({})
   }
   await wait(near ? 1100 : 1500)
   if (mine !== turn) return
@@ -155,7 +165,7 @@ async function to(n: number, first = false) {
     return void to(at + 1)
   }
   if (it.k === 's' && !it.story) window.setTimeout(() => { if (mine === turn && show.value && !show.value.paused) show.value = NOTHING }, 5200)
-  await wait(it.k === 's' ? clamp((it.b! - (it.pt ?? it.a!)) , 5, FILM) * 1000 : HOLD + Math.min(9000, (it.story?.length ?? 0) * 55))
+  await wait(it.k === 's' ? clamp(it.b! - from, 5, FILM) * 1000 : HOLD + Math.min(9000, (it.story?.length ?? 0) * 55))
   if (mine !== turn) return
   void to(at + 1)
 }

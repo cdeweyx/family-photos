@@ -64,11 +64,11 @@ export function SearchBox({ cat }: { cat: Catalog }) {
           if (e.key === 'Enter') close()
         }} />
       {!q && <div class="chips">{chips.map((c) => <button key={c} onClick={() => { setQ(c); input.current?.focus() }}>{c}</button>)}</div>}
-      <p role="status">{count === null ? 'Search what happened, where, a year, or something someone said' : count ? `${count.toLocaleString()} found` : 'Nothing matches that yet'}{heard > 0 && <button class="textual" onClick={() => setListen(true)}>and {heard} more where someone says it</button>}</p>
+      <p role="status">{count === null ? 'Search what happened, where, a year, or something someone said' : count ? `${count.toLocaleString()} found` : 'Nothing matches that yet'}{heard > 0 && <button class="textual" onClick={() => setListen(true)}>{heard} more where someone says it</button>}</p>
       <button class="textual" onClick={close}>Done</button>
     </div>
   )
 }
 
 /** Examples from what's really here. */
-const hint = (cat: Catalog) => ['Birthday cake', cat.places?.[0]?.label.split(',')[0], '1969'].filter(Boolean).join(', ')
+const hint = (cat: Catalog) => ['Birthday cake', innerWidth > 600 && cat.places?.[0]?.label.split(',')[0], '1969'].filter(Boolean).join(', ')

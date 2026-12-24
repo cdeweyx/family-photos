@@ -3,7 +3,33 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { next, pause, show, stop } from './play.ts'
 import { toggleMute } from './openbar.tsx'
 import { muted, said } from './store.ts'
+import { INK, coatOf } from '../core/palette.ts'
+import { fit, numeral } from '../core/numeral.ts'
 import * as Icon from './icons.tsx'
+
+/** The front of a year's box, as big as the room. */
+function Card({ year }: { year: string }) {
+  const el = useRef<HTMLCanvasElement>(null), last = useRef(year)
+  if (year) last.current = year
+  useEffect(() => {
+    if (!year) return
+    const c = el.current!.getContext('2d')!, W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio), coat = coatOf(Number(year))
+    el.current!.width = W * dpr
+    el.current!.height = H * dpr
+    c.scale(dpr, dpr)
+    c.fillStyle = INK[coat.box]
+    c.fillRect(0, 0, W, H)
+    const cap = Math.max(26, H * 0.075), { t, h } = fit(year, W * 0.84, H * 0.52), base = (H + cap + h) / 2
+    c.fillStyle = INK[coat.band]
+    c.fillRect(0, base - h * 0.62, W, h * 0.3)
+    numeral(c, year, (W - W * 0.84) / 2, base, h, t, INK[coat.ink])
+    c.fillStyle = 'rgb(10 14 40 / 0.22)'
+    c.fillRect(0, cap, W, 5)
+    c.fillStyle = INK[coat.lid]
+    c.fillRect(0, 0, W, cap)
+  }, [year])
+  return <canvas ref={el} class={'card' + (year ? ' on' : last.current ? ' gone' : '')} aria-hidden="true" />
+}
 
 export function Show() {
   const now = show.value
@@ -34,12 +60,13 @@ export function Show() {
       </div>
       {said.value && <p class="show-said">{said.value}</p>}
       <div class={'veil' + (now.dark ? ' on' : '')} />
+      <Card year={now.year} />
       <div class="show-keys">
         <button aria-label="Back one" onClick={() => next(-1)}><Icon.Back /></button>
         <button aria-label={now.paused ? 'Keep playing' : 'Pause'} onClick={pause}>{now.paused ? <Icon.Play /> : <Icon.Pause />}</button>
         <button class="flip" aria-label="Next" onClick={() => next(1)}><Icon.Back /></button>
         <button aria-label={muted.value ? 'Turn sound on' : 'Turn sound off'} onClick={toggleMute}><Icon.Sound off={muted.value} /></button>
-        <button aria-label="Stop playing" onClick={stop}><Icon.Close /></button>
+        <button class="stop" aria-label="Stop playing" onClick={() => stop(true)}><Icon.Close />Stop</button>
       </div>
     </div>
   )

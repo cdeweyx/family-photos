@@ -103,7 +103,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
   const most = s.w < s.h * 1.1 ? 5 : 11
   const rows = parts.flatMap((p) => { const n = Math.ceil(p.length / most); return Array.from({ length: n }, (_, k) => p.slice(Math.round((k * p.length) / n), Math.round(((k + 1) * p.length) / n))) })
   const top = -s.h / 2 + (small ? 4 : 2), low = s.h / 2 + (small ? 66 : 74)
-  const thick = small ? 12 : Math.min(30, Math.max(18, s.h * 0.032)), air = small ? 14 : Math.max(16, s.h * 0.034)
+  const thick = small ? 18 : Math.min(30, Math.max(18, s.h * 0.032)), air = small ? 11 : Math.max(16, s.h * 0.034)
   const each = Math.min((low - top) / rows.length, small ? 260 : s.h * 0.72) - thick - air
   // Fuller years get wider boxes.
   const weight = (b: { items: number[] }) => 0.62 + 0.5 * Math.min(2.2, Math.max(0, Math.log10(b.items.length / 8)))
@@ -231,9 +231,9 @@ function spread(list: number[], n: number, of: (i: number) => number): number[] 
 const yearKey = (g: Group) => g.band.split('|').pop()!
 
 /** Inside, a year starts with its box, opened: its number and what's in it. The pictures lie beside it. */
-export const listed = (s: Stage) => (s.w < 700 ? Math.floor((s.h - 150) / 34) : Math.max(6, Math.floor((s.h - 12 - 178 * scale(s)) / (23 * scale(s)))))
+export const listed = (s: Stage) => (s.w < 700 ? 0 : Math.max(6, Math.floor((s.h - 12 - 178 * scale(s)) / (23 * scale(s)))))
 const scale = (s: Stage) => (s.w < 700 ? 0.8 : Math.min(1.6, Math.max(0.86, s.h / 712)))
-export const openBox = (s: Stage, count: number) => (s.w < 700 ? Math.round(s.w * 0.66) : Math.round((count > listed(s) ? 540 : 324) * scale(s)))
+export const openBox = (s: Stage, count: number) => (s.w < 700 ? Math.round(s.w * 0.27) : Math.round((count > listed(s) ? 540 : 324) * scale(s)))
 function lay(items: Item[], groups: Group[], s: Stage, between: number, year: (b: ReturnType<typeof bandsOf>[0], x: number, first: number, words: Float32Array, out: Layout) => number): Layout {
   const out: Layout = { ...blank(items.length), unit: 1, width: 0, boxes: [], words: new Float32Array(groups.length * 3) }
   const k = scale(s), top = -s.h / 2 + 4, h = s.h - (s.w < 700 ? 8 : 12)
@@ -264,10 +264,10 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
       if (s.w >= 700) return foot + (v.label.length * 9.2 * k > w ? 24 * k : 0)
       return foot + 10 + (v.label.length * 8.6 > w ? 20 : 0)
     }
-    const place = (list: number[], w: number) => {
+    const place = (list: number[], w: number, most?: (n: number) => number) => {
       let y = top
       for (const n of list) {
-        const i = heads[n], h = hold(out, items, i, x, y, s.w < 700 ? Math.min(w, (tall * 0.405) * outer(items[i])) : w)
+        const i = heads[n], h = hold(out, items, i, x, y, most ? Math.min(w, most(n) * outer(items[i])) : w)
         behind(out, b.groups[n].items, i)
         words.set([x, y + h, w], (first + n) * 3)
         y += h + under(b.groups[n], w)
@@ -282,15 +282,17 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
     b.groups.forEach((v, n) => { if (n !== at && poor(n)) { tuck(v.items); words.set([x, top + tall, 0], (first + n) * 3) } })
     if (s.w < 700) {
       // A phone is tall: every column is the same width, and holds as many as fit.
+      // The year's cover gets a column's full width, and the rest are sized so two always fit.
       const w = s.w * 0.68
+      const most = (n: number) => (n === at ? tall - under(b.groups[n], w) : Math.min(tall * 0.405, tall / 2 - under(b.groups[n], w)))
       let c: number[] = [], used = 0
       for (const n of [at, ...rest]) {
-        const i = heads[n], h = Math.min(w / outer(items[i]), tall * 0.405) + under(b.groups[n], w)
-        if (c.length && used + h > tall + 14) { place(c, w); c = []; used = 0 }
+        const i = heads[n], h = Math.min(w / outer(items[i]), most(n)) + under(b.groups[n], w)
+        if (c.length && used + h > tall + 14) { place(c, w, most); c = []; used = 0 }
         c.push(n)
         used += h
       }
-      if (c.length) place(c, w)
+      if (c.length) place(c, w, most)
       return x - g
     }
     for (let n = 0; n < rest.length;) {
@@ -424,10 +426,12 @@ export function single(items: Item[], groups: Group[], s: Stage & { fullW: numbe
       // The holder runs off the edges a little, so the picture gets the room.
       const a = items[i].w / items[i].h, r = rim(items[i]), g = Math.sqrt(aspect(items[i]))
       // A deep bottom edge, like a tape's, would sit under the shelf of years.
-      const h = Math.min(s.fullH, s.fullW / a, (s.fullH * 1.08) / (1 + (r[1] + r[3]) * g))
+      // On a phone a film's controls go under its name, so the film gives up that much.
+      const less = s.w < 700 && items[i].k === 's' ? 92 : 0, fullH = s.fullH - less
+      const h = Math.min(fullH, s.fullW / a, (fullH * 1.08) / (1 + (r[1] + r[3]) * g), s.w < 700 ? (s.w - 14) / (a + (r[0] + r[2]) * g) : Infinity)
       if (grp.band !== band) out.boxes!.push({ text: yearOfBand(grp.band), x: x - s.w * 0.4, w: 60, lid: -s.h / 2, y: -s.h / 2 + 20, h: s.h - 20, cap: 20, pad: 8, num: 20 })
       band = grp.band
-      put(out, i, x + s.w / 2, s.top - ((r[3] - r[1]) / 2) * g * h, h * a, h)
+      put(out, i, x + s.w / 2, s.top - less / 2 - ((r[3] - r[1]) / 2) * g * h, h * a, h)
       x += step
     }
     out.words!.set([out.rect[grp.items[0] * 4] - s.w / 2, s.h / 2, s.w], n * 3)

@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 HOME = ZoneInfo("America/New_York")
 # Hours to add to reach standard time at home. Nobody changed this clock for daylight time, so the zone does that part.
 SLOW = {"NIKON D40": 14}
-WHY = "The camera's own clock says {was}. It ran 14 hours slow: a wall clock in one Christmas picture reads 9:00 when the camera says 6:54 PM the night before, and without the fix the outdoor pictures would all be taken in the dark. This date has that corrected."
+WHY = "The camera wrote down {was}, but its clock ran 14 hours slow, so this date is corrected. A wall clock in one Christmas picture gave it away."
 LOOSE = {"Canon PowerShot A590 IS": "The camera recorded this date, but its clock looks about half a day slow, so the real day may be the next one."}
 
 

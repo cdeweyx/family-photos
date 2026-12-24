@@ -37,7 +37,7 @@ export function OpenBar({ cat }: { cat: Catalog }) {
   const film = it.k === 's'
   return (
     <div class={'beside' + (i >= 0 ? ' on' : '') + (film ? ' film' : '')} inert={i < 0}>
-      <p class="count">{(mine.indexOf(n) + 1).toLocaleString()} of {mine.length.toLocaleString()} in {year}</p>
+      <p class="count">{m?.title && m.title !== title ? m.title + ', ' : ''}{(mine.indexOf(n) + 1).toLocaleString()} of {mine.length.toLocaleString()} in {year}</p>
       <h1 class={title.length > 26 ? 'long-title' : ''}>{title || date}</h1>
       <p class="facts">
         {title && <button class={known ? 'date known' : 'date'} aria-label={`${date}. How we know`} onClick={() => (panel.value = panel.value === 'info' ? null : 'info')}>{date}</button>}
@@ -45,9 +45,10 @@ export function OpenBar({ cat }: { cat: Catalog }) {
         {it.dmg && <span>Damaged tape. The sound survives.</span>}
       </p>
       {film && <Player it={it} key={it.id} />}
+      {it.story && <p class="told">{it.story}</p>}
       <div class="do">
         {!!it.voices?.length && <Do icon={heard ? <Icon.Pause /> : <Icon.Play />} label="Hear the story" more={clock(lengthOf(it))} main onClick={() => (heard ? hush() : hear(it))} />}
-        <Do icon={<Icon.Tell />} label={it.story && !it.voices?.length ? 'The story' : 'Tell the story'} more="Say it, or write it down" main={!it.voices?.length} on={telling.value} onClick={() => { asking.value = false; telling.value = !telling.value }} />
+        <Do icon={<Icon.Tell />} label={it.story && !it.voices?.length ? 'Change the story' : 'Tell the story'} more={it.story ? 'Say it out loud, or add to it' : 'Say it, or write it down'} main={!it.voices?.length} on={telling.value} onClick={() => { asking.value = false; telling.value = !telling.value }} />
         {who.length > 0 && <Do icon={<Icon.Who />} label={asking.value ? 'Done with names' : who.some((p) => !p.name) ? 'Who is this?' : 'Who’s here'} short={asking.value ? 'Done' : 'Who'} more={who.every((p) => p.name) ? who.map((p) => p.name).join(', ') : 'Put a name to a face'} on={asking.value} onClick={() => { telling.value = false; if (film) { panel.value = 'info'; later('.faces button') } else asking.value = !asking.value }} />}
         {it.r && <Do icon={<Icon.Compare />} label={before.value ? 'See it restored' : 'See the original'} short={before.value ? 'Restored' : 'Original'} more={before.value ? 'With its color brought back' : 'As it was scanned'} on={before.value} onClick={() => { s.toggleBefore(); before.value = s.showBefore }} />}
         <Do icon={<Icon.Heart on={!!it.loved} />} label={it.loved ? 'A favorite' : 'Favorite'} short="Favorite" more={it.loved ? 'Press to take it off' : 'Keep it with the best'} loved={!!it.loved} onClick={() => save({ type: 'love', item: it.id, loved: !it.loved })} />
