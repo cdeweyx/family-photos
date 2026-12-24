@@ -70,8 +70,6 @@ ul { list-style: none; }
 .label.tip span { font-size: 13px; line-height: 1.3; color: rgb(255 255 255 / 0.82); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .label.tip b { font-size: 14px; line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .label.tip span:empty { display: none; }
-.label.lane { width: 180px; }
-.label.lane b { font-size: 17px; line-height: 1.25; letter-spacing: -0.012em; white-space: normal; text-wrap: balance; }
 
 button:active { scale: 0.96; }
 .textual { font-size: 14px; font-weight: 500; padding: 0 11px 0 8px; }
@@ -301,9 +299,6 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
   .age-note { margin-top: -10px; }
   .age-who { grid-row: 2; }
   .age-who.side1 { grid-column: 3; }
-  .label.lane { width: calc(100vw - 32px); }
-  .label.lane b { font-size: 17px; }
-  .label.lane span { display: none; }
   /* An open picture gets the phone to itself: its name, its date and a way back. */
   .app.opened .top nav, .app.opened .go { display: none; }
   .short { display: inline; }
@@ -319,7 +314,6 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 @media (min-width: 1800px) {
   .label b { font-size: 19px; }
   .label span, .label.band b, .label.gap b, .label.gap span { font-size: 17px; }
-  .label.lane b { font-size: 23px; }
   .label.tip b { font-size: 18px; }
   .strip-bubble b { font-size: 17px; }
   .said { font-size: 26px; }
@@ -388,7 +382,6 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 /* Beside an open picture nothing is brighter than the picture. */
 [data-dusk] .ways .go, .app.age .ways .go { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.45); }
 /* On a dark shelf the names glow and so do the years on the board's edge. */
-[data-dusk] .label.lane b { color: var(--ink); }
 [data-dusk] .label.band b { color: rgb(255 255 255 / 0.86); }
 [data-dusk] .strip-years span { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.28); }
 [data-dusk] .strip-years { opacity: 0.4; transition: opacity 0.3s; }
@@ -415,7 +408,6 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .label.gap b { font: 800 30px/1.1 Anybody, sans-serif; font-variation-settings: 'wdth' 80; color: var(--ink); }
 .label.gap span { font-size: 17px; }
 .label.band b { font-size: 16px; font-weight: 700; color: var(--ink); }
-.label.lane b { font: 800 22px/1.04 Anybody, sans-serif; font-variation-settings: 'wdth' 78; }
 .label.tip { background: linear-gradient(transparent, rgb(10 15 29 / 0.82)); color: #fff; }
 .label.tip b { font-size: 15px; }
 .label.tip span { color: rgb(255 255 255 / 0.88); }
@@ -606,7 +598,6 @@ section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 var
   .strip-years span { font-size: 12px; }
   .strip-window { opacity: 0; }
   .search [role=status] .textual { display: block; padding: 0; }
-  .label.lane b { font-size: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; padding-bottom: 4px; }
   section.people ul.large { grid-template-columns: repeat(3, 1fr); gap: 14px 10px; }
   .large .face { width: calc((100vw - 52px) / 3); height: calc((100vw - 52px) / 3); }
 }

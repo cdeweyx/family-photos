@@ -6,7 +6,7 @@ import { say } from '../core/time.ts'
 import { FaceGl, type Placed } from './facegl.ts'
 import { looks, nameOf, thin, type Look } from './people.ts'
 import { live, tab } from './store.ts'
-import { openTab } from './views.ts'
+import { openTab, within } from './views.ts'
 import { NameForm } from './people.tsx'
 import * as Icon from './icons.tsx'
 
@@ -158,7 +158,7 @@ function Pair({ cat, pair, people, pick }: { cat: Catalog; pair: Side[]; people:
   // Saving a name starts the loop again on the same canvas, so its memory is only given back on the way out.
   useEffect(() => { const c = canvas.current!; return () => c.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext() }, [])
 
-  const open = (l: Look) => { tab.value = 'time'; openTab(cat, 'time', l.n); if (l.face.t) live.space!.startAt.set(l.item.id, l.face.t - 0.3); live.space!.go(l.n) }
+  const open = (l: Look) => { openTab(cat, 'time'); within(cat, l.n); if (l.face.t) live.space!.startAt.set(l.item.id, l.face.t - 0.3); live.space!.go(l.n) }
   const to = (e: PointerEvent) => {
     grow(false)
     const r = dial.current!.getBoundingClientRect()

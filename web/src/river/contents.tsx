@@ -1,7 +1,7 @@
 // What's in the box: a list of everything that happened that year, written on the open box itself.
 import { useRef } from 'preact/hooks'
 import type { Catalog } from '../core/types.ts'
-import { LOOK, clothOf } from '../core/look.ts'
+import { clothOf } from '../core/look.ts'
 import { smooth } from '../core/spring.ts'
 import type { Face } from './shelf.ts'
 import type { Frame, Space } from './space.ts'
@@ -44,10 +44,10 @@ const pen = document.createElement('canvas').getContext('2d')!
 const measure = (text: string, size: number) => { pen.font = `400 ${size * 1.09}px Goudy, sans-serif`; return pen.measureText(text).width }
 
 function write(s: Space, k: number): HTMLElement {
-  const b = bandsOf(s.groups)[k], cloth = clothOf(Number(b.band.split('|').pop()) || 0)
+  const b = bandsOf(s.groups)[k], cloth = clothOf(b.band.split('|').pop()!)
   const el = document.createElement('div')
   el.className = 'inside-lid'
-  el.style.color = LOOK === 'white' ? '#152238' : LOOK === 'club' ? '#1a3b32' : cloth.foil
+  el.style.color = cloth.foil
   const n = b.items.length
   const good = b.groups.filter((g) => g.items.some((i) => s.items[i].star !== -1 && !s.items[i].dmg))
   const lid = document.createElement('p')

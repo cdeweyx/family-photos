@@ -3,8 +3,10 @@ import type { Catalog } from '../core/types.ts'
 import type { Edit } from '../../../shared/edits.ts'
 import { applyEdits } from '../../../shared/apply.ts'
 import type { Space } from './space.ts'
+import type { Way } from './binding.ts'
 
-export type Tab = 'time' | 'people' | 'places' | 'traditions' | 'age'
+export type Tab = 'time' | 'people' | 'age'
+export type { Way }
 export const base = signal<Catalog | null>(null)
 export const edits = signal<Edit[]>([])
 export const cat = computed(() => (base.value ? applyEdits(base.value, edits.value) : null))
@@ -12,6 +14,7 @@ export const cat = computed(() => (base.value ? applyEdits(base.value, edits.val
 /** What the family calls itself, from library/settings.json. It's private, so it's never written in the code. */
 export const NAME = signal('Family Photos')
 export const tab = signal<Tab>('time')
+export const by = signal<Way>('year')
 export const level = signal(0)
 export const center = signal(0)
 export const open = signal(-1)

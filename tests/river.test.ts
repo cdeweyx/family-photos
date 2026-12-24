@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Catalog, Item, Moment } from '../web/src/core/types.ts'
-import { close, everything, lanes, moments, single, years } from '../web/src/river/layout.ts'
+import { close, everything, moments, single, years } from '../web/src/river/layout.ts'
+import { bound } from '../web/src/river/binding.ts'
 import { filed, timeline } from '../web/src/river/groups.ts'
 import { applyEdits, spanOf } from '../shared/apply.ts'
 import { buildIndex, find } from '../web/src/river/find.ts'
@@ -40,7 +41,8 @@ describe('years', () => {
 describe('layouts', () => {
   const groups = timeline(cat)
   const all = { everything: everything(cat.items, groups, stage), years: years(cat.items, groups, stage), moments: moments(cat.items, groups, stage), close: close(cat.items, groups, stage), single: single(cat.items, groups, stage) }
-  it.each(Object.entries(all))('%s places every picture once, inside its bounds, with a real size', (name, l) => {
+  const pages = Object.entries(all).filter(([k]) => k !== 'everything')
+  it.each(pages)('%s places every picture once, inside its bounds, with a real size', (name, l) => {
     for (let i = 0; i < cat.items.length; i++) {
       const [x, y, w, h] = l.rect.subarray(i * 4, i * 4 + 4)
       expect(w, `${name} ${i}`).toBeGreaterThan(0)
@@ -51,7 +53,7 @@ describe('layouts', () => {
     }
   })
   it('fits the whole life on one screen', () => expect(all.everything.width).toBeLessThanOrEqual(stage.w - 2 * stage.pad + 0.5))
-  it.each(['everything', 'years', 'close'] as const)('%s never overlaps two pictures', (k) => {
+  it.each(['years', 'close'] as const)('%s never overlaps two pictures', (k) => {
     const r = all[k].rect, shown = all[k].alpha
     for (let a = 0; a < cat.items.length; a++) for (let b = a + 1; b < cat.items.length; b++) {
       // What waits behind another picture isn't there to be seen.
@@ -67,22 +69,42 @@ describe('layouts', () => {
     expect(x(10)).toBeLessThan(x(60))
     expect(x(60)).toBeLessThan(x(364))
   })
-  it('keeps each shelf in year order, even when a vague date starts earlier', () => {
-    const c = made([['1969-07', 2], ['1970-05', 2], ['1969/1973', 2], ['1971-05', 2]])
-    const l = lanes(c.items, [{ key: 'a', label: 'A', groups: timeline(c, (_, i) => i > 3) }, { key: 'b', label: 'B', groups: timeline(c, (_, i) => i < 4) }], stage)
-    expect(l.marks.map((m) => m.label)).toEqual(['1970', '1971', '1969', '1970'])
+  it.each([['a desk', stage], ['a phone', { ...stage, w: 390, h: 640, pad: 16 }]])('stands every picture over its own book on %s, with only the cover below', (_, s) => {
+    const l = everything(cat.items, groups, s), bands = [...new Set(groups.map((g) => g.band))]
+    expect(l.boxes!.map((b) => b.text)).toEqual(bands)
+    bands.forEach((band, k) => {
+      const box = l.boxes![k], cx = box.x + box.w / 2, inside = groups.filter((g) => g.band === band).flatMap((g) => g.items)
+      const low = inside.filter((i) => l.rect[i * 4 + 1] > box.lid)
+      expect(low.length, `${band} has one cover`).toBe(1)
+      for (const i of inside) { expect(l.alpha[i]).toBe(1); expect(l.rect[i * 4 + 2]).toBeGreaterThan(0); expect(Math.abs(l.rect[i * 4] - cx)).toBeLessThan(box.w * 1.1); expect(l.rect[i * 4 + 1]).toBeGreaterThan(-s.h / 2 - 20) }
+    })
+    for (let k = 1; k < l.boxes!.length; k++) expect(l.boxes![k].x).toBeGreaterThan(l.boxes![k - 1].x + l.boxes![k - 1].w)
   })
-  it.each([['a desk', stage], ['a phone', { ...stage, w: 390, h: 640, pad: 16 }]])('fits shelves across %s without any two pictures touching', (_, s) => {
-    const g = timeline(cat, (_, i) => i < 10), h = timeline(cat, (_, i) => i >= 10)
-    const l = lanes(cat.items, [{ key: 'a', label: 'A', groups: g }, { key: 'b', label: 'B', groups: h }], s)
-    expect(l.marks.map((m) => m.label)).toEqual(['1969', '1998', '2003', '2008', '2009'])
-    expect(l.boxes[0].y).toBeLessThan(l.boxes[1].y)
-    const r = l.layout.rect, up = cat.items.map((_, i) => i).filter((i) => l.layout.alpha[i] > 0)
-    for (const a of up) {
-      expect(r[a * 4] + r[a * 4 + 2] / 2).toBeLessThanOrEqual(s.w - 2 * s.pad + 1)
-      for (const b of up) if (a < b) expect(Math.abs(r[a * 4] - r[b * 4]) - (r[a * 4 + 2] + r[b * 4 + 2]) / 2 > -0.6 || Math.abs(r[a * 4 + 1] - r[b * 4 + 1]) - (r[a * 4 + 3] + r[b * 4 + 3]) / 2 > -0.6, `${a} on ${b}`).toBe(true)
-    }
+})
+
+describe('binding the same pictures into other books', () => {
+  const c = made([['1969-07-04', 9], ['1998-08-29', 14], ['2008-10-19', 30]])
+  const id = (i: number) => c.items[i].id, face = (item: number, w: number) => ({ id: `${id(item)}-${w}`, item: id(item), box: [0.4, 0.2, w, w] as [number, number, number, number], q: 0.8 })
+  c.places = [{ key: 'a', label: 'The lake', items: [0, 1, 2, 9].map(id) }, { key: 'b', label: 'Town', items: [2, 9, 10, 40].map(id) }]
+  c.people = [
+    { id: 'one', label: 'The boy', era: 'slides', hero: '', faces: Array.from({ length: 12 }, (_, i) => face(i, 0.1)) },
+    { id: 'two', name: 'Sam', era: 'slides', hero: '', faces: [face(3, 0.3), face(20, 0.2), face(21, 0.2), face(22, 0.2)] },
+    { id: 'few', label: 'Someone', era: 'camera', hero: '', faces: [face(30, 0.2)] },
+  ]
+  const books = (way: Parameters<typeof bound>[1]) => { const m = new Map<string, number[]>(); for (const g of bound(c, way)) m.set(g.band.split('|').pop()!, [...(m.get(g.band.split('|').pop()!) ?? []), ...g.items]); return m }
+  it.each(['year', 'person', 'place', 'tradition'] as const)('by %s, no picture is in two books', (way) => { const all = [...books(way).values()].flat(); expect(new Set(all).size).toBe(all.length) })
+  it('by year, every picture has a book', () => expect([...books('year').values()].flat().length).toBe(c.items.length))
+  it('puts a picture of two people in the book of whoever is larger in it, and named people first', () => {
+    const b = books('person')
+    expect([...b.keys()]).toEqual(['Sam', 'The boy'])
+    expect(b.get('Sam')).toContain(3)
+    expect(b.get('The boy')).not.toContain(3)
   })
+  it('keeps a place in time order, and only what a search left', () => {
+    expect(books('place').get('The lake')).toEqual([0, 1, 2, 9])
+    expect(bound(c, 'place', (_, i) => i > 8).flatMap((g) => g.items)).toEqual([9, 10, 40])
+  })
+  it('never invents a cover: it is one of the pictures in the book', () => { for (const g of bound(c, 'person')) if (g.front !== undefined) expect(books('person').get(g.band.split('|').pop()!)).toContain(g.front) })
 })
 
 describe('edits over the catalog', () => {

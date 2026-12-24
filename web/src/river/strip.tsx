@@ -31,8 +31,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         const [x, , w] = f.strip
         const a = x + f.window[0] * w, b = x + f.window[1] * w
         const el = win.current!
-        // With places or traditions on the shelves there's no one line of years to show.
-        const on = f.lanes ? 0 : clamp((f.z - 0.4) * 2, 0, 1)
+        const on = clamp((f.z - 0.4) * 2, 0, 1)
         root.current!.style.opacity = String(on * live.space!.chrome.x)
         root.current!.style.pointerEvents = on > 0.5 && live.space!.chrome.x > 0.4 ? 'auto' : 'none'
         const width = Math.max(6, b - a)
@@ -90,7 +89,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         s.travel(s.groups[g].hero)
       }}>
       <div class="strip-window" ref={win} />
-      <div class="strip-years" ref={years}>{marks.map((m) => { const c = clothOf(Number(m.label) || 0); return <span key={m.label + m.x} data-a={m.x} data-b={m.x + m.w} style={{ transform: `translateX(${m.x.toFixed(1)}px)`, width: `${m.w.toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil }}>{m.w > 37 ? m.label : m.w > 15 ? m.label.slice(2) : ''}</span> })}</div>
+      <div class="strip-years" ref={years}>{marks.map((m) => { const c = clothOf(m.label); return <span key={m.label + m.x} data-a={m.x} data-b={m.x + m.w} style={{ transform: `translateX(${m.x.toFixed(1)}px)`, width: `${m.w.toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil }}>{m.w > 37 ? m.label : m.w > 15 ? m.label.slice(2) : ''}</span> })}</div>
       <div class={'strip-bubble' + (it ? ' on' : '')} ref={bubble}>
         {it && <div><img src={mediaUrl(it, 's')} alt="" style={it.rot ? { transform: `rotate(${it.rot}deg)` } : undefined} /><b>{say(it.d.split('T')[0], it.conf)}</b></div>}
       </div>

@@ -1,8 +1,9 @@
 // Draws every tile in one go. Each tile picks the sharpest picture that has arrived, and fades it in over the last.
 import type { Catalog } from '../core/types.ts'
 import { Textures } from '../core/textures.ts'
+import { EYE } from './air.ts'
 
-const FLOATS = 24
+const FLOATS = 32
 const VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec4 rect;    // center x, center y, w, h in css px
@@ -11,28 +12,46 @@ layout(location=2) in vec4 tex;     // mid slot, mid mix, large slot, large mix
 layout(location=3) in vec4 film;    // flip layer, frame, mix, item number
 layout(location=4) in vec4 look;    // corner radius, light, play mark (below 0: too damaged to look at), squash (1 keeps the crop, 0 stretches)
 layout(location=5) in vec4 more;    // how much of each edge to leave out: left, top, right, bottom
+layout(location=6) in vec4 pose;    // depth toward the eye, and three tilts
+layout(location=7) in vec4 air;     // haze, blur, white border in px, shadow
 uniform vec2 view;
+uniform vec2 eye;                   // how far the eye has moved from the middle
+uniform float reach;                // how far the eye is from the page
 uniform float grow;
 out vec2 q;
-flat out vec4 vPic, vTex, vFilm, vLook, vMore;
+flat out vec4 vPic, vTex, vFilm, vLook, vMore, vAir;
 flat out vec2 size;
+flat out float vScale;
 void main() {
   vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
-  float pad = grow > 0.0 ? grow : 1.0;
+  float pad = grow > 0.0 ? grow : 1.0 + air.z + air.w * 14.0 + air.y * 8.0;
   vec2 half_ = rect.zw * 0.5 + pad;
-  vec2 p = rect.xy + (c * 2.0 - 1.0) * half_;
   q = (c * 2.0 - 1.0) * half_;
   size = rect.zw;
-  vPic = pic; vTex = tex; vFilm = film; vLook = look; vMore = more;
-  gl_Position = vec4(p.x / view.x * 2.0 - 1.0, 1.0 - p.y / view.y * 2.0, 0.0, 1.0);
+  vPic = pic; vTex = tex; vFilm = film; vLook = look; vMore = more; vAir = air;
+  vec3 l = vec3(q, 0.0);
+  float s = sin(pose.w), k = cos(pose.w);
+  l.xy = vec2(l.x * k - l.y * s, l.x * s + l.y * k);
+  s = sin(pose.y); k = cos(pose.y);
+  l.yz = vec2(l.y * k - l.z * s, l.y * s + l.z * k);
+  s = sin(pose.z); k = cos(pose.z);
+  l.xz = vec2(l.x * k + l.z * s, -l.x * s + l.z * k);
+  vec2 at = view * 0.5 + eye;
+  float w = max(0.02, 1.0 - (pose.x + l.z) / reach);
+  vScale = 1.0 / max(0.02, 1.0 - pose.x / reach);
+  // Straight ahead at depth 0 this is the page itself, pixel for pixel.
+  vec2 p = rect.xy + l.xy + (at * (w - 1.0));
+  gl_Position = vec4((p.x / view.x * 2.0 - w), (w - p.y / view.y * 2.0), 0.0, w);
 }`
 
 const FS = `#version 300 es
 precision highp float;
 precision highp sampler2DArray;
 in vec2 q;
-flat in vec4 vPic, vTex, vFilm, vLook, vMore;
+flat in vec4 vPic, vTex, vFilm, vLook, vMore, vAir;
 flat in vec2 size;
+flat in float vScale;
+uniform vec3 ground;
 uniform sampler2DArray micro, mid, large, flip;
 uniform vec4 microGrid;   // cells across a page, cells a page, cell uv, inset uv
 uniform vec4 midGrid;     // cells across, down, inset x, inset y
@@ -45,9 +64,12 @@ float box(vec2 p, vec2 b, float r) {
 }
 void main() {
   float r = min(vLook.x, min(size.x, size.y) * 0.5);
-  float d = box(q, size * 0.5, r);
-  float cover = clamp(0.5 - d * dpr, 0.0, 1.0);
-  if (cover <= 0.0) discard;
+  float sharp = dpr * vScale / (1.0 + vAir.y * 9.0 * dpr * vScale);
+  float d = box(q, size * 0.5 + vAir.z, r);
+  float cover = clamp(0.5 - d * sharp, 0.0, 1.0);
+  float soft = vAir.w > 0.0 ? vAir.w * 0.3 * exp(-pow(max(box(q - vec2(1.5, 4.0), size * 0.5 + vAir.z, r + 1.0), 0.0) / (3.0 + 8.0 * vAir.w), 2.0) * 1.4) * (1.0 - cover) : 0.0;
+  if (cover <= 0.0 && soft <= 0.004) discard;
+  float dull = vAir.y * 4.5;
   vec2 st = clamp(q / size + 0.5, 0.0, 1.0);
   // Crop to fill, around the part people look at.
   float ra = size.x / size.y, ia = vPic.x;
@@ -59,16 +81,16 @@ void main() {
   float page = floor(n / microGrid.y);
   float k = n - page * microGrid.y;
   vec2 cell = vec2(mod(k, microGrid.x), floor(k / microGrid.x));
-  vec3 c = texture(micro, vec3((cell + mix(vec2(microGrid.w), vec2(1.0 - microGrid.w), uv)) * microGrid.z, page)).rgb;
+  vec3 c = texture(micro, vec3((cell + mix(vec2(microGrid.w), vec2(1.0 - microGrid.w), uv)) * microGrid.z, page), dull).rgb;
   if (vTex.x >= 0.0) {
     float per = midGrid.x * midGrid.y;
     float layer = floor(vTex.x / per);
     float s = vTex.x - layer * per;
     vec2 mc = vec2(mod(s, midGrid.x), floor(s / midGrid.x));
-    vec3 m = texture(mid, vec3((mc + mix(midGrid.zw, 1.0 - midGrid.zw, uv)) / midGrid.xy, layer)).rgb;
+    vec3 m = texture(mid, vec3((mc + mix(midGrid.zw, 1.0 - midGrid.zw, uv)) / midGrid.xy, layer), dull).rgb;
     c = mix(c, m, vTex.y);
   }
-  if (vTex.z >= 0.0) c = mix(c, texture(large, vec3(uv, vTex.z)).rgb, vTex.w);
+  if (vTex.z >= 0.0) c = mix(c, texture(large, vec3(uv, vTex.z), dull).rgb, vTex.w);
   if (vFilm.z > 0.0) {
     float f = floor(vFilm.y);
     vec2 fc = vec2(mod(f, 6.0), floor(f / 6.0));
@@ -84,8 +106,10 @@ void main() {
     c = mix(c, vec3(0.0), 0.34 * vLook.z * exp(-dot(m, m) / 170.0));
     c = mix(c, vec3(0.97, 0.96, 0.94), clamp(0.5 - tri * dpr, 0.0, 1.0) * vLook.z);
   }
+  if (vAir.z > 0.0) c = mix(c, vec3(0.985, 0.988, 0.99) * mix(1.0, vLook.y, 0.6), clamp(0.5 + box(q, size * 0.5, 0.0) * sharp, 0.0, 1.0));
+  c = mix(c, ground, vAir.x);
   float a = cover * vPic.w;
-  o = vec4(c * a, a);
+  o = vec4(c * a + vec3(0.04, 0.08, 0.14) * soft * vPic.w * (1.0 - vAir.x), a + soft * vPic.w * (1.0 - vAir.x));
 }`
 
 /** What a picture came in: a card slide mount, a frame of film, a tape, or a print with a white border. */
@@ -154,7 +178,7 @@ void main() {
   o = vec4(col, a) * vLook.z;
 }`
 
-function program(gl: WebGL2RenderingContext, vs: string, fs: string) {
+export function program(gl: WebGL2RenderingContext, vs: string, fs: string) {
   const p = gl.createProgram()!
   for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
     const s = gl.createShader(type)!
@@ -224,6 +248,9 @@ export class Gpu {
   private solo
   private vao: WebGLVertexArrayObject
   private buf: WebGLBuffer
+  /** Where the eye is, off the middle of the room. */
+  eye: [number, number] = [0, 0]
+  ground: [number, number, number] = [1, 1, 1]
   data: Float32Array
   count = 0
   cssW = 0
@@ -240,13 +267,13 @@ export class Gpu {
     this.tile = program(gl, VS, FS)
     this.solo = program(gl, VS, SOLO_FS)
     this.matte = program(gl, VS, MAT_FS)
-    this.data = new Float32Array(FLOATS * (cat.items.length * 6 + 256))
+    this.data = new Float32Array(FLOATS * (cat.items.length * 4 + 256))
     this.vao = gl.createVertexArray()!
     gl.bindVertexArray(this.vao)
     this.buf = gl.createBuffer()!
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf)
     gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW)
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       gl.enableVertexAttribArray(i)
       gl.vertexAttribPointer(i, 4, gl.FLOAT, false, FLOATS * 4, i * 16)
       gl.vertexAttribDivisor(i, 1)
@@ -291,6 +318,7 @@ export class Gpu {
   begin(ground: [number, number, number]) {
     const { gl } = this
     gl.viewport(0, 0, this.canvas.width, this.canvas.height)
+    this.ground = ground
     gl.clearColor(...ground, 1)
     gl.clear(gl.COLOR_BUFFER_BIT)
     this.count = 0
@@ -305,7 +333,7 @@ export class Gpu {
     d[o + 8] = -1; d[o + 9] = 0; d[o + 10] = -1; d[o + 11] = 0
     d[o + 12] = 0; d[o + 13] = 0; d[o + 14] = 0; d[o + 15] = this.cell ? this.cell[n] : n
     d[o + 16] = 3; d[o + 17] = 1; d[o + 18] = 0; d[o + 19] = 1
-    d[o + 20] = d[o + 21] = d[o + 22] = d[o + 23] = 0
+    for (let k = 20; k < 32; k++) d[o + k] = 0
     return o
   }
   private send(from: number, to: number) {
@@ -316,7 +344,7 @@ export class Gpu {
   }
   private point(first: number) {
     const { gl } = this
-    for (let i = 0; i < 6; i++) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, FLOATS * 4, first * FLOATS * 4 + i * 16)
+    for (let i = 0; i < 8; i++) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, FLOATS * 4, first * FLOATS * 4 + i * 16)
   }
   tiles(from = 0, to = this.count) {
     if (to <= from) return
@@ -325,8 +353,11 @@ export class Gpu {
     this.point(from)
     gl.useProgram(tile.p)
     gl.uniform2f(tile.u('view'), this.cssW, this.cssH)
+    gl.uniform2f(tile.u('eye'), this.eye[0], this.eye[1])
+    gl.uniform1f(tile.u('reach'), EYE)
     gl.uniform1f(tile.u('grow'), 0)
     gl.uniform1f(tile.u('dpr'), this.dpr)
+    gl.uniform3f(tile.u('ground'), ...this.ground)
     ;[tex.micro, tex.mid.tex, tex.large.tex, tex.flip.tex].forEach((t, i) => {
       gl.activeTexture(gl.TEXTURE0 + i)
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, t)
@@ -342,6 +373,7 @@ export class Gpu {
     d[o + 12] = b[0]; d[o + 13] = b[1]; d[o + 14] = b[2]; d[o + 15] = 0
     d[o + 16] = 0; d[o + 17] = light; d[o + 18] = alpha; d[o + 19] = g
     d[o + 20] = wide ? 1 : 0; d[o + 21] = d[o + 22] = d[o + 23] = 0
+    for (let k = 24; k < 32; k++) d[o + k] = 0
   }
   mats(from: number, to: number) {
     if (to <= from) return
@@ -350,6 +382,8 @@ export class Gpu {
     this.point(from)
     gl.useProgram(matte.p)
     gl.uniform2f(matte.u('view'), this.cssW, this.cssH)
+    gl.uniform2f(matte.u('eye'), this.eye[0], this.eye[1])
+    gl.uniform1f(matte.u('reach'), EYE)
     gl.uniform1f(matte.u('grow'), 26)
     gl.uniform1f(matte.u('dpr'), this.dpr)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from)
@@ -360,6 +394,8 @@ export class Gpu {
     this.point(index)
     gl.useProgram(solo.p)
     gl.uniform2f(solo.u('view'), this.cssW, this.cssH)
+    gl.uniform2f(solo.u('eye'), this.eye[0], this.eye[1])
+    gl.uniform1f(solo.u('reach'), EYE)
     gl.uniform1f(solo.u('grow'), 0)
     gl.uniform1f(solo.u('dpr'), this.dpr)
     gl.uniform4f(solo.u('mixes'), nowMix, before ? beforeMix : 0, wipe, lines)

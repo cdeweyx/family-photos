@@ -1,68 +1,84 @@
-// The different ways to arrange the same pictures.
-import type { Catalog, Item, LaneData } from '../core/types.ts'
+// Moving between books: what's kept, which way it's bound, and telling the room about it.
+import type { Catalog } from '../core/types.ts'
+import { bound, type Keep } from './binding.ts'
 import { showable, timeline } from './groups.ts'
-import type { Group, Lane } from './layout.ts'
-import { live, narrowed, tab, type Tab } from './store.ts'
+import type { Group } from './layout.ts'
+import { by, live, narrowed, tab, type Tab, type Way } from './store.ts'
 
-/** Each lane becomes a run of moments, so zooming into Christmas keeps you in Christmases. */
-export function laneGroups(cat: Catalog, list: LaneData[]): { groups: Group[]; lanes: Lane[] } {
-  const taken = new Set<number>()
-  const index = new Map(cat.items.map((it, i) => [it.id, i]))
-  const lanes: Lane[] = []
-  for (const l of list) {
-    const mine = new Set(l.items.map((id) => index.get(id)).filter((i): i is number => i !== undefined && !taken.has(i) && showable(cat.items[i])))
-    if (!mine.size) continue
-    mine.forEach((i) => taken.add(i))
-    const groups = timeline(cat, (_, i) => mine.has(i)).map((g) => ({ ...g, gap: undefined, key: l.key + g.key, band: `${l.key}|${g.band}` }))
-    lanes.push({ key: l.key, label: l.label, sub: l.sub, groups })
-  }
-  return { lanes, groups: lanes.flatMap((l) => l.groups) }
+export const WAYS: { id: Way; one: string; all: string }[] = [
+  { id: 'year', one: 'year', all: 'All years' },
+  { id: 'person', one: 'person', all: 'Everyone' },
+  { id: 'place', one: 'place', all: 'All places' },
+  { id: 'tradition', one: 'tradition', all: 'All traditions' },
+]
+/** What's kept right now, by item id, so a saved change can bind the new catalog the same way. */
+let only: Set<string> | null = null
+const kept: Keep = (it) => !only || only.has(it.id)
+
+/** Everything goes up and comes down in other books. */
+export function bindBy(cat: Catalog, way: Way) {
+  const s = live.space!, groups = bound(cat, way, kept)
+  if (!groups.length) return
+  if (tab.value !== 'time') openTab(cat, 'time')
+  if (way === by.value && s.z.to < 0.5) return s.settle()
+  s.bind(groups, () => { by.value = way })
 }
 
-/** How the pictures are arranged right now, so a saved change can arrange the new catalog the same way. */
-type View = (cat: Catalog) => { groups: Group[]; lanes?: Lane[] | null }
-export const view: { now: View } = { now: (cat) => ({ groups: timeline(cat) }) }
-const whole: View = (cat) => ({ groups: timeline(cat) })
-
-export function openTab(cat: Catalog, t: Tab, at?: number) {
-  const s = live.space!
+export function openTab(cat: Catalog, t: Tab) {
+  const s = live.space!, page = t !== 'time'
+  const was = tab.value
   tab.value = t
-  narrowed.value = null
-  if (t === 'places' || t === 'traditions') {
-    const mine: View = (c) => laneGroups(c, (t === 'places' ? c.places : c.traditions) ?? [])
-    const v = mine(cat)
-    if (v.groups.length) { view.now = mine; return s.show(v.groups, { z: 0, lanes: v.lanes, at }) }
-  }
-  view.now = whole
-  const page = t === 'people' || t === 'age'
-  s.show(timeline(cat), { z: t === 'time' ? undefined : 0, at, instant: page && s.open >= 0 })
-  if (page) s.leave()
+  if (page) { if (s.open >= 0) { s.z.set(0); s.show(s.groups, { z: 0, instant: true }) } s.leave(); s.settle() } else if (was !== 'time') s.show(bound(cat, by.value, kept), { z: 0, instant: true })
+}
+
+/** Which pictures match, without moving any: they light up in the air while you type. */
+export function light(cat: Catalog, keep: Keep | null): number {
+  const s = live.space!
+  if (!keep) { s.flock.lit = null; s.wake(); return 0 }
+  const lit = Uint8Array.from(cat.items, (it, i) => Number(showable(it) && keep(it, i))), n = lit.reduce((a, v) => a + v, 0)
+  s.flock.lit = n ? lit : null
+  s.wake()
+  return n
+}
+/** Only these, bound this way: everything's in the air already, so they come down and the rest stay up. */
+export function bindOnly(cat: Catalog, way: Way, label: string, keep: Keep | null) {
+  only = keep ? new Set(cat.items.filter((it, i) => showable(it) && keep(it, i)).map((it) => it.id)) : null
+  let w = way, groups = bound(cat, w, kept)
+  if (!groups.length) groups = bound(cat, (w = 'year'), kept)
+  live.space!.bind(groups, () => { by.value = w; narrowed.value = only ? { label, count: only.size } : null; live.space!.flock.lit = null })
 }
 
 /** What's showing now, laid out again after a change. When its last picture is gone, that's everything. */
-export function current(cat: Catalog) {
-  const v = view.now(cat)
-  if (v.groups.length || !narrowed.value) return v
+export function current(cat: Catalog): Group[] {
+  const v = bound(cat, by.value, kept)
+  if (v.length || !only) return v
+  only = null
   narrowed.value = null
-  view.now = whole
-  return whole(cat)
+  return bound(cat, by.value)
 }
 
-/** Only these pictures, still in time order. */
-export function narrow(cat: Catalog, label: string, keep: (it: Item, i: number) => boolean, opts: { z?: number } = {}) {
-  const groups = timeline(cat, keep)
-  const count = groups.reduce((a, g) => a + g.items.length, 0)
-  if (!count) return 0
-  narrowed.value = { label, count }
-  // The same pictures after a change, even if they've moved to another year.
-  const mine = new Set(groups.flatMap((g) => g.items.map((i) => cat.items[i].id)))
-  view.now = (c) => ({ groups: timeline(c, (it) => mine.has(it.id)) })
-  live.space!.show(groups, { z: opts.z ?? 0 })
-  return count
+/** Only these pictures stay in the books. The rest lift out and wait behind. */
+export function narrow(cat: Catalog, label: string, keep: Keep) {
+  const mine = new Set(cat.items.filter((it, i) => showable(it) && keep(it, i)).map((it) => it.id))
+  if (!mine.size) return 0
+  only = mine
+  let groups = bound(cat, by.value, kept)
+  if (!groups.length) { by.value = 'year'; groups = bound(cat, 'year', kept) }
+  narrowed.value = { label, count: mine.size }
+  live.space!.show(groups, { z: 0 })
+  return mine.size
 }
 export function widen(cat: Catalog) {
+  only = null
   narrowed.value = null
-  view.now = whole
+  live.space!.show(bound(cat, by.value), { z: 0 })
+}
+/** Makes sure a picture is in one of the books before going to it. */
+export function within(cat: Catalog, i: number) {
   const s = live.space!
-  s.show(timeline(cat), { at: s.order.length ? s.centerItem() : 0 })
+  if (s.groupOf[i] >= 0) return
+  only = null
+  narrowed.value = null
+  by.value = 'year'
+  s.show(timeline(cat), { z: 0, instant: true })
 }

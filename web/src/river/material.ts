@@ -1,11 +1,10 @@
-// What the years are made of: cloth covers, enamel frames, or nothing but the picture and its number.
+// What an album is made of: woven cloth, gilt pages, a window pressed into the cover, and a stamp.
 import { clamp, lerp } from '../core/spring.ts'
-import { LOOK, clothOf } from '../core/look.ts'
+import { clothOf } from '../core/look.ts'
 
-export const FACE = LOOK === 'white' ? 'Ysabeau' : 'Goudy'
-export const INKED = LOOK === 'club' ? '#eef3ee' : '#152238'
+export const INKED = '#152238'
 type C = CanvasRenderingContext2D
-export interface Body { w: number; h: number; year: number; text: string; /** The picture's window, from the top left. */ hole: [number, number, number, number]; /** 1 on the shelf, 0 opened. */ far: number; rise: number; turned: number; num: number; pad: number; cap: number }
+export interface Body { w: number; h: number; text: string; /** The picture's window, from the top left. */ hole: [number, number, number, number]; /** 1 on the shelf, 0 opened. */ far: number; rise: number; turned: number; num: number; pad: number; cap: number }
 
 const tile = (n: number, draw: (c: C, d: ImageData) => void) => { const el = document.createElement('canvas'); el.width = el.height = n; const c = el.getContext('2d')!, d = c.createImageData(n, n); draw(c, d); c.putImageData(d, 0, 0); return el }
 /** Book cloth, close up: threads over and under, none of them quite even. */
@@ -33,9 +32,9 @@ function shadow(c: C, b: Body, r: number, color: string, blur: number, dx: numbe
   c.beginPath(); round(c, 0, 0, b.w, b.h, r); c.fill()
   c.restore()
 }
-const CAPS = { Goudy: 0.68, Ysabeau: 0.66 } as const
-export function year(c: C, text: string, x: number, base: number, cap: number, align: 'left' | 'center', color: string | CanvasGradient, weight = LOOK === 'white' ? 330 : 400) {
-  c.font = `${weight} ${cap / CAPS[FACE]}px ${FACE}, serif`
+const CAP = 0.68
+export function year(c: C, text: string, x: number, base: number, cap: number, align: 'left' | 'center', color: string | CanvasGradient, weight = 400) {
+  c.font = `${weight} ${cap / CAP}px Goudy, serif`
   c.textBaseline = 'alphabetic'
   c.textAlign = align
   c.fillStyle = color
@@ -43,7 +42,7 @@ export function year(c: C, text: string, x: number, base: number, cap: number, a
 }
 
 export function album(c: C, b: Body, dpr: number, loose = false) {
-  const { w, h, far, rise } = b, k = clothOf(b.year), r = 2.5, all = c.globalAlpha
+  const { w, h, far, rise } = b, k = clothOf(b.text), r = 2.5, all = c.globalAlpha
   const [hx, hy, hw, hh] = b.hole
   if (!loose) shadow(c, b, r, `rgb(24 40 62 / ${0.34 + rise * 0.06})`, 16 + rise * 14, 3, 7 + rise * 10, dpr)
   // The pages, gilt on the edge, and the back board behind them.
@@ -109,8 +108,9 @@ function stamp(c: C, b: Body, foil: string, light: boolean, mid: number, under: 
   }
   if (b.turned > 0.99) return
   c.globalAlpha = all * (1 - b.turned)
-  const x = lerp(b.pad + (LOOK === 'club' ? 7 : g * 0.5), mid, far), base = lerp(b.cap + b.pad + b.num, (under + h) / 2 + b.num * 0.42, far)
-  c.font = `400 ${b.num / CAPS[FACE]}px ${FACE}, serif`
+  if (!/^\d{4}$/.test(b.text)) { named(c, b, foil, light, mid, under, g); c.globalAlpha = all; return }
+  const x = lerp(b.pad + g * 0.5, mid, far), base = lerp(b.cap + b.pad + b.num, (under + h) / 2 + b.num * 0.42, far)
+  c.font = `400 ${b.num / CAP}px Goudy, serif`
   const wide = c.measureText(b.text).width, left = lerp(x, x - wide / 2, far)
   if (!light) year(c, b.text, left, base + 0.8, b.num, 'left', 'rgb(0 0 0 / 0.35)')
   const f = c.createLinearGradient(left, base - b.num, left + wide, base), q = clamp(0.35 + b.rise * 0.4, 0, 1)
@@ -119,65 +119,23 @@ function stamp(c: C, b: Body, foil: string, light: boolean, mid: number, under: 
   c.globalAlpha = all
 }
 
-/** A picture in a white mat and a thin gilt frame, with a little light on the wall around it. */
-export function frame(c: C, b: Body, dpr: number) {
-  const { w, h, far, rise } = b, all = c.globalAlpha, [hx, hy, hw, hh] = b.hole, rim = 4.5
-  shadow(c, b, 1, 'rgb(0 14 10 / 0.62)', 16 + rise * 12, 2, 8 + rise * 8, dpr)
-  const open = far > 0.98
-  c.save()
-  c.beginPath(); c.rect(0, 0, w, h); if (open) c.rect(hx, hy, hw, hh); c.clip('evenodd')
-  // Four mitered lengths, each catching the light its own way.
-  const side = (pts: number[], from: string, to: string, x0: number, y0: number, x1: number, y1: number) => { const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, from); g.addColorStop(0.45, to); g.addColorStop(1, from); c.fillStyle = g; c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.fill() }
-  side([0, 0, w, 0, w - rim, rim, rim, rim], '#c9a45a', '#fbe9b8', 0, 0, w, 0)
-  side([0, 0, rim, rim, rim, h - rim, 0, h], '#b48d44', '#e6cb8a', 0, 0, 0, h)
-  side([w, 0, w, h, w - rim, h - rim, w - rim, rim], '#8a6a2c', '#c4a052', 0, 0, 0, h)
-  side([0, h, rim, h - rim, w - rim, h - rim, w, h], '#7d5f26', '#b8944a', 0, 0, w, 0)
-  c.fillStyle = '#fbfcfb'; c.fillRect(rim, rim, w - rim * 2, h - rim * 2)
-  const t = c.createLinearGradient(0, rim, 0, rim + 9); t.addColorStop(0, 'rgb(20 40 34 / 0.24)'); t.addColorStop(1, 'rgb(20 40 34 / 0)')
-  c.fillStyle = t; c.fillRect(rim, rim, w - rim * 2, 9)
-  c.restore()
-  if (far > 0.02) { c.globalAlpha = all * far; c.strokeStyle = 'rgb(20 40 34 / 0.28)'; c.lineWidth = 0.8; c.strokeRect(hx - 2, hy - 2, hw + 4, hh + 4); c.globalAlpha = all }
-  stamp(c, b, '#1a3b32', true, hx + hw / 2, hy + hh - 1, 0)
-}
-
-export function bare(c: C, b: Body) {
-  const all = c.globalAlpha
-  if (b.turned > 0.01) { c.save(); c.globalAlpha = all * b.turned; c.translate(b.w * 0.3, 12); c.rotate(Math.PI / 2); year(c, b.text, 0, 0, b.w * 0.5, 'left', INKED); c.restore() }
-  c.globalAlpha = all * (1 - b.turned)
-  year(c, b.text, lerp(b.pad, 1, b.far), lerp(b.cap + b.pad + b.num, b.hole[1] + b.hole[3] + b.num * 1.5, b.far), b.num, 'left', INKED)
-  c.globalAlpha = all
-}
-
-let sheet: C | null = null
-/** The cover on its way round the spine: `turn` is 0 shut, 1 flat open on the other side. `hinge` is where the spine is. */
-export function swing(c: C, front: Body, back: Body, turn: number, hinge: number, top: number, w: number, h: number, dpr: number) {
-  const a = turn * Math.PI, cos = Math.cos(a), sin = Math.sin(a), shown = cos >= 0 ? front : back
-  sheet ??= document.createElement('canvas').getContext('2d')!
-  const m = 24, W = Math.ceil((shown.w + m * 2) * dpr), H = Math.ceil((shown.h + m * 2) * dpr)
-  if (sheet.canvas.width < W || sheet.canvas.height < H) { sheet.canvas.width = Math.max(W, sheet.canvas.width); sheet.canvas.height = Math.max(H, sheet.canvas.height) }
-  sheet.setTransform(1, 0, 0, 1, 0, 0); sheet.clearRect(0, 0, W, H)
-  sheet.setTransform(dpr, 0, 0, dpr, m * dpr, m * dpr)
-  LOOK === 'albums' ? album(sheet, shown, dpr, true) : frame(sheet, shown, dpr)
-  const all = c.globalAlpha
-  // What it throws on the pages as it goes over.
-  if (sin > 0.02) {
-    const far = hinge + w * Math.max(0.3, cos) + 60 * sin, g = c.createLinearGradient(hinge, 0, far, 0)
-    g.addColorStop(0, `rgb(24 40 62 / ${0.2 * sin})`); g.addColorStop(1, 'rgb(24 40 62 / 0)')
-    c.fillStyle = g; c.fillRect(hinge, top + 6, far - hinge, h - 6)
+/** A name takes as many lines as it needs, as large as it can be. */
+function named(c: C, b: Body, foil: string, light: boolean, mid: number, under: number, g: number) {
+  const { far, h } = b, room = far > 0.5 ? b.w * 0.8 : b.w - b.pad * 2 - g, words = b.text.split(' ')
+  let size = far > 0.5 ? (h - under) * 0.5 : Math.min(b.num * 0.92, 60), lines: string[] = []
+  const most = far > 0.5 && b.text.length < 24 ? 2 : 3
+  for (; size > 6; size *= 0.94) {
+    c.font = `400 ${size}px Goudy, serif`
+    lines = ['']
+    for (const w of words) { const l = lines.length - 1, t = lines[l] ? `${lines[l]} ${w}` : w; if (c.measureText(t).width > room && lines[l]) lines.push(w); else lines[l] = t }
+    if (lines.length <= most && lines.every((l) => c.measureText(l).width <= room) && lines.length * size * 1.02 <= (far > 0.5 ? (h - under) * 0.8 : 200)) break
   }
-  const n = 44, D = 2600, at = (s: number) => { const k = 1 / (1 - (s * w * sin) / D); return [hinge + s * w * cos * k, k] as const }
-  for (let i = 0; i < n; i++) {
-    const s0 = i / n, s1 = (i + 1) / n, [x0, k0] = at(s0), [x1, k1] = at(s1), k = (k0 + k1) / 2
-    // From behind, the far edge of the cover is the left side of what's written inside it.
-    const u0 = cos >= 0 ? s0 : 1 - s1, l = Math.min(x0, x1), wide = Math.abs(x1 - x0) + 0.6
-    const mid = top + h / 2, tall = (h + (m * 2 * h) / shown.h) * k
-    c.drawImage(sheet.canvas, (m + u0 * shown.w) * dpr, 0, (shown.w / n) * dpr, H, l, mid - tall / 2, wide, tall)
-  }
-  // Edge on, it loses the light.
-  c.globalAlpha = all * 0.34 * sin * (cos >= 0 ? 0.6 : 1)
-  c.fillStyle = '#0a1424'
-  c.beginPath()
-  const [ex, ek] = at(1), mid = top + h / 2
-  c.moveTo(hinge, top); c.lineTo(ex, mid - (h / 2) * ek); c.lineTo(ex, mid + (h / 2) * ek); c.lineTo(hinge, top + h); c.fill()
-  c.globalAlpha = all
+  const step = size * 1.02, first = far > 0.5 ? (under + h) / 2 - ((lines.length - 1) * step) / 2 + size * 0.36 : b.cap + b.pad + size * 0.8
+  c.textBaseline = 'alphabetic'
+  c.textAlign = far > 0.5 ? 'center' : 'left'
+  lines.forEach((l, k) => {
+    const x = far > 0.5 ? mid : b.pad + g * 0.5, y = first + k * step
+    if (!light) { c.fillStyle = 'rgb(0 0 0 / 0.35)'; c.fillText(l, x, y + 0.8) }
+    c.fillStyle = foil; c.fillText(l, x, y)
+  })
 }

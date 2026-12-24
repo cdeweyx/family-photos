@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { next, pause, show, stop } from './play.ts'
 import { toggleMute } from './openbar.tsx'
 import { muted, said } from './store.ts'
-import { LOOK, clothOf } from '../core/look.ts'
-import { FACE, album, frame, year as numeral, type Body } from './material.ts'
+import { clothOf } from '../core/look.ts'
+import { album, year as numeral, type Body } from './material.ts'
 import * as Icon from './icons.tsx'
 
 /** The front of a year's box, as big as the room. */
@@ -18,12 +18,12 @@ function Card({ year }: { year: string }) {
     el.current!.height = H * dpr
     c.scale(dpr, dpr)
     const h = Math.min(H * 0.34, W * 0.2)
-    c.font = `400 ${h / 0.68}px ${FACE}`
-    const body: Body = { w: W + 40, h: H + 40, year: Number(year), text: '', far: 0, rise: 0, turned: 0, num: h, pad: 0, cap: 0, hole: [0, 0, 0, 0] }
+    c.font = `400 ${h / 0.68}px Goudy`
+    const body: Body = { w: W + 40, h: H + 40, text: ' ', far: 0, rise: 0, turned: 0, num: h, pad: 0, cap: 0, hole: [0, 0, 0, 0] }
     c.save(); c.translate(-14, -10)
-    if (LOOK === 'white') { c.fillStyle = '#fff'; c.fillRect(0, 0, W + 40, H + 40) } else (LOOK === 'albums' ? album : frame)(c, body, dpr)
+    album(c, body, dpr)
     c.restore()
-    numeral(c, year, W / 2, H / 2 + h * 0.42, h, 'center', LOOK === 'white' ? '#152238' : LOOK === 'club' ? '#1a3b32' : clothOf(Number(year)).foil)
+    numeral(c, year, W / 2, H / 2 + h * 0.42, h, 'center', clothOf(year).foil)
   }, [year])
   return <canvas ref={el} class={'card' + (year ? ' on' : last.current ? ' gone' : '')} aria-hidden="true" />
 }
