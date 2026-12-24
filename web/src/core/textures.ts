@@ -1,0 +1,215 @@
+import type { Job, Pixels } from './decode.worker.ts'
+import type { Catalog, Item } from './types.ts'
+import { flipUrl, mediaUrl } from './catalog.ts'
+
+type Done = (levels: ImageBitmap[] | null) => void
+/** Safari takes several milliseconds to hand a bitmap to the graphics card, and almost none for plain pixels. */
+const RAW = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium/.test(navigator.userAgent)
+const shut = (l: (ImageBitmap | Pixels)[]) => l.forEach((b) => 'close' in b && b.close())
+
+/** A few workers share the decoding. */
+export class Decoder {
+  private workers: Worker[]
+  private next = 1
+  private waiting = new Map<number, { done: Done; w: number }>()
+  private load: number[]
+  constructor(count = Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) - 4))) {
+    this.workers = Array.from({ length: count }, (_, i) => {
+      const w = new Worker(new URL('./decode.worker.ts', import.meta.url), { type: 'module' })
+      w.onmessage = (e) => this.finish(e.data, i)
+      return w
+    })
+    this.load = this.workers.map(() => 0)
+  }
+  get(job: Omit<Job, 'n'>, done: Done): number {
+    const n = this.next++
+    let w = 0
+    for (let i = 1; i < this.load.length; i++) if (this.load[i] < this.load[w]) w = i
+    this.load[w]++
+    this.waiting.set(n, { done, w })
+    this.workers[w].postMessage({ ...job, n })
+    return n
+  }
+  cancel(n: number) {
+    const j = this.waiting.get(n)
+    if (j) this.workers[j.w].postMessage({ cancel: n })
+  }
+  private finish(m: { n: number; levels?: ImageBitmap[] }, i: number) {
+    this.load[i]--
+    const j = this.waiting.get(m.n)
+    this.waiting.delete(m.n)
+    if (j) j.done(m.levels ?? null)
+    else if (m.levels) shut(m.levels)
+  }
+}
+
+interface PoolSpec { cell: [number, number]; grid: [number, number]; layers: number; mips: number; inflight: number; perFrame: number; url: (it: Item) => string | null; rot: boolean }
+
+/** A texture array cut into equal cells, holding whichever pictures were wanted most recently. */
+export class Pool {
+  readonly tex: WebGLTexture
+  readonly slotOf: Int32Array
+  /** When each item's picture arrived, in seconds, so it can fade in. */
+  readonly since: Float32Array
+  readonly capacity: number
+  private itemIn: Int32Array
+  private used: Float64Array
+  private pending = new Map<number, number>()
+  private failed = new Map<number, number>()
+  private ready: { item: number; levels: (ImageBitmap | Pixels)[] }[] = []
+  private frame = 0
+  private free: number[]
+  private gl: WebGL2RenderingContext
+  private dec: Decoder
+  private items: Item[]
+  readonly spec: PoolSpec
+  constructor(gl: WebGL2RenderingContext, dec: Decoder, items: Item[], spec: PoolSpec) {
+    this.gl = gl
+    this.dec = dec
+    this.items = items
+    this.spec = spec
+    this.capacity = spec.grid[0] * spec.grid[1] * spec.layers
+    this.slotOf = new Int32Array(items.length).fill(-1)
+    this.since = new Float32Array(items.length)
+    this.itemIn = new Int32Array(this.capacity).fill(-1)
+    this.used = new Float64Array(this.capacity)
+    this.free = Array.from({ length: this.capacity }, (_, i) => this.capacity - 1 - i)
+    this.tex = gl.createTexture()!
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex)
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, spec.mips, gl.RGBA8, spec.cell[0] * spec.grid[0], spec.cell[1] * spec.grid[1], spec.layers)
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, spec.mips > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  }
+  /** Ask for these, best first. Call every frame. Returns true while something is still on its way. */
+  want(list: number[], now: number): boolean {
+    this.frame++
+    const max = Math.min(list.length, this.capacity)
+    const keep = new Set<number>()
+    let started = 0
+    for (let i = 0; i < max; i++) {
+      const it = list[i]
+      keep.add(it)
+      const slot = this.slotOf[it]
+      if (slot >= 0) this.used[slot] = this.frame
+    }
+    for (const [it, job] of this.pending) if (!keep.has(it)) {
+      this.dec.cancel(job)
+      this.pending.delete(it)
+    }
+    for (let i = 0; i < max && this.pending.size < this.spec.inflight; i++) {
+      const it = list[i]
+      if (this.slotOf[it] >= 0 || this.pending.has(it) || (this.failed.get(it) ?? 0) > 1) continue
+      if (this.ready.some((r) => r.item === it)) continue
+      const url = this.spec.url(this.items[it])
+      if (!url) continue
+      started++
+      const id = this.items[it].id
+      const job = this.dec.get({ url, w: this.spec.cell[0], h: this.spec.cell[1], mips: this.spec.mips, rot: this.spec.rot ? this.items[it].rot ?? 0 : 0, fit: 'stretch', raw: RAW }, (levels) => {
+        if (this.pending.get(it) === job) this.pending.delete(it)
+        if (levels && this.items[it]?.id === id) this.ready.push({ item: it, levels })
+        else if (levels) shut(levels)
+        else if (keep.has(it)) this.failed.set(it, (this.failed.get(it) ?? 0) + 1)
+      })
+      this.pending.set(it, job)
+    }
+    this.upload(now)
+    return started > 0 || this.pending.size > 0 || this.ready.length > 0
+  }
+  reorder(items: Item[], was: number[]) {
+    this.items = items
+    const slots = this.slotOf.slice(), since = this.since.slice()
+    this.itemIn.fill(-1)
+    was.forEach((j, i) => {
+      this.slotOf[i] = slots[j]
+      this.since[i] = since[j]
+      if (slots[j] >= 0) this.itemIn[slots[j]] = i
+    })
+    for (const job of this.pending.values()) this.dec.cancel(job)
+    this.pending.clear()
+    this.failed.clear()
+    this.ready.forEach((r) => shut(r.levels))
+    this.ready = []
+  }
+  forget(item: number) {
+    const s = this.slotOf[item]
+    if (s < 0) return
+    this.slotOf[item] = -1
+    this.itemIn[s] = -1
+    this.free.push(s)
+  }
+  private upload(now: number) {
+    const { gl, spec } = this
+    if (!this.ready.length) return
+    const t0 = performance.now()
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex)
+    for (let n = 0; this.ready.length && n < spec.perFrame && performance.now() - t0 < 3; n++) {
+      const { item, levels } = this.ready.shift()!
+      if (this.slotOf[item] < 0) {
+        const slot = this.take()
+        if (slot >= 0) {
+          const [gx, gy] = spec.grid
+          const layer = Math.floor(slot / (gx * gy))
+          const cx = slot % gx, cy = Math.floor(slot / gx) % gy
+          levels.forEach((b, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, i, (cx * spec.cell[0]) >> i, (cy * spec.cell[1]) >> i, layer, b.width, b.height, 1, gl.RGBA, gl.UNSIGNED_BYTE, ('data' in b ? b.data : b) as ImageBitmap))
+          this.slotOf[item] = slot
+          this.itemIn[slot] = item
+          this.used[slot] = this.frame
+          this.since[item] = now
+        }
+      }
+      shut(levels)
+    }
+  }
+  private take(): number {
+    if (this.free.length) return this.free.pop()!
+    let best = -1, oldest = this.frame
+    for (let i = 0; i < this.capacity; i++) if (this.used[i] < oldest) {
+      oldest = this.used[i]
+      best = i
+    }
+    if (best >= 0) {
+      const was = this.itemIn[best]
+      if (was >= 0) this.slotOf[was] = -1
+    }
+    return best
+  }
+}
+
+/** Every size of picture the space needs, from a 64 px cell that's always there to a 1280 px one. */
+export class Textures {
+  micro: WebGLTexture
+  mid: Pool
+  large: Pool
+  flip: Pool
+  readonly dec = new Decoder()
+  microReady: Promise<void>
+  constructor(gl: WebGL2RenderingContext, cat: Catalog, small = false) {
+    const { page, pages, stamp, cell } = cat.micro
+    this.micro = gl.createTexture()!
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.micro)
+    const mips = Math.log2(cell) - 1
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, mips, gl.RGBA8, page, page, pages)
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    this.microReady = Promise.all(
+      Array.from({ length: pages }, async (_, i) => {
+        const blob = await (await fetch(`/lib/media/micro-${i}.jpg?${stamp}`)).blob()
+        const bmp = await createImageBitmap(blob)
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.micro)
+        gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, page, page, 1, gl.RGBA, gl.UNSIGNED_BYTE, bmp)
+        bmp.close()
+      }),
+    ).then(() => {
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.micro)
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
+    })
+    this.mid = new Pool(gl, this.dec, cat.items, { cell: [320, 320], grid: [6, 6], layers: small ? 6 : 14, mips: 4, inflight: 24, perFrame: 10, url: (it) => mediaUrl(it, 's'), rot: true })
+    this.large = new Pool(gl, this.dec, cat.items, { cell: [1280, 1280], grid: [1, 1], layers: small ? 9 : 30, mips: 4, inflight: 4, perFrame: 1, url: (it) => mediaUrl(it, 'm'), rot: true })
+    this.flip = new Pool(gl, this.dec, cat.items, { cell: [1152, 576], grid: [1, 1], layers: small ? 10 : 48, mips: 2, inflight: 4, perFrame: 2, url: (it) => (it.flip ? flipUrl(it) : null), rot: false })
+  }
+  reorder(items: Item[], was: number[]) {
+    for (const p of [this.mid, this.large, this.flip]) p.reorder(items, was)
+  }
+}
