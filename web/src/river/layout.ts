@@ -109,7 +109,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
   // The first book starts where the title does, and the last ends as far from the other side.
   const wide = sw * (bands.length - 0.18) + spare
   // The stage ends above the shelf of years, which isn't out yet, so the ledge can sit lower.
-  const floor = s.h / 2 - (small ? 100 : s.w <= 980 ? 66 : 22), w = Math.min(sw * (small ? 0.84 : 0.82), small ? 84 : 132), h = w * 1.34
+  const floor = s.h / 2 - (small ? 128 : s.w <= 980 ? 66 : 22), w = Math.min(sw * (small ? 0.84 : 0.82), small ? 84 : 132), h = w * 1.34
   const top = -s.h / 2 + (s.head ?? 10), air = floor - h - 10 - top
   const most = Math.max(1, ...bands.map((b) => b.items.length))
   let x = small || wide > room + 1 ? 0 : (s.w - s.pad * 2 - wide) / 2 - sw * 0.09, n = 0
