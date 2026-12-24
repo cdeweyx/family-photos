@@ -18,6 +18,8 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
   const [marks, setMarks] = useState<{ label: string; x: number; w: number }[]>([])
   const [at, setAt] = useState<number | null>(null)
   const down = useRef(false)
+  /** Where the press started, until it turns into a drag. A press that never moves opens that year. */
+  const press = useRef<number | null>(null)
 
   useEffect(() => {
     handle.current = {
@@ -29,7 +31,8 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         const [x, , w] = f.strip
         const a = x + f.window[0] * w, b = x + f.window[1] * w
         const el = win.current!
-        const on = clamp((f.z - 0.4) * 2, 0, 1)
+        // With places or traditions on the shelves there's no one line of years to show.
+        const on = f.lanes ? 0 : clamp((f.z - 0.4) * 2, 0, 1)
         root.current!.style.opacity = String(on * live.space!.chrome.x)
         root.current!.style.pointerEvents = on > 0.5 && live.space!.chrome.x > 0.4 ? 'auto' : 'none'
         const width = Math.max(6, b - a)
@@ -37,7 +40,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         el.style.width = `${width.toFixed(1)}px`
         el.classList.toggle('thin', width < 9)
         // With one picture open, its year stands a little out of the row.
-        const mid = (a + b) / 2, solo = f.z > 3.5
+        const mid = (a + b) / 2, phone = innerWidth < 700, solo = f.z > 3.5 || phone
         for (const c of years.current!.children as Iterable<HTMLElement>) c.classList.toggle('here', solo && mid >= +c.dataset.a! && mid < +c.dataset.b!)
         if (down.current) root.current!.setAttribute('aria-valuenow', String(Math.round(((f.window[0] + f.window[1]) / 2) * 100)))
         root.current!.setAttribute('aria-valuetext', say(cat.items[f.center].d.split('T')[0], cat.items[f.center].conf))
@@ -59,10 +62,23 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
   const it = at === null ? null : cat.items[at]
   return (
     <div class="strip" ref={root} role="slider" tabIndex={0} aria-label="Move through time" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}
-      onPointerDown={(e) => { e.stopPropagation(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); down.current = true; space().onInput(); show(e); space().scrub(p(e)) }}
-      onPointerMove={(e) => { show(e); if (down.current) space().scrub(p(e)) }}
-      onPointerUp={() => { down.current = false; space().scrubEnd() }}
-      onPointerCancel={() => { down.current = false; space().scrubEnd() }}
+      onPointerDown={(e) => { e.stopPropagation(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); press.current = e.clientX; space().onInput(); show(e) }}
+      onPointerMove={(e) => {
+        show(e)
+        if (press.current !== null && Math.abs(e.clientX - press.current) > 4) { press.current = null; down.current = true }
+        if (down.current) space().scrub(p(e))
+      }}
+      onPointerUp={(e) => {
+        if (press.current !== null) {
+          const s = space(), k = s.stripMarks.reduce((best, m, n) => { const off = (q: typeof m) => Math.max(0, q.x - e.clientX, e.clientX - q.x - q.w); return off(m) < off(s.stripMarks[best]) ? n : best }, 0)
+          press.current = null
+          setAt(null)
+          return s.openYear(k)
+        }
+        down.current = false
+        space().scrubEnd()
+      }}
+      onPointerCancel={() => { press.current = null; if (down.current) { down.current = false; space().scrubEnd() } }}
       onPointerLeave={() => { if (!down.current) setAt(null) }}
       onKeyDown={(e) => {
         const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 12, PageDown: -12 }[e.key]

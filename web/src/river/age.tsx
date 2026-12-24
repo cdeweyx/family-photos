@@ -11,7 +11,8 @@ import { NameForm } from './people.tsx'
 import * as Icon from './icons.tsx'
 
 const WORDS = ['Newborn', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty']
-export const yearsOld = (a: number) => (a < 1 ? 'A baby' : `${WORDS[Math.floor(a)] ?? Math.floor(a)} years old`)
+/** A finger on the 8 lands a hair before it, and means eight. */
+export const yearsOld = (a: number) => { const n = Math.floor(a + 0.06); return n < 1 ? 'A baby' : `${WORDS[n] ?? n} years old` }
 const REACH = 1.1
 /** Days from 1900 to 1980, the end of the slides. */
 const SLIDES_END = 29219
@@ -51,6 +52,7 @@ function Pair({ cat, pair, people, pick }: { cat: Catalog; pair: Side[]; people:
   const canvas = useRef<HTMLCanvasElement>(null)
   const painter = useRef<FaceGl | null>(null)
   const dial = useRef<HTMLDivElement>(null)
+  const foot = useRef<HTMLDivElement>(null)
   const knob = useRef<HTMLDivElement>(null)
   // The ages they share, and a little past them on either side.
   const starts = pair.map((s) => s.all[0].age), ends = pair.map((s) => s.all[s.all.length - 1].age)
@@ -129,13 +131,14 @@ function Pair({ cat, pair, people, pick }: { cat: Catalog; pair: Side[]; people:
       dial.current!.setAttribute('aria-valuenow', a.toFixed(1))
       dial.current!.setAttribute('aria-valuetext', yearsOld(a))
       const held = piles.map((x) => x[x.length - 1]?.look ?? null)
-      setShown((s) => (Math.floor(s.age * 4) === Math.floor(a * 4) && s.at[0] === at[0] && s.at[1] === at[1] && s.held[0] === held[0] && s.held[1] === held[1] ? s : { age: a, at, held }))
+      setShown((s) => (yearsOld(s.age) === yearsOld(a) && s.at[0] === at[0] && s.at[1] === at[1] && s.held[0] === held[0] && s.held[1] === held[1] ? s : { age: a, at, held }))
       if (busy-- <= 0) return
       gl.begin()
-      const tall = W < 760
+      const tall = W < 760, under = foot.current!.offsetHeight + (tall ? 26 : 48), room = H - 96 - under
+      canvas.current!.style.setProperty('--under', under + 'px')
       pair.forEach((_, k) => {
         const box = tall
-          ? { x: 0, y: 96 + k * ((H - 96 - 192) / 2), w: W, h: (H - 96 - 192) / 2 - 4 }
+          ? { x: 0, y: 96 + k * (room / 2), w: W, h: room / 2 - 4 }
           : { x: k ? W / 2 + 1 : 0, y: 0, w: W / 2 - 1, h: H }
         const span = tall ? box.h * 0.13 : Math.min(H * 0.1, W * 0.06)
         const placed: Placed[] = piles[k].map((x, i, list) => {
@@ -187,11 +190,11 @@ function Pair({ cat, pair, people, pick }: { cat: Catalog; pair: Side[]; people:
           down.current = false
           if (Math.abs(e.clientX - start.current.x) > 6) return
           // A click opens the picture on that side.
-          const l = shown.at[innerWidth < 760 ? (e.clientY > 96 + (innerHeight - 288) / 2 ? 1 : 0) : e.clientX > innerWidth / 2 ? 1 : 0]
+          const l = shown.at[innerWidth < 760 ? (e.clientY > 96 + (innerHeight - 96 - foot.current!.offsetHeight - 26) / 2 ? 1 : 0) : e.clientX > innerWidth / 2 ? 1 : 0]
           if (l) open(l)
         }} onPointerCancel={() => (down.current = false)}
         onWheel={(e) => { e.preventDefault(); grow(false); const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; age.current.to = clamp(age.current.to + (d / 1600) * (hi - lo), lo, hi) }} />
-      <div class="age-foot">
+      <div class="age-foot" ref={foot}>
         {pair.map((s, k) => {
           const l = shown.at[k]
           return (

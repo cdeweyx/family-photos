@@ -22,3 +22,11 @@ def test_places_roll_up_to_the_name_people_use():
     assert town("Some Museum, New York City") == "New York City"
     assert town("A Trailhead, Big Park, Virginia (likely)") == "Big Park, Virginia"
     assert town("Near Smalltown, Maryland (likely)") == "Smalltown, Maryland"
+
+
+def test_tape_names_read_like_speech():
+    from fp.video.rollup import spoken
+    assert spoken("Sept/Oct/Dec1990.mp4") == "September, October and December 1990"
+    assert spoken("1991Summer") == "summer 1991"
+    assert spoken("Dec1992/Jan1993") == "December 1992 and January 1993"
+    assert spoken("Mary's recital 1990") == "Mary's recital 1990"

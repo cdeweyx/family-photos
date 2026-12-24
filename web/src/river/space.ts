@@ -903,6 +903,12 @@ export class Space {
     return W / 2 + clamp(off, -most, most)
   }
   /** Out the way you came. */
+  /** How close going back would leave you. */
+  backTo(): number {
+    if (this.z.to > PHOTO + 0.02) return PHOTO
+    const b = this.backs[this.backs.length - 1]
+    return b && b.z < this.z.to ? b.z : Math.max(0, Math.round(this.z.to) - 1)
+  }
   back(): boolean {
     if (this.z.to > PHOTO + 0.02) {
       this.z.response = this.offY.response = 0.45
@@ -937,6 +943,27 @@ export class Space {
     this.go(i, this.z.to < 0.5 ? 1 : clamp(Math.round(this.z.to) + 1, 1, PHOTO - 1), { remember: true })
     const L = this.layouts[Math.round(this.z.to)], [lo, hi] = this.bounds(Math.round(this.z.to))
     // The open box a little in from the left, and the year running on from it.
+    this.sx.to = L.rect[i * 4] - clamp(L.boxes![band].x - (this.W < 700 ? 16 : 40), lo, hi)
+  }
+  /** To a year from its block along the bottom: its open box, wherever you were. */
+  openYear(band: number) {
+    const b = this.bandStart[band]
+    if (!b) return
+    const i = cover(this.items, Array.from(this.order.subarray(b.from, b.to)))
+    if (this.z.to > 0.5 && this.z.to < 1.5 && !this.zooming) {
+      const L = this.layouts[1], [lo, hi] = this.bounds(1), to = clamp(L.boxes![band].x - (this.W < 700 ? 16 : 40), lo, hi)
+      if (Math.abs(to - this.cam.x) < this.W * 6 && !this.reduced) { this.glide = 0; this.cam.response = 0.42; this.cam.soft = SOFT * 0.7; this.cam.to = to; return this.wake() }
+      this.snapshot(this.centerItem())
+      if (this.reduced) this.morphDur = 0.3
+      this.cam.set(to)
+      this.glide = 0
+      return this.wake()
+    }
+    // Too far off to fly over, so first the year's cover takes the middle.
+    if (this.z.to >= 1.5 && this.bandOfItem[this.centerItem()] !== band) this.cut(i)
+    this.backs = []
+    this.go(i, 1, { remember: false })
+    const L = this.layouts[1], [lo, hi] = this.bounds(1)
     this.sx.to = L.rect[i * 4] - clamp(L.boxes![band].x - (this.W < 700 ? 16 : 40), lo, hi)
   }
   /** Next or previous picture, or whole moment. */
@@ -1016,23 +1043,15 @@ export class Space {
     const r = this.stripL.rect, o = this.order
     const [cam] = this.stripBounds()
     const x = cam + this.stripX0() + p * this.stripW()
-    // Strips are chronological in x, so the order's running position is close to sorted.
+    // Every picture has its own place along the strip, left to right in time.
     let lo = 0, hi = o.length - 1
     while (lo < hi) {
       const m = (lo + hi) >> 1
       if (r[o[m] * 4] < x) lo = m + 1
       else hi = m
     }
-    // Spread evenly over the pictures that share this sliver of the strip.
-    const x0 = r[o[lo] * 4]
-    let a = lo, b = lo
-    const cell = this.stripL.unit * 2.2
-    while (a > 0 && Math.abs(r[o[a - 1] * 4] - x0) < cell) a--
-    while (b < o.length - 1 && Math.abs(r[o[b + 1] * 4] - x0) < cell) b++
-    const xa = r[o[a] * 4], xb = r[o[b] * 4]
-    const f = b > a && xb > xa ? clamp((x - xa) / (xb - xa), 0, 1) : 0
-    const k = clamp(a + f * (b - a), 0, o.length - 1)
-    const i = Math.floor(k), t = k - i
+    const i = Math.max(0, lo - 1), xa = r[o[i] * 4], xb = r[o[lo] * 4]
+    const t = xb > xa ? clamp((x - xa) / (xb - xa), 0, 1) : 0
     return (l: number) => {
       const R = this.layouts[l].rect
       return lerp(R[o[i] * 4], R[o[Math.min(i + 1, o.length - 1)] * 4], t)
@@ -1049,8 +1068,11 @@ export class Space {
     this.pointer.x = x
     this.pointer.y = y
     this.pointer.inside = inside
+    this.moved = true
     this.wake()
   }
+  /** The pointer went somewhere since the last frame, so what it's over isn't known yet. */
+  moved = false
 
   // ---- every frame ----
 
@@ -1178,6 +1200,7 @@ export class Space {
       if (size > 40) visible.push({ i: j, d: Math.abs(x - W / 2) - size * 0.4 })
     }
     this.hover = hover
+    this.moved = false
     visible.sort((a, b) => a.d - b.d)
 
     // Ask for sharper pictures, nearest the middle first. At full speed, only what can arrive in time.
@@ -1251,7 +1274,7 @@ export class Space {
   /** 0 with the lights up, 1 when one picture has the room to itself. */
   get alone() { return smooth(PHOTO - 0.9, PHOTO, this.z.x) * (1 - this.chrome.x * this.fadeIn.x) }
   private shade(): [number, number, number] {
-    const inn = this.lanes ? 0 : smooth(0, 0.9, this.z.x), dark = Math.max(this.alone, 1 - this.fadeIn.x)
+    const inn = smooth(0, 0.9, this.z.x), dark = Math.max(this.alone, 1 - this.fadeIn.x)
     const f = (k: number) => lerp(lerp(WALL[k], TABLE[k], inn), DARK[k], dark)
     return [f(0), f(1), f(2)]
   }
@@ -1398,7 +1421,8 @@ export class Space {
     el.muted = this.muted
     el.preload = 'auto'
     // It starts at the moment you were already looking at, so the still simply begins to move.
-    const still = it.pt !== undefined && it.b! - it.pt > 4 ? it.pt : it.a!
+    // Unless most of the scene is over by then, when it starts from the top.
+    const still = it.pt !== undefined && it.b! - it.pt > Math.max(8, (it.b! - it.a!) * 0.4) ? it.pt : it.a!
     const from = clamp(this.startAt.get(it.id) ?? still, it.a!, it.b! - 0.5)
     this.startAt.delete(it.id)
     el.src = `${videoUrl(it)}#t=${from}`

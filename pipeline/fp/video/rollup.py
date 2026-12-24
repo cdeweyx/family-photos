@@ -5,7 +5,7 @@ tape's date range ("month"), the tape's range alone ("month", or "low" when the 
 a neighbor's stamp on the same tape ("medium"). Spans are written the way fp.dates reads them: 2002-06/2002-07.
 Usage: python -m fp.video.rollup [--clean]   (--clean also deletes the working stills)
 """
-import shutil, sys
+import re, shutil, sys
 from datetime import date
 
 import numpy as np
@@ -23,6 +23,23 @@ def month_span(a, b):
 def pretty(d):
     x = date.fromisoformat(d)
     return f"{x.strftime('%B')} {x.day}, {x.year}"
+
+
+MONTHS = "January February March April May June July August September October November December".split()
+
+
+def spoken(title):
+    """A tape's name the way you'd say it: "Sept/Oct/Dec2002.mp4" is "September, October and December 2002"."""
+    title, said = title.replace(".mp4", ""), []
+    for part in title.split("/"):
+        m = re.fullmatch(r"(\d{4})?\s*([A-Za-z]{3,9})\s*(\d{4})?", part.strip())
+        word = m and (next((x for x in MONTHS if x.lower().startswith(m[2].lower()) or m[2].lower() == "sept" and x == "September"), None)
+                      or (m[2].lower() if m[2].lower() in ("spring", "summer", "fall", "winter") else None))
+        # Anything that isn't a time of year is a name somebody chose, so it stays as they wrote it.
+        if not word:
+            return title
+        said.append(" ".join(x for x in (word, m[1] or m[3]) if x))
+    return said[0] if len(said) == 1 else ", ".join(said[:-1]) + " and " + said[-1]
 
 
 def neighbor(scenes, i, stamps):
@@ -91,15 +108,15 @@ def main():
                 elif a and b and a < b:
                     row.update(date=f"{a}/{b}", date_confidence="medium", date_evidence=[f"On the tape it sits between scenes stamped {pretty(a)} and {pretty(b)}."])
                 elif info:
-                    ev = f"The spreadsheet says this tape covers {info['title'].replace('.mp4', '')}: {month_span(info['from'], info['to']).replace('/', ' to ')}."
+                    ev = f"The family spreadsheet says this tape covers {spoken(info['title'])}."
                     row.update(date=month_span(info["from"], info["to"]), date_confidence="low" if outside else "month",
                                date_evidence=[ev] + ([f"({info['note']})"] if info["note"] else []))
                 elif twin:
                     x = T[twin["tape"]]
                     row.update(date=month_span(x["from"], x["to"]), date_confidence="month",
-                               date_evidence=[f"This looks like a fuller copy of the tape the spreadsheet calls {x['title'].replace('.mp4', '')}. {twin['evidence']}"])
+                               date_evidence=[f"This looks like a fuller copy of the tape the family spreadsheet calls {spoken(x['title'])}. {twin['evidence']}"])
                 else:
-                    row.update(date=None, date_confidence="none", date_evidence=["Silent film with no date on it." if fam == "reel" else "No date stamp, and this footage isn't on any tape the spreadsheet lists."])
+                    row.update(date=None, date_confidence="none", date_evidence=["Silent film with no date on it." if fam == "reel" else "No date stamp, and this footage isn't on any tape the family spreadsheet lists."])
             t = texts.get(i, {})
             q = post.get(i, {})
             k = slice(int(s["start"] * 2), max(int(s["end"] * 2), int(s["start"] * 2) + 1))

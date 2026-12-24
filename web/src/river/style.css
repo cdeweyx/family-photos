@@ -176,6 +176,14 @@ button:active { scale: 0.96; }
 .veil { position: absolute; inset: 0; background: #050a1f; opacity: 0; pointer-events: none; transition: opacity 0.8s ease-out; }
 .veil.on { opacity: 1; transition: opacity 0.5s ease-in-out; }
 .show-keys { z-index: 1; }
+.card { position: absolute; inset: 0; width: 100%; height: 100%; translate: 0 101%; visibility: hidden; }
+.card.on { translate: 0 0; visibility: visible; transition: translate 0.62s cubic-bezier(0.2, 0.75, 0.2, 1); }
+.card.gone { translate: 0 -101%; animation: lift 0.7s cubic-bezier(0.6, 0, 0.3, 1); }
+@keyframes lift { from { translate: 0 0; visibility: visible; } to { translate: 0 -101%; visibility: visible; } }
+@media (prefers-reduced-motion: reduce) {
+  .card, .card.gone { translate: 0 0; opacity: 0; animation: none; visibility: visible; transition: opacity 0.4s; }
+  .card.on { opacity: 1; transition: opacity 0.4s; }
+}
 /* With the details open, everything makes room for them. */
 
 /* Two lengths of the same words, for wide and narrow screens. */
@@ -199,6 +207,7 @@ button:active { scale: 0.96; }
 .show-keys { position: absolute; right: 40px; top: 24px; display: flex; gap: 4px; padding: 5px; border-radius: 0;   opacity: 0; transition: opacity 0.4s; }
 .show-keys button { width: 40px; height: 38px; display: grid; place-items: center; border-radius: 0; }
 .show-keys button:hover { background: var(--press); }
+.show-keys .stop { width: auto; padding: 0 14px 0 8px; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 16px; }
 .show-keys .flip { rotate: 180deg; }
 .show.near .show-keys, .show-keys:focus-within { opacity: 1; pointer-events: auto; }
 
@@ -237,14 +246,15 @@ section.people li > span { color: var(--ink-3); font-size: 13px; line-height: 1.
 .name-form p { color: var(--ink-2); }
 .name-form > div { display: flex; gap: 8px; align-items: center; }
 .name-form .textual { height: 34px; color: var(--ink-2); }
-.name-form .swap { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; color: var(--ink-2); }
-.name-form .swap div { display: flex; flex-wrap: wrap; gap: 6px; }
-.name-form .swap img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; display: block; }
+.name-form .swap { display: grid; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 12px; color: var(--ink-2); font-size: 15px; }
+.name-form .swap div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.name-form .swap button { display: grid; justify-items: center; align-content: start; gap: 4px; }
+.name-form .swap small { font-size: 13.500px; line-height: 1.2; color: var(--ink); }
+.name-form .swap img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; display: block; }
 
 section.age { position: fixed; inset: 0; animation: rise 0.36s var(--out); }
 section.age canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: ew-resize; -webkit-mask: linear-gradient(#000 calc(100% - 260px), transparent calc(100% - 120px)); mask: linear-gradient(#000 calc(100% - 260px), transparent calc(100% - 120px)); }
 /* This page has its own thing to press. */
-.app.age .go { display: none; }
 section.age.empty { display: grid; place-items: center; text-align: center; }
 section.age.empty div { max-width: 44ch; display: grid; gap: 10px; justify-items: center; color: var(--ink-2); }
 section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02em; }
@@ -421,6 +431,8 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .date { font-weight: 600; font-size: 20px; text-align: left; border-bottom: 2px dashed rgb(23 32 74 / 0.5); padding-bottom: 1px; }
 .date.known { font: 800 19px/1 Anybody, sans-serif; font-variation-settings: 'wdth' 84; color: #4a3d9c; border: 2.500px solid #4a3d9c; padding: 6px 10px 5px; rotate: -1.200deg; }
 @media (hover: hover) { .date:hover { border-bottom-color: var(--navy); } .date.known:hover { background: #4a3d9c; color: #fff; } }
+.told { margin-top: 16px; font-size: 18px; line-height: 1.4; white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.lines .now button { background: var(--press); color: var(--ink); font-weight: 600; }
 .do { display: grid; margin-top: 22px; gap: 0; padding-left: 8px !important; }
 .do button { display: grid; grid-template-columns: 26px 1fr; column-gap: 12px; align-items: center; text-align: left; padding: 9px 12px; min-height: 58px; border-bottom: 1.500px solid var(--line); }
 .do button > svg { grid-row: 1 / 3; width: 24px; height: 24px; }
@@ -448,7 +460,7 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .track::before { background: rgb(23 32 74 / 0.24); height: 6px; }
 .track i { height: 6px; background: var(--tomato); }
 .track:hover::before, .track:hover i { height: 10px; }
-.said { position: fixed; left: calc((100vw - clamp(372px, 30vw, 620px)) / 2); bottom: 92px; max-width: min(60ch, 56vw); padding: 7px 14px; font-size: 19px; font-weight: 600; color: #fff; background: rgb(10 15 29 / 0.78); }
+.said { position: fixed; left: calc((100vw - clamp(372px, 30vw, 620px)) / 2); bottom: var(--said, 92px); max-width: min(60ch, 56vw); padding: 7px 14px; font-size: 19px; font-weight: 600; color: #fff; background: rgb(10 15 29 / 0.78); }
 
 .chosen { min-width: 0; line-height: 1.2; }
 .chosen h1 { font: 850 25px/1.05 Anybody, sans-serif; font-variation-settings: 'wdth' 84; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -486,7 +498,7 @@ section.people li > span, .same figcaption, .same p { font-size: 16px; color: va
 .same .yes button:not(.textual):hover { background: #25326f; }
 .telling { left: auto; translate: none; right: 24px; bottom: 76px; width: calc(clamp(372px, 30vw, 620px) - 34px); padding: 22px 22px 24px; font-size: 17px; z-index: 5; }
 .app.age .top, .app.people .top { background: var(--wall); }
-section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 212px 0); }
+section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 var(--under, 212px) 0); }
 .age-now h2 { font: 850 46px/1 Anybody, sans-serif; font-variation-settings: 'wdth' 90; }
 .age-who .who { font: 850 24px/1.1 Anybody, sans-serif; font-variation-settings: 'wdth' 84; }
 .age-who, .age-note, .when { font-size: 17px; }
@@ -494,7 +506,7 @@ section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 212
 .grow { background: var(--navy); color: #fff; font-size: 17px; font-weight: 700; height: 42px; padding: 0 18px 0 12px; }
 .grow:hover { background: #25326f; }
 @media (max-width: 759px) {
-  section.age canvas { clip-path: inset(96px 0 192px 0); }
+  section.age canvas { clip-path: inset(96px 0 var(--under, 192px) 0); }
   .age-now h2 { font-size: 27px; white-space: nowrap; }
   .age-foot { bottom: 14px; row-gap: 10px; }
   .age-who .who { font-size: 20px; }
@@ -518,8 +530,14 @@ section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 212
   .do b { font-size: 15px; white-space: nowrap; }
   .do .long, .grow .long { display: none; }
   .do .short, .grow .short { display: inline; }
-  .turns { display: none; }
-  .said { left: 50%; bottom: 236px; max-width: calc(100vw - 32px); }
+  /* Two arrows beside the name. A swipe does the same. */
+  .turns { display: flex; position: absolute; right: 8px; top: -6px; margin: 0; padding: 0; gap: 0; }
+  .turns img, .turn b { display: none; }
+  .turn, .turn.next { display: grid; grid-template-columns: 1fr; place-items: center; width: 46px; height: 44px; }
+  .turn span { font-size: 0; gap: 0; }
+  .turn svg { width: 25px; height: 25px; }
+  .beside h1, .beside h1.long-title { padding-right: 92px; }
+  .said { left: 50%; max-width: calc(100vw - 32px); }
   .panel { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 72vh; }
 }
 @media (max-width: 860px) {
@@ -540,8 +558,8 @@ section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 212
   .label b { font-size: 17px; }
   .label span { font-size: 15px; }
   .strip-years span { font-size: 12px; }
-  .inside-lid li, .inside-lid .airy li { font-size: 16.500px; line-height: 34px; }
-  .inside-lid .lid { font-size: 15px; }
+  .strip-window { opacity: 0; }
+  .search [role=status] .textual { display: block; padding: 0; }
   .label.lane b { font-size: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; padding-bottom: 4px; }
   section.people ul.large { grid-template-columns: repeat(3, 1fr); gap: 14px 10px; }
   .large .face { width: calc((100vw - 52px) / 3); height: calc((100vw - 52px) / 3); }

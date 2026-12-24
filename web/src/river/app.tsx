@@ -70,7 +70,7 @@ export function App() {
       if (!chrome.value && (reach || level.value <= 4.2)) chrome.value = true
       idle = window.setTimeout(() => {
         // An open picture gets the whole room once your hands are still.
-        if (open.value >= 0 && !before.value && !show.value && !asking.value && !telling.value && !panel.value && !searching.value && !document.activeElement?.closest('.openbar, .strip, .top')) chrome.value = false
+        if (open.value >= 0 && !before.value && !show.value && !asking.value && !telling.value && !panel.value && !searching.value && !document.activeElement?.closest('.beside, .strip, .top') && !(HOVERS && document.querySelector('.beside:hover, .strip:hover, .top > :hover'))) chrome.value = false
       }, level.value > 4.2 ? 1300 : 5200)
     }
     space.onLayout = () => { strip.current?.layout(); contents.current?.layout() }
@@ -88,10 +88,14 @@ export function App() {
       contents.current?.draw(f, shelf.hits)
       lab.draw(f, space)
       strip.current?.draw(f)
+      // What's being said is written along the bottom of the picture itself.
+      if (f.open >= 0) document.documentElement.style.setProperty('--said', `${Math.max(16, innerHeight - f.openRect[1] - f.openRect[3] / 2 + 14).toFixed(0)}px`)
     }
     space.onOpen = (i) => {
       open.value = i
       before.value = false
+      // The search did its job once you've opened something it found.
+      if (i >= 0) searching.value = false
       if (i !== asked.current) { asking.value = telling.value = false; if (!show.value) hush() }
       asked.current = i
       if (i < 0 && panel.value === 'info') panel.value = null
@@ -118,6 +122,7 @@ export function App() {
       stopShow()
       rest(false)
     }
+    addEventListener('pointerdown', () => { if (chrome.value) rest(true) }, { capture: true, passive: true })
     addEventListener('pointermove', (e: PointerEvent) => { if (!e.buttons && (e.movementX || e.movementY)) rest(true) }, { passive: true })
     addEventListener('keydown', () => rest(true))
     // The ring around the whole room is for finding your place with Tab, not for every key.
@@ -170,7 +175,7 @@ export function App() {
             <button key={t.id} aria-current={tab.value === t.id ? 'page' : undefined} onClick={() => { panel.value = null; openTab(cat, t.id) }}>{t.label}</button>
           ))}
           <button aria-label="Search" onClick={() => (searching.value = true)}><Icon.Search /><span class="long">Search</span></button>
-          <button class="go" onClick={play}><Icon.Play />Play</button>
+          <button class="go" onClick={play}><Icon.Play />Play all</button>
           <button aria-label="About this archive" aria-pressed={panel.value === 'about'} onClick={() => (panel.value = panel.value === 'about' ? null : 'about')}><Icon.Dots /></button>
         </nav>
       </div>
@@ -199,7 +204,7 @@ function WayBack({ cat }: { cat: Catalog }) {
   const page = t === 'people' || t === 'age'
   if (page || (z < 0.5 && (t !== 'time' || set))) return <button class="way-back" onClick={() => goHome(cat)}><Icon.Left />All years</button>
   if (z < 0.5) return null
-  if (z >= 3.75) return <button class="way-back" onClick={() => s.back()}><Icon.Left />{z > 4.2 ? 'Whole picture' : `Back to ${s.yearOf(at)}`}</button>
+  if (z >= 3.75) return <button class="way-back" onClick={() => s.back()}><Icon.Left />{z > 4.2 ? 'Whole picture' : s.backTo() > 0.5 ? `Back to ${s.yearOf(at)}` : t === 'time' ? set ? 'All of these' : 'All years' : 'Back to ' + t}</button>
   return <button class="way-back" onClick={() => s.go(s.centerItem(), 0, { remember: false })}><Icon.Left />{t === 'time' ? set ? 'All of these' : 'All years' : 'All ' + t}</button>
 }
 
@@ -210,6 +215,7 @@ function goHome(cat: Catalog) {
   if (tab.value !== 'time' || narrowed.value) { openTab(cat, 'time'); s.go(s.centerItem(), 0, { remember: false }) } else if (s.z.to > 0.5) s.go(s.centerItem(), 0, { remember: false })
 }
 
+const HOVERS = matchMedia('(hover: hover)').matches
 function keys(e: KeyboardEvent): boolean {
   const s = live.space!
   if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !e.metaKey)) return (searching.value = true)
@@ -219,7 +225,7 @@ function keys(e: KeyboardEvent): boolean {
     else if (e.key === 'ArrowRight') next(1)
     else if (e.key === 'ArrowLeft') next(-1)
     else if (e.key === 'm') toggleMute()
-    else if (e.key === 'Escape' || e.key === 'p') stopShow()
+    else if (e.key === 'Escape' || e.key === 'p') stopShow(true)
     else return false
     return true
   }
