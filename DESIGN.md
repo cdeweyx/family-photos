@@ -38,16 +38,15 @@ Ten cloths, in `web/src/core/look.ts`: claret, straw, navy, chalk, bottle green,
 
 - **Goudy** (Sorts Mill Goudy) for the name, titles, covers and every choice made in words.
 - **Hanken Grotesk** for what you read or press, 15px and up.
-- **Six sizes, `--f1` to `--f6`, set once in `web/src/river/style.css`.** Nothing sets a size of its own. All six step down together on a phone and up on a very wide screen.
+- **Five sizes, `--f1` to `--f5`, set once in `web/src/river/style.css`.** Nothing sets a size of its own. All five step down together on a phone and up on a very wide screen.
 
 | Token | Where | On a laptop |
 |---|---|---|
 | `--f1` | The family's name | 40 to 84px |
-| `--f2` | A page's title | 32 to 54px |
-| `--f3` | A number that matters | 28px |
-| `--f4` | Choices and titles, in Goudy | 21px |
-| `--f5` | Reading | 17px |
-| `--f6` | Small print | 15px |
+| `--f2` | What's said in a film, years with nothing in them | 28px |
+| `--f3` | Choices and titles, in Goudy | 21px |
+| `--f4` | Reading | 17px |
+| `--f5` | Small print | 15px |
 
 - **Three weights.** Goudy 400, Hanken 450 to read and 550 to press. Never a slanted Goudy: there's no real italic, so the browser fakes one.
 - Both are open fonts served from here, with their licenses beside them in `web/src/fonts/`.
@@ -60,20 +59,21 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **An open picture's shadow** grows with the picture, falls far, and stays light. A dark or gray one makes the wall look dirty.
 - **Glass on a pale ground** is drawn by one dark edge, lit only where the light meets it. A second line inside the edge makes it look like molded plastic. On a dark ground it's drawn by its bright edge.
 - **The ledge** is one polished surface with no line across it. What stands on it shows in it, fainter where there are words.
-- **A picture is cut square.** Only a slide mount's window has round corners.
+- **A picture is cut square.**
 
 ## Lining up
 
 - The spine is the same thing in the same place at every depth, 47px tall on a laptop and 40 on a phone, level with the way back. It's an object, not a button: it does nothing under the mouse, and has a plain ring for the keyboard. It leaves with the other controls when a picture fills the screen, and in Play. On a phone it also steps aside while everything's in the air.
 - The spine and the first book share a left edge. The bar is centered on the page.
 - The arrows sit just over the two ends of the tabs, never on a picture or the book. Around an open picture they sit in the space beside it, or under it on a phone.
+- On a phone the second row of pictures starts at the same height in every column.
 - Marbles in a row rise and fall together, so a row is always level. People's names always take two lines, first over last.
 - On a short phone, the last row of names still clears the search glass.
 - A column's large prints stay over their own book, worked out from where you see them and not from where they are.
 - Large prints never cover each other. From the book up, each one clears the last, so nobody loses a face. One with no room goes back in with the small ones.
 - An open cover leaves most of the width to pictures, and the next one always shows at the edge.
 - On a phone held sideways there's one row of pictures, as tall as the room allows, and an open picture runs nearly to the bottom.
-- The tabs along the bottom always say their year. Where four numbers don't fit, all of them use the last two, and the one you're at says the whole year.
+- The tabs along the bottom always say their year. Where four numbers don't fit, all of them use the last two, the one you're at says the whole year, and the others move over to make room.
 - Words wait for the pictures they're about to land.
 
 ## Patterns
@@ -89,9 +89,10 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **One search.** `/` works the same everywhere: from inside an album everything comes out and goes up.
 - **Words on glass** stay at 4.5:1 or better over the busiest pictures. The glass takes on more navy or more white as it needs to. With reduced transparency it's nearly solid.
 - **Nothing gets lost on the way down.** When most of what matched has no book that way, it lands by year instead.
-- **Loose prints.** A picture with no book in this set (nobody's face in it, or a search left it out) isn't hidden. It drifts far behind the rest, nearly the color of the wall and out of focus, so it reads as depth.
+- **Loose prints.** A picture with no book in this set (nobody's face in it, or a search left it out) isn't hidden. It drifts far behind the rest, almost the color of the wall and out of focus, so it reads as depth.
 - **Who's shown as a person.** Only people the family has named, anywhere: albums, marbles, search, and what a screen reader says. Other faces stay in the data and are never shown, not even as a description.
 - **Whose book.** A picture with several people goes to the named person with the largest face. A face with no name never wins. A picture with nobody named in it stays with the loose prints.
+- **Every cover is picked by eye** (`analysis/leads.json`): bright, upright, one clear subject, and about the thing it stands for. After a search, the front is one that plainly shows what was asked for.
 - **Whose face.** The cover and the marble use a clear look at someone with room on both sides of them, so nobody's cut off by the window.
 - **No birth dates or ages, anywhere.** They're saved for the computer to use and never shown. A title drops the number: "Sam's 4th birthday" reads "Sam's birthday". Nothing on the site asks for one. The Birthdays album is fine, since it's parties.
 - **An open book.** The cover swings open and stands at the left with only its name on it. The pictures land beside it, the cover print first and largest, each with its title under it and no date.
@@ -120,4 +121,4 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 
 ## Checking it
 
-`scripts/motion.mjs` replays a hand and logs every frame. `scripts/perf.mjs` counts late frames. `scripts/sound.mjs` records what's really played. `scripts/walk.mjs` goes through everything by keyboard.
+`scripts/motion.mjs` replays a hand and logs every frame. `scripts/perf.mjs` counts late frames. `scripts/sound.mjs` records what's really played. `scripts/walk.mjs` goes through everything by keyboard. `scripts/webkit.mjs` runs the main paths in Safari's engine.

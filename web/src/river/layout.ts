@@ -245,7 +245,10 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
       const w = Math.min((tall - foot) * outer(items[front]), s.w * (s.w < 1000 ? 0.46 : 0.56)), first = [at], fits = new Map([[at, tall]])
       let spare = tall - w / outer(items[front]) - under(b.groups[at], w)
       while (rest.length && spare - under(b.groups[rest[0]], w) > 150 * k) { const n = rest.shift()!, most = spare - under(b.groups[n], w); fits.set(n, most); spare = most - Math.min(most, w / outer(items[heads[n]])); first.push(n) }
-      place(first, w, (n) => fits.get(n)!)
+      // On a tablet held upright they grow until they fill the height.
+      const per = first.reduce((a, n) => a + 1 / outer(items[heads[n]]), 0), full = Math.min(s.w * 0.575, (tall - first.reduce((a, n) => a + under(b.groups[n], w), 0)) / per)
+      if (s.h > s.w && first.length > 1 && full > w) place(first, full)
+      else place(first, w, (n) => fits.get(n)!)
     }
     b.groups.forEach((v, n) => { if (n !== at && poor(n)) { tuck(v.items); words.set([x, top + tall, 0], (first + n) * 3) } })
     if (s.w < 700) {

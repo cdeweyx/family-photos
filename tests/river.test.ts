@@ -254,7 +254,7 @@ describe('ages', () => {
     expect(ageless("Sam's 4th birthday")).toBe("Sam's birthday")
     expect(ageless("Ann's first birthday party")).toBe("Ann's birthday party")
     expect(ageless('Birthday number 36')).toBe('Birthday')
-    expect(ageless('Six candles on the cake')).toBe('Candles on the cake')
+    expect(ageless('Nine candles on a pie')).toBe('Candles on a pie')
     expect(ageless('First day of school')).toBe('First day of school')
   })
   it('nor a birth date, from the day of the party', () => {
