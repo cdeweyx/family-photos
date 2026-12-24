@@ -1,5 +1,3 @@
-@font-face { font-family: Familjen; src: url('../fonts/familjen-grotesk.woff2') format('woff2'); font-weight: 400 700; font-display: block; }
-@font-face { font-family: Anybody; src: url('../fonts/anybody.woff2') format('woff2'); font-weight: 100 900; font-stretch: 50% 150%; font-display: block; }
 :root {
   --navy: #17204a;
   --tomato: #e5402b;
@@ -20,9 +18,9 @@
   --go-over: #25326f;
   --room: #131a3c;
   --out: cubic-bezier(0.22, 1, 0.36, 1);
-  --head: 780 1em/1.04 Anybody, 'Arial Narrow', sans-serif;
+  --head: 400 1em/1.04 Goudy, serif;
   color-scheme: light;
-  font: 500 17px/1.4 Familjen, 'Helvetica Neue', Arial, sans-serif;
+  font: 500 17px/1.4 Hanken, 'Helvetica Neue', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 /* The lights are down: one picture alone, or playing. */
@@ -367,7 +365,7 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .mark { width: 34px; height: 34px; display: block; flex: none; }
 .top { z-index: 3; position: fixed; inset: 0 0 auto; height: 76px; display: flex; align-items: center; gap: 26px; padding: 0 40px; pointer-events: none; transition: opacity 0.4s; }
 .top > * { pointer-events: auto; }
-.home-link { display: flex; align-items: center; gap: 12px; font: 850 25px/1 Anybody, sans-serif; font-variation-settings: 'wdth' 96; letter-spacing: -0.02em; color: var(--ink); white-space: nowrap; height: 44px; }
+.home-link { display: flex; align-items: center; gap: 12px; font: 400 25px/1 Goudy, serif; letter-spacing: -0.02em; color: var(--ink); white-space: nowrap; height: 44px; }
 .way-back { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 18px 0 13px; background: var(--go); color: var(--go-ink); font-size: 18px; font-weight: 700; white-space: nowrap; animation: come 0.3s var(--out); }
 .way-back:hover { background: var(--go-over); }
 @keyframes come { from { opacity: 0; transform: translateX(-10px); } }
@@ -405,7 +403,7 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .label b { font-size: 19px; line-height: 1.16; font-weight: 700; letter-spacing: -0.01em; }
 .label.moment b { line-height: 1.16; }
 .label span { font-size: 16px; line-height: 1.3; color: var(--ink-2); }
-.label.gap b { font: 800 30px/1.1 Anybody, sans-serif; font-variation-settings: 'wdth' 80; color: var(--ink); }
+.label.gap b { font: 400 30px/1.1 Goudy, serif; color: var(--ink); }
 .label.gap span { font-size: 17px; }
 .label.band b { font-size: 16px; font-weight: 700; color: var(--ink); }
 .label.tip { background: linear-gradient(transparent, rgb(10 15 29 / 0.82)); color: #fff; }
@@ -425,7 +423,7 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .strip { bottom: 0; height: 64px; z-index: 2; }
 .strip-years { position: absolute; left: 0; right: 0; bottom: 14px; height: 32px; pointer-events: none; }
 .strip-years::after { content: ''; position: absolute; left: 0; right: 0; bottom: -8px; height: 8px; background: #fbfdfd; border-top: 2px solid #cbdbe1; }
-.strip-years span { position: absolute; left: 0; bottom: 0; height: 32px; display: grid; place-items: center; font: 850 15px/1 Anybody, sans-serif; font-variation-settings: 'wdth' 72; overflow: hidden; }
+.strip-years span { position: absolute; left: 0; bottom: 0; height: 32px; display: grid; place-items: center; font: 400 15px/1 Goudy, serif; overflow: hidden; }
 .strip-window { position: absolute; left: 0; bottom: 10px; height: 40px; border: 3px solid var(--navy); box-shadow: 0 0 0 2px #fff, inset 0 0 0 1px #fff; pointer-events: none; z-index: 1; }
 .strip-window.thin, .opened .strip-window { width: 14px !important; height: 9px; bottom: 53px; border-width: 0; box-shadow: none; background: var(--navy); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .opened .strip-window { opacity: 0; }
@@ -442,12 +440,12 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .beside.on { opacity: 1; pointer-events: auto; transition: opacity 0.45s 0.08s; }
 .quiet .beside, .inside .beside { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
 .beside .count { font-size: 17px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.beside h1 { font: 850 clamp(29px, 2.5vw, 46px)/1.02 Anybody, sans-serif; font-variation-settings: 'wdth' 82; letter-spacing: -0.02em; text-wrap: pretty; margin-top: 8px; }
+.beside h1 { font: 400 clamp(29px, 2.5vw, 46px)/1.02 Goudy, serif; letter-spacing: -0.02em; text-wrap: pretty; margin-top: 8px; }
 .beside h1.long-title { font-size: clamp(26px, 2.2vw, 40px); }
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 14px; font-size: 18px; }
 /* A date somebody stamped or wrote is certain. A worked-out one is in pencil. */
 .date { font-weight: 600; font-size: 20px; text-align: left; border-bottom: 2px dashed rgb(255 255 255 / 0.55); padding-bottom: 1px; }
-.date.known { font: 800 19px/1 Anybody, sans-serif; font-variation-settings: 'wdth' 84; color: #c9c1ff; border: 2.500px solid #9d92ea; padding: 6px 10px 5px; rotate: -1.200deg; }
+.date.known { font: 400 19px/1 Goudy, serif; color: #c9c1ff; border: 2.500px solid #9d92ea; padding: 6px 10px 5px; rotate: -1.200deg; }
 @media (hover: hover) { .date:hover { border-bottom-color: #fff; } .date.known:hover { background: #c9c1ff; color: var(--navy); } }
 .beside .also { margin-top: 8px; font-size: 18px; font-weight: 600; color: var(--ink-2); }
 .beside .count b { font-weight: 700; color: var(--ink); }
@@ -488,12 +486,12 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .said { position: fixed; left: calc((100vw - clamp(372px, 30vw, 620px)) / 2); bottom: var(--said, 92px); max-width: min(60ch, 56vw); padding: 7px 14px; font-size: 19px; font-weight: 600; color: #fff; background: rgb(10 15 29 / 0.78); }
 
 .chosen { min-width: 0; line-height: 1.2; }
-.chosen h1 { font: 850 25px/1.05 Anybody, sans-serif; font-variation-settings: 'wdth' 84; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chosen h1 { font: 400 25px/1.05 Goudy, serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chosen p { font-size: 15.500px; color: var(--ink-2); white-space: nowrap; }
 
 .toast { font-size: 17px; font-weight: 600; background: var(--navy); color: #fff; bottom: 84px; z-index: 6; }
 .panel { top: 0; right: 0; bottom: 0; width: clamp(372px, 30vw, 620px); max-width: 100vw; padding: 22px 30px 28px; font-size: 16px; border-radius: 0; }
-.panel h2, .telling h2, section.people h2 { font: 850 28px/1.05 Anybody, sans-serif; font-variation-settings: 'wdth' 82; }
+.panel h2, .telling h2, section.people h2 { font: 400 28px/1.05 Goudy, serif; }
 .panel h3 { font-size: 16px; }
 .panel .big { font-size: 23px; }
 .panel .how, .panel .path, .panel label, .panel summary { font-size: 15.500px; color: var(--ink-2); }
@@ -509,10 +507,10 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .chips button { font-size: 16px; font-weight: 600; height: 38px; }
 .chips button:hover { background: var(--navy); color: #fff; }
 .tag > button { background: var(--yellow); color: var(--navy); }
-.intro { background: none; padding: 0 44px 40px; font: 850 40px/1 Anybody, sans-serif; font-variation-settings: 'wdth' 84; color: #fff; text-align: left; letter-spacing: -0.015em; }
+.intro { background: none; padding: 0 44px 40px; font: 400 40px/1 Goudy, serif; color: #fff; text-align: left; letter-spacing: -0.015em; }
 .intro.on { opacity: 1; }
 .show-words { background: linear-gradient(transparent, rgb(10 15 29 / 0.8)); color: #fff; }
-.show-words h2 { font: 850 clamp(25px, 2.5vw, 46px)/1.04 Anybody, sans-serif; font-variation-settings: 'wdth' 84; letter-spacing: -0.015em; }
+.show-words h2 { font: 400 clamp(25px, 2.5vw, 46px)/1.04 Goudy, serif; letter-spacing: -0.015em; }
 /* Faces are prints on the wall, like everything else. */
 .face, .same figure img, .face-row img, .name-form .swap img { border-radius: 0; }
 .face, .same figure img { border: 6px solid #fff; box-shadow: 0 1px 2px rgb(20 40 70 / 0.35), 0 5px 12px rgb(20 40 70 / 0.18); }
@@ -527,8 +525,8 @@ section.people li > span, .same figcaption, .same p { font-size: 16px; color: va
 section.age { background: var(--room); color: var(--ink); }
 section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 var(--under, 212px) 0); }
 .age-now { grid-auto-flow: column; align-items: center; gap: 22px; }
-.age-now h2 { font: 850 42px/1 Anybody, sans-serif; font-variation-settings: 'wdth' 90; }
-.age-who .who { font: 850 24px/1.1 Anybody, sans-serif; font-variation-settings: 'wdth' 84; }
+.age-now h2 { font: 400 42px/1 Goudy, serif; }
+.age-who .who { font: 400 24px/1.1 Goudy, serif; }
 .age-who, .age-note, .when { font-size: 17px; }
 .ages span { font-size: 15px; font-weight: 600; }
 .grow { background: var(--go); color: var(--go-ink); font-size: 17px; font-weight: 700; height: 42px; padding: 0 18px 0 12px; }

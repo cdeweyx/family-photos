@@ -51,19 +51,9 @@ export interface Box {
 }
 export interface Stage { w: number; h: number; pad: number; /** Room kept clear over the highest column. */ head?: number }
 
-/** What a picture came in. */
-export type Holder = 'slide' | 'film' | 'tape' | 'print'
-export const holder = (it: Item): Holder => (it.k === 's' ? (it.quiet ? 'film' : 'tape') : it.t < 32873 ? 'slide' : 'print')
-/** How much of the holder shows around a picture: left, top, right, bottom, as shares of the picture's size. */
-export function rim(it: Item): [number, number, number, number] {
-  const r = whole(it)
-  // On a phone there's less room to give away, so everything it came in gets thinner.
-  return slim ? [r[0] * 0.55, r[1] * 0.55, r[2] * 0.55, r[3] * (holder(it) === 'tape' ? 0.75 : 0.55)] : r
-}
+/** The white border around a print: left, top, right, bottom, as shares of the picture's size. Thinner on a phone. */
+export const rim = (_?: Item): [number, number, number, number] => (slim ? [0.0154, 0.0154, 0.0154, 0.0154] : [0.028, 0.028, 0.028, 0.028])
 let slim = false
-const whole = (_: Item): [number, number, number, number] => {
-  return [0.028, 0.028, 0.028, 0.028]
-}
 
 const blank = (n: number) => ({ rect: new Float32Array(n * 4), alpha: new Float32Array(n) })
 const put = (l: { rect: Float32Array; alpha: Float32Array }, i: number, x: number, y: number, w: number, h: number, a = 1) => {
@@ -74,12 +64,12 @@ const put = (l: { rect: Float32Array; alpha: Float32Array }, i: number, x: numbe
   l.alpha[i] = a
 }
 const aspect = (it: Item) => Math.min(2.4, Math.max(0.5, it.w / it.h))
-/** Width over height of a picture with its holder around it. */
+/** Width over height of a picture with its border around it. */
 const outer = (it: Item) => {
   const a = aspect(it), g = Math.sqrt(a), [l, t, r, b] = rim(it)
   return (a + (l + r) * g) / (1 + (t + b) * g)
 }
-/** Puts a picture down by the outside of its holder: left, top, width. Returns the height it takes. */
+/** Puts a picture down by the outside of its border: left, top, width. Returns the height it takes. */
 function hold(out: { rect: Float32Array; alpha: Float32Array }, items: Item[], i: number, x: number, y: number, w: number): number {
   const a = aspect(items[i]), g = Math.sqrt(a), [l, t, r, b] = rim(items[i])
   const k = w / (a + (l + r) * g)
@@ -130,7 +120,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
     put(out, front, cx + inset / 2, at + cap + (h - cap - face) / 2, w - pad * 2 - inset, h - cap - face)
     pose.set([thick / 2 + 0.6, 0, 0, 0], front * 4)
     const rest = b.items.filter((i) => i !== front), m = rest.length
-    const tall = air * Math.min(1, 0.3 + 0.72 * Math.pow(b.items.length / most, 0.42))
+    const tall = air * Math.min(1, (small ? 0.46 : 0.3) + (small ? 0.56 : 0.72) * Math.pow(b.items.length / most, 0.42))
     const each = Math.min(small ? 22 : 34, Math.max(small ? 9 : 11, Math.sqrt((sw * tall) / Math.max(1, m)) * 0.84))
     const lead = new Set([...rest].sort((p, q) => worth(items[q]) - worth(items[p])).slice(0, Math.min(small ? 5 : 7, Math.round(1.4 + tall / (sw * 0.95)))))
     let l = 0
@@ -266,7 +256,7 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
   return { ...out, unit: 250 * k }
 }
 
-/** Pictures in columns that fill the height exactly, every one whole in its holder. Returns where they end. */
+/** Pictures in columns that fill the height exactly, every one whole in its border. Returns where they end. */
 function columns(out: Layout, items: Item[], list: number[], x: number, top: number, tall: number, goal: number, g: number) {
   for (let k = 0; k < list.length;) {
     const c = [list[k++]]

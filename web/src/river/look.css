@@ -6,7 +6,7 @@
 [data-dusk], .showing, .intro, .app.age { --line: rgb(255 255 255 / 0.2); --press: rgb(255 255 255 / 0.1); }
 
 .top { height: 76px; gap: 22px; }
-.home-link { font: 400 27px/1 var(--serif), serif; letter-spacing: -0.005em; font-variation-settings: normal; }
+.home-link { font: 400 27px/1 var(--serif), serif; letter-spacing: -0.005em; }
 .home-link .mark { display: none; }
 .ways { gap: 4px; }
 .ways button { font-size: 16.5px; font-weight: 500; padding: 0 13px; border-radius: 99px; height: 40px; }
@@ -26,7 +26,7 @@
 .label.moment b { font: 400 21px/1.14 Goudy, serif; }
 .inside-lid li { font-family: Goudy, serif; font-size: 18px; }
 .inside-lid .airy li { font-size: 19.5px; }
-.label.gap b { font: 400 26px/1.06 var(--serif), serif; font-variation-settings: normal; }
+.label.gap b { font: 400 26px/1.06 var(--serif), serif; }
 .inside-lid .lid { font-size: 15px; font-weight: 500; opacity: 0.9; padding-left: calc(var(--pad) + 8px); }
 .inside-lid ul { left: calc(var(--pad) + 2px); }
 .inside-lid button { font-weight: 480; border-radius: 6px; }
@@ -34,10 +34,10 @@
 @media (hover: hover) { .inside-lid button:hover { background: rgb(255 255 255 / 0.16); color: inherit; } }
 
 .beside { background: linear-gradient(90deg, transparent, var(--open) 26px); }
-.beside h1, .beside h1.long-title { font: 400 clamp(32px, 2.9vw, 54px)/1.06 var(--serif), serif; font-variation-settings: normal; letter-spacing: -0.01em; }
+.beside h1, .beside h1.long-title { font: 400 clamp(32px, 2.9vw, 54px)/1.06 var(--serif), serif; letter-spacing: -0.01em; }
 .beside .count, .beside .also { font-weight: 450; font-size: 16.5px; }
 .date { font-weight: 450; font-size: 19px; border-bottom: 1.5px dashed rgb(255 255 255 / 0.4); }
-.date.known { font: 450 19px/1.2 var(--sans), sans-serif; font-variation-settings: normal; color: #fff; border: 0; padding: 0; rotate: 0deg; }
+.date.known { font: 450 19px/1.2 var(--sans), sans-serif; color: #fff; border: 0; padding: 0; rotate: 0deg; }
 @media (hover: hover) { .date.known:hover { background: none; color: #fff; text-decoration: underline; text-underline-offset: 4px; } }
 .do button { border-bottom: 1px solid var(--line); border-radius: 0; }
 .do button.main, .do button.on { border-radius: 12px; }
@@ -49,7 +49,7 @@
 .track::before, .track i { height: 4px; border-radius: 9px; }
 .track i { background: #fff; }
 .said { border-radius: 10px; font-weight: 500; }
-.chosen h1, .panel h2, .telling h2, section.people h2, .age-now h2, .age-who .who { font-family: var(--serif), serif; font-weight: 400; font-variation-settings: normal; letter-spacing: -0.005em; }
+.chosen h1, .panel h2, .telling h2, section.people h2, .age-now h2, .age-who .who { font-family: var(--serif), serif; font-weight: 400; letter-spacing: -0.005em; }
 section.people h2, .panel h2, .telling h2 { font-size: 30px; }
 .age-now h2 { font-size: 50px; } .age-who .who { font-size: 28px; }
 .panel, .search, .telling, .name-form, .toast, .show-keys { border-radius: 14px; box-shadow: 0 0 0 1px rgb(20 35 55 / 0.06), 0 2px 6px rgb(20 35 55 / 0.08), 0 24px 60px rgb(20 35 55 / 0.22); }
@@ -59,12 +59,12 @@ section.people h2, .panel h2, .telling h2 { font-size: 30px; }
 .tag > button { background: #fff; color: var(--navy); }
 .face, .same figure img { border: 0; border-radius: 4px; box-shadow: 0 1px 2px rgb(20 35 55 / 0.25), 0 8px 22px rgb(20 35 55 / 0.14); }
 .who { font-weight: 520; }
-.intro { font: 400 50px/1 var(--serif), serif; font-variation-settings: normal; }
-.show-words h2 { font: 400 clamp(32px, 3.3vw, 62px)/1.05 var(--serif), serif; font-variation-settings: normal; }
+.intro { font: 400 50px/1 var(--serif), serif; }
+.show-words h2 { font: 400 clamp(32px, 3.3vw, 62px)/1.05 var(--serif), serif; }
 
 /* The years along the bottom. */
 .strip-years::after { display: none; }
-.strip-years span { font: 400 16px/1 var(--serif), serif; font-variation-settings: normal; }
+.strip-years span { font: 400 16px/1 var(--serif), serif; }
 .strip-years span { background: linear-gradient(90deg, rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.16) 5px, transparent 12px, transparent calc(100% - 8px), rgb(0 0 0 / 0.16)), var(--cloth); color: var(--foil); border-radius: 2px; box-shadow: 0 1px 2px rgb(20 35 55 / 0.25); }
 .strip-window { border: 0; box-shadow: none; background: none; }
 .strip-years .here { box-shadow: 0 4px 10px rgb(20 35 55 / 0.3); }
@@ -168,5 +168,4 @@ section.people h2, .panel h2, .telling h2 { font-size: 30px; }
   .eye .small button { padding: 0 9px; font-size: 15.5px; }
 }
 @media (prefers-reduced-motion: reduce) { .eye > *, .headline, .say, .ribbon { animation: none; translate: 0 0; filter: none; } }
-.app.home .chosen { display: none; }
 .strip-years span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 7px; }

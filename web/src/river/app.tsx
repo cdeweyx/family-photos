@@ -11,7 +11,6 @@ import { Mark } from './mark.tsx'
 import { Strip, type StripHandle } from './strip.tsx'
 import { wake } from './sound.ts'
 import { OpenBar, toggleMute, togglePlay, titleOf } from './openbar.tsx'
-import { Chosen } from './readout.tsx'
 import { Intro, startIntro, skipIntro } from './intro.tsx'
 import { SearchBox } from './search.tsx'
 import { InfoPanel, AboutPanel } from './panels.tsx'
@@ -172,7 +171,6 @@ export function App() {
       <div class="top">
         {(level.value >= 0.5 || tab.value !== 'time') && <button class="home-link" onClick={() => goHome(cat)} aria-label={`${NAME.value}. Every year at once`}><Mark />{NAME.value}</button>}
         <WayBack cat={cat} />
-        <Chosen />
         <button class="more" aria-label="About this archive" aria-pressed={panel.value === 'about'} onClick={() => (panel.value = panel.value === 'about' ? null : 'about')}><Icon.Dots /></button>
       </div>
       <Nav cat={cat} />

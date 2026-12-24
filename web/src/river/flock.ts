@@ -2,7 +2,7 @@
 // A print never appears or goes away here. It only moves.
 import { clamp, lerp, smooth } from '../core/spring.ts'
 import { EYE, adrift, inTheAir, rnd, turnOf, type Pose } from './air.ts'
-import { lift as forward, tilt } from './books.ts'
+import { RAISE, lift as forward, tilt } from './books.ts'
 import type { Space } from './space.ts'
 
 /** Numbers kept for each print: depth, three tilts, haze, blur. */
@@ -90,7 +90,7 @@ export class Flock {
             x = lerp(x, cx + X * ca + Z * sa, inn)
             d = lerp(d, forward(b.rise) * (1 - u) + Z * ca - X * sa, inn)
             ry = a * inn
-            y -= 6 * b.rise * inn
+            y -= RAISE * b.rise * inn
           }
         } else if (b) {
           const cx = b.x + b.w / 2
@@ -159,7 +159,7 @@ export class Flock {
         if (!s.front[i]) { x += P[k]; y += P[k + 1]; rz += clamp(P[k + 2] * 0.0012, -0.5, 0.5); ry += clamp(P[k + 2] * 0.0016, -0.7, 0.7) }
       }
       if (bloom > 0.004 && !s.front[i]) {
-        const dx = X - h.x, dy = Y - h.y, far = Math.hypot(dx, dy) + 1, out = bloom * Math.min(1, far / 26) * (W < 700 ? 16 : 30)
+        const dx = X - h.x, dy = Y - h.y, far = Math.hypot(dx, dy) + 1, out = bloom * smooth(14, 80, far) * (W < 700 ? 18 : 34)
         x += (dx / far) * out; y += (dy / far) * out
         d += bloom * (lead[i] ? 60 : 130)
         rx *= 1 - bloom * 0.8; ry *= 1 - bloom * 0.8; rz *= 1 - bloom * 0.7

@@ -6,7 +6,6 @@ import { mediaUrl, videoUrl } from '../core/catalog.ts'
 import { Spring, Zoom, clamp, lerp, rubber, smooth } from '../core/spring.ts'
 import { Gpu, type Solo } from './gpu.ts'
 import { frontOf, layAll, rim, thread, type Box, type Group, type Layout } from './layout.ts'
-import { INK, coatOf } from '../core/palette.ts'
 import { ROOM as TONE, dye, rgb } from '../core/look.ts'
 import { Books, type Standing } from './books.ts'
 import { EXTRA, Flock } from './flock.ts'
@@ -18,6 +17,7 @@ const NIGHT = new URLSearchParams(location.search).has('night')
 const WALL = rgb(TONE.wall), TABLE = rgb(TONE.table), ROOM = rgb(TONE.dusk), OPEN = rgb(TONE.open), DARK = rgb(TONE.dark)
 /** The one kind of holder left: a print with a white border. */
 const KIND_PRINT = 3
+const CARD = rgb('#f7f9f8')
 /** How far a box comes up when it's pointed at. */
 export const RISE = 12
 /** How gently a move begins, in seconds. */
@@ -1281,7 +1281,13 @@ export class Space {
       const far = home ? Math.max(Math.abs(lx - X) - ww / 2, Math.abs(ly - Y) - hh / 2) - (j === this.held && lens > 0.2 ? 14 : 0)
         : Math.max(Math.abs(lx - (rest ? cur[o] : x)) - (rest ? cur[o + 2] : w) / 2, Math.abs(ly - (rest ? cur[o + 1] : y)) - (rest ? cur[o + 3] : h) / 2)
       // The nearest one wins, and the one already up keeps its place.
-      if (home) { if (this.pointer.inside && far <= 0 && this.hoverBox < 0 && this.groupOf[j] >= 0 && !this.front[j] && (hover !== this.held || hover < 0) && extra[j * EXTRA] < 520) hover = j }
+      if (home) {
+        if (this.pointer.inside && this.hoverBox < 0 && this.groupOf[j] >= 0 && !this.front[j] && extra[j * EXTRA] < 520) {
+          if (far <= 0) { if (hoverD > 0 || hover !== this.held) hover = j; hoverD = 0 }
+          // Between two of them, the closer one.
+          else if (far < Math.min(26, hoverD)) { hoverD = far; hover = j }
+        }
+      }
       else if (this.pointer.inside && far < Math.min(hoverD, 0) && alpha[j] > 0.4) { hoverD = far; hover = j }
       const size = Math.max(ww, hh, w, h) * dpr
       if (size > 40) visible.push({ i: j, d: home ? -size : Math.abs(x - W / 2) - size * 0.4 })
@@ -1410,22 +1416,17 @@ export class Space {
     const f = (k: number) => lerp(lerp(lerp(WALL[k], TABLE[k], inn), lerp(ROOM[k], OPEN[k], smooth(PHOTO - 0.85, PHOTO - 0.1, this.z.x)), this.dusk), DARK[k], dark)
     return [f(0), f(1), f(2)]
   }
-  /** The card, shell or paper a picture came in, in its year's color. */
+  /** The white paper a picture is printed on. */
   private mat(p: number, held: number, off = 0, dim = 1) {
     const { gpu, vis: v } = this, i = v[p], it = this.items[i]
     const x = v[p + 1] + off, y = v[p + 2] + off * 0.9, w = v[p + 3], h = v[p + 4]
     const g = Math.sqrt(w * h), [l, t, r, b] = rim(it).map((q) => q * g)
-    const coat = coatOf(this.yearOf(i))
     gpu.mat(x + (r - l) / 2, y + (b - t) / 2, w + l + r, h + t + b, [x - (x + (r - l) / 2), y - (y + (b - t) / 2), off ? 0 : w, off ? 0 : h],
-      this.paint(coat.box === 'white' ? coat.lid : coat.box), this.paint(coat.lid === 'white' ? coat.band : coat.lid), KIND_PRINT, g, v[p + 5] * held * this.fadeIn.x * (1 - this.bare), dim * (1 - 0.14 * this.dusk - 0.4 * this.alone), w >= h)
+      CARD, CARD, KIND_PRINT, g, v[p + 5] * held * this.fadeIn.x * (1 - this.bare), dim * (1 - 0.14 * this.dusk - 0.4 * this.alone), w >= h)
   }
-  private paints = new Map<string, [number, number, number]>()
-  private paint(k: keyof typeof INK) { let c = this.paints.get(k); if (!c) this.paints.set(k, (c = rgb(INK[k]))); return c }
   private coverOf(b: { from: number; to: number }) { return frontOf(this.items, [this.groups[this.groupOf[this.order[b.from]]]], Array.from(this.order.subarray(b.from, b.to))) }
   /** The name on the book a picture's in. */
   bookOf(i: number) { return this.bandStart[this.bandOfItem[i]]?.label ?? '' }
-  /** The year a picture is filed under. */
-  yearOf(i: number) { return Number(this.bandStart[this.bandOfItem[i]]?.label) || 0 }
   private vis = new Float32Array(6 * 20000)
   private fading = false
   private held = -1

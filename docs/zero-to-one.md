@@ -29,6 +29,10 @@
 | "Same age" holds two faces still and changes everything around them | Lining up the eyes is what makes the likeness visible |
 | Descriptions written by a computer say so | Same rule as dates: a guess never dresses up as a fact |
 | Restoration only changes color, contrast and dust, and the original is one tap away | Anything invented would make it a different picture |
+| Cloth albums, picked from three live looks (a green room and bare white were the others) | The bright toy-box brand was wrong for a family. Fun belongs in the motion |
+| Every picture is one loose print, and the first version's swarm is prints between albums | It joins the two things that worked, and turns moving between years, people, places and traditions into the same move |
+| No menu. The pictures go up and come down in other books | A bar of links is a website. Being asked "which books?" is the album itself |
+| A picture lives in one book at a time, and goes to whoever's face is largest | The same print in two places at once would break the one rule |
 | Damaged tape stays in, drawn dark and small | Some of it still has sound worth hearing |
 | A small server with no packages, on 127.0.0.1, that only accepts ids | Nothing in a request can name a file |
 
@@ -36,7 +40,7 @@
 
 Three timelines were built on the real pictures. See `docs/directions.md` for how each was judged and what the winner borrowed.
 
-- **River** (`/`): the whole life in one space, left to right. It began as one band of pictures and is now a shelf of boxes.
+- **River** (`/`): the whole life in one space, left to right. It began as one band of pictures and is now a ledge of albums.
 - **Flight** (`/flight.html`): time is depth, and scrubbing is flying.
 - **Projector** (`/projector.html`): one picture in a dark room, with time under your hand.
 

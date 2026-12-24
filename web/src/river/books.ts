@@ -199,12 +199,12 @@ export class Books {
   }
   private one(s: Standing, dim: number, U: number[]) {
     const { u, w, h, rise } = s, turn = s.opening ? smooth(0.03, 0.95, u) : 0, a = 1 - s.gone
-    const t = (s.box.thick ?? 14) * (1 - smooth(0.4, 1, u)), z = lift(rise) * (1 - u), y0 = s.top - 6 * rise, y1 = y0 + h
+    const t = (s.box.thick ?? 14) * (1 - smooth(0.4, 1, u)), z = lift(rise) * (1 - u), y0 = s.top - RAISE * rise, y1 = y0 + h
     const yaw = tilt(rise) * (1 - turn), cs = Math.cos(yaw), sn = Math.sin(yaw), cx = s.x + w / 2 + (w / 2) * turn * 2
     const P = (x: number, y: number, d: number): [number, number, number] => [cx + x * cs + d * sn, y, z + d * cs - x * sn]
     const cloth = rgb(clothOf(s.box.text).base), l = -w / 2, r = w / 2, f = t / 2, b = -t / 2, over = Math.max(1.2, w * 0.018), wh = [1, 1, 1, a]
     // Where it stands, and what it throws on the ledge and the wall.
-    if (u < 0.6) this.quad([...P(l - w * 0.22, y1 - w * 0.2 + 5 * rise, b - 6), ...P(r + w * 0.3, y1 - w * 0.2 + 5 * rise, b - 6), ...P(l - w * 0.22, y1 + w * 0.17 + 5 * rise, f), ...P(r + w * 0.3, y1 + w * 0.17 + 5 * rise, f)], U, 2, 0, 1, [0.05, 0.1, 0.17, 0.5 * a * (1 - u / 0.6) * (1 - 0.35 * rise)])
+    if (u < 0.6) this.quad([...P(l - w * 0.22, y1 - w * 0.2 + (RAISE - 1) * rise, b - 6), ...P(r + w * 0.3, y1 - w * 0.2 + (RAISE - 1) * rise, b - 6), ...P(l - w * 0.22, y1 + w * 0.17 + (RAISE - 1) * rise, f), ...P(r + w * 0.3, y1 + w * 0.17 + (RAISE - 1) * rise, f)], U, 2, 0, 1, [0.05, 0.1, 0.17, 0.5 * a * (1 - u / 0.6) * (1 - 0.35 * rise)])
     this.quad([...P(l - w * 0.1, y0 - h * 0.03, b - 8), ...P(r + w * 0.3, y0 - h * 0.03, b - 8), ...P(l - w * 0.1, y1 + h * 0.1, b - 8), ...P(r + w * 0.3, y1 + h * 0.1, b - 8)], U, 2, 0, 1, [0.05, 0.1, 0.17, 0.34 * a * (1 - 0.7 * u)])
     const dark = cloth.map((v) => v * 0.62 * dim)
     // The back board, then the pages, then whichever side faces us.
@@ -237,4 +237,5 @@ export class Books {
 }
 /** A book that's pointed at comes forward and turns a little, so you see how thick it is. */
 export const lift = (rise: number) => 70 * rise
+export const RAISE = 24
 export const tilt = (rise: number) => 0.2 + 0.16 * rise
