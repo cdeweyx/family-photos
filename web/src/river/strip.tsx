@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Catalog } from '../core/types.ts'
 import { mediaUrl } from '../core/catalog.ts'
 import { say } from '../core/time.ts'
-import { clamp } from '../core/spring.ts'
+import { clamp, smooth } from '../core/spring.ts'
 import { clothOf } from '../core/look.ts'
 import type { Space, Frame } from './space.ts'
 import { live } from './store.ts'
@@ -31,16 +31,16 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         const [x, , w] = f.strip
         const a = x + f.window[0] * w, b = x + f.window[1] * w
         const el = win.current!
-        const on = clamp((f.z - 0.4) * 2, 0, 1)
+        const on = clamp((f.z - 0.4) * 2, 0, 1) * (1 - smooth(3.2, 3.7, f.z))
+        root.current!.inert = on < 0.5
         root.current!.style.opacity = String(on * live.space!.chrome.x)
         root.current!.style.pointerEvents = on > 0.5 && live.space!.chrome.x > 0.4 ? 'auto' : 'none'
         const width = Math.max(6, b - a)
         el.style.transform = `translate3d(${((a + b) / 2 - width / 2).toFixed(1)}px,0,0)`
         el.style.width = `${width.toFixed(1)}px`
         el.classList.toggle('thin', width < 9)
-        // With one picture open, its year stands a little out of the row.
-        const mid = (a + b) / 2, phone = innerWidth < 700, solo = f.z > 3.5 || phone
-        for (const c of years.current!.children as Iterable<HTMLElement>) c.classList.toggle('here', solo && mid >= +c.dataset.a! && mid < +c.dataset.b!)
+        const mid = (a + b) / 2, phone = innerWidth < 700
+        for (const c of years.current!.children as Iterable<HTMLElement>) c.classList.toggle('here', phone && mid >= +c.dataset.a! && mid < +c.dataset.b!)
         if (down.current) root.current!.setAttribute('aria-valuenow', String(Math.round(((f.window[0] + f.window[1]) / 2) * 100)))
         root.current!.setAttribute('aria-valuetext', say(cat.items[f.center].d.split('T')[0], cat.items[f.center].conf))
       },

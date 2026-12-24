@@ -1,6 +1,7 @@
 // Search over titles, descriptions, places, dates, notes and what people said on tape.
 import type { Catalog } from '../core/types.ts'
 import { dayToDate, yearOf } from '../core/time.ts'
+import { tellsAge } from './groups.ts'
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
 const words = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/['’]s?\b/g, '').match(/[a-z0-9]+/g) ?? []
@@ -47,10 +48,9 @@ export function why(it: Catalog['items'][number], q: string, title = it.name): s
   const has = (s: string | undefined) => !!s && want.some((w) => words(s).some((x) => stem(x).startsWith(w)))
   if (!want.length || has(title)) return ''
   if (has(it.story)) return 'In the story you told'
-  const note = it.notes?.find(has)
-  if (note) return note
-  if (has(it.said)) return `“${around(it.said!, has)}”`
-  return has(it.cap) ? around(it.cap!, has) : ''
+  const said = has(it.said) ? around(it.said!, has) : ''
+  const lines = [it.notes?.find((n) => has(n) && !tellsAge(n)), said && `“${said}”`, has(it.cap) && around(it.cap!, has)]
+  return lines.find((l): l is string => !!l && !tellsAge(l)) ?? ''
 }
 /** A few words, starting just before the one that matched, so it's still there when the line is cut short. */
 function around(text: string, has: (s: string) => boolean): string {

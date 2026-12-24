@@ -109,7 +109,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
   // The first book starts where the title does, and the last ends as far from the other side.
   const wide = sw * (bands.length - 0.18) + spare
   // The stage ends above the shelf of years, which isn't out yet, so the ledge can sit lower.
-  const floor = s.h / 2 - (small ? 128 : s.w <= 980 ? 66 : 22), w = Math.min(sw * (small ? 0.84 : 0.82), small ? 84 : 132), h = w * 1.34
+  const floor = s.h / 2 - (small ? 76 : 22), w = Math.min(sw * (small ? 0.84 : 0.82), small ? 84 : 132), h = w * 1.34
   const top = -s.h / 2 + (s.head ?? 10), air = floor - h - 10 - top
   const most = Math.max(1, ...bands.map((b) => b.items.length))
   let x = small || wide > room + 1 ? 0 : (s.w - s.pad * 2 - wide) / 2 - sw * 0.09, n = 0
@@ -131,9 +131,13 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
       const q = plume(j, m, sw * 0.98, tall), a = Math.sqrt(aspect(items[i])), big = lead.has(i)
       let e = each * (0.78 + 0.5 * rnd(i, 41)), px = q.x, pz = q.z
       if (big) { e = Math.min(sw * 0.78, Math.max(each * 1.8, q.r * 1.2)); px = (l % 2 ? 0.2 : -0.2) * q.r; pz = q.r * 2.05; l++; out.lead![i] = 1; e = Math.min(e, (sw * 0.92) / a); const side = Math.max(0, sw * 0.54 - (e * a) / 2); px = Math.min(side, Math.max(-side, px)) }
-      const half = (e * a) / 2, room2 = small || wide > room + 1 ? 0 : s.pad - 14
-      // Nearer the eye is farther from the middle, so a big one near the side is kept in by what you'll see and not by where it is.
-      if (big && room2) { const mid = (s.w - s.pad * 2) / 2, lim = Math.max(0, (mid + room2 - 8) * (1 - (pz + 30) / 1500) - half); px = Math.min(mid + lim - cx, Math.max(mid - lim - cx, px)) }
+      // Nearer the eye is larger and farther from the middle. So a big one is placed by what you'll see: over its own book, and never across the one beside it.
+      if (big && !small && wide <= room + 1) {
+        const near = 1 - (pz + 30) / 1500, mid = (s.w - s.pad * 2) / 2
+        e = Math.min(e, (sw * 1.04 * near) / a)
+        const side = Math.max(0, (sw * 1.06 - (e * a) / near) / 2)
+        px = mid + (cx + Math.min(side, Math.max(-side, px)) - mid) * near - cx
+      }
       put(out, i, cx + px, big ? Math.min(at - 24 - e / a / 2, at - 8 + q.y) : at - 8 + q.y, e * a, e / a)
       pose.set([pz, (rnd(i, 42) - 0.5) * (big ? 0.16 : 0.7), (rnd(i, 43) - 0.5) * (big ? 0.34 : 1.1), (rnd(i, 44) - 0.5) * (big ? 0.1 : 0.3)], i * 4)
     })
@@ -368,17 +372,15 @@ export function close(items: Item[], groups: Group[], s: Stage): Layout {
 export function single(items: Item[], groups: Group[], s: Stage & { fullW: number; fullH: number; top: number }): Layout {
   const out: Layout = { ...blank(items.length), unit: 1, width: 0, boxes: [], words: new Float32Array(groups.length * 3) }
   // Far enough apart that the next one's edge never shows beside this one.
-  const step = s.w * (s.w < 1000 ? 1.16 : 1)
+  const step = s.w * 1.06
   let band = '', x = 0
   groups.forEach((grp, n) => {
     for (const i of grp.items) {
       const a = items[i].w / items[i].h
-      // On a phone a film's controls go under its name, so the film gives up that much.
-      const less = s.w < 700 && items[i].k === 's' ? 70 : 0, fullH = s.fullH - less
-      const h = Math.min(fullH, s.fullW / a)
+      const h = Math.min(s.fullH, s.fullW / a)
       if (grp.band !== band) out.boxes!.push({ id: grp.band, text: yearOfBand(grp.band), x: x - s.w * 0.4, w: 60, lid: -s.h / 2, y: -s.h / 2 + 20, h: s.h - 20, cap: 20, pad: 8, num: 20 })
       band = grp.band
-      put(out, i, x + s.w / 2, s.top - less / 2, h * a, h)
+      put(out, i, x + s.w / 2, s.top, h * a, h)
       x += step
     }
     out.words!.set([out.rect[grp.items[0] * 4] - s.w / 2, s.h / 2, s.w], n * 3)

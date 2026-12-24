@@ -37,7 +37,7 @@ async function one(it) {
       return connect.call(this, to, ...rest)
     }
   })
-  await page.goto(`${base}/?still`)
+  await page.goto(`${base}/`)
   await page.waitForFunction('window.space')
   await page.mouse.click(600, 5)
   await page.evaluate((id) => { const s = window.space, i = s.items.findIndex((x) => x.id === id); s.mute(false); s.startAt.set(id, s.items[i].a + 1); s.go(i) }, it.id)

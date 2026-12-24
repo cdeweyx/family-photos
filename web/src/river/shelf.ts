@@ -22,7 +22,7 @@ export class Shelf {
     if (el.width !== Math.round(W * dpr) || el.height !== Math.round(H * dpr)) { el.width = Math.round(W * dpr); el.height = Math.round(H * dpr) }
     this.hits = []
     // Once one picture is open its cover is out of the way.
-    const on = v.on * (1 - smooth(3.05, 3.7, f.z)) * space.lit
+    const on = v.on * (1 - smooth(3.05, 3.7, f.z))
     if (on < 0.01 || (f.z < 0.9 && space.air.x > 0.8)) {
       if (!this.clean) c.clearRect(0, 0, el.width, el.height)
       this.clean = true

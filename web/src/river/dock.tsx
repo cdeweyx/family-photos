@@ -4,11 +4,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { computed, signal } from '@preact/signals'
 import type { Catalog, Item } from '../core/types.ts'
 import { held, type Marble, type Slot } from './glass.ts'
-import { NAME, by, intro, level, live, narrowed, open, searching, tab } from './store.ts'
-import { WAYS, bindBy, bindOnly, instead, light, openTab, widen } from './views.ts'
-import { placeName, portrait } from './binding.ts'
+import { NAME, by, level, live, narrowed, open, ready, searching } from './store.ts'
+import { WAYS, bindBy, bindOnly, light, widen } from './views.ts'
+import { named, placeName, portrait } from './binding.ts'
 import { buildIndex, find } from './find.ts'
-import { nameOf } from './people.ts'
 import { showable } from './groups.ts'
 import { cover } from './layout.ts'
 import { play } from './play.ts'
@@ -17,7 +16,7 @@ import * as Icon from './icons.tsx'
 export const up = signal(false)
 /** Everything's in the air and waiting for a word from you. */
 export const choosing = signal(false)
-const atHome = computed(() => level.value < 0.5 && open.value < 0 && tab.value === 'time' && !intro.value)
+const atHome = computed(() => ready.value && level.value < 0.5 && open.value < 0)
 
 /** This element is made of the glass: where it goes, the glass goes. */
 export function useGlass(slot: Slot) {
@@ -39,14 +38,14 @@ const clear = (): [number, number, number, number] | null => { const r = documen
 /** Looking for something, from the keyboard or anywhere else. */
 export function seek() {
   const s = live.space!
-  if (s.z.to > 0.5 || tab.value !== 'time') return void (searching.value = true)
+  if (s.z.to > 0.5) return void (searching.value = true)
   typed = true
   if (choosing.value) document.querySelector<HTMLInputElement>('.find input')?.focus(); else s.throwUp()
 }
 
 export function Dock({ cat }: { cat: Catalog }) {
   if (!atHome.value) return null
-  return <><h1 class="headline"><span class="family">{NAME.value}</span></h1><Bar cat={cat} /><Ledge cat={cat} /></>
+  return <><h1 class="headline"><span class="family">{NAME.value}</span></h1><Bar cat={cat} /></>
 }
 
 interface Word { text: string; ids: Set<string>; item: number; crop: number[]; kind: number }
@@ -60,20 +59,22 @@ function wordsOf(cat: Catalog, small: boolean): Word[] {
   /** An occasion's picture shows what it is, when one does: a bat for baseball, not whoever was there. */
   const shows = (list: number[], label: string, kind: number) => { const word = label.toLowerCase().replace(/^(the|on) /, '').replace(/s$/, ''), of = list.filter((i) => cat.items[i].k === 'p' && (cat.items[i].cap ?? '').toLowerCase().replace(/baseball (cap|hat)/g, '').includes(word)); return kind === 1 && of.length > 2 ? of : list }
   const book = (l: { label: string; items: string[] }[] | undefined, n: number, kind: number): Word[] => [...(l ?? [])].sort((a, b) => b.items.length - a.items.length).slice(0, n).map((x) => ({ text: (kind === 2 ? placeName(cat, x.label) : x.label).replace(/ National Park$/, ''), ids: new Set(x.items), item: best(shows(seen(x.items), x.label, kind), kind === 2), crop: none, kind }))
-  const people = [...cat.people].sort((a, b) => Number(!!b.name) - Number(!!a.name) || b.faces.length - a.faces.length)
-  const named = people.filter((p) => p.name).length, who = people.slice(0, small ? 3 : Math.max(4, Math.min(6, named))).map((p): Word => {
+  const people = named(cat).sort((a, b) => b.faces.length - a.faces.length)
+  const who = people.slice(0, 8).map((p): Word => {
     const mine = new Set(p.faces.map((f) => f.item)), at = portrait(cat, p, mine), i = at.front ? index.get(at.front)! : best(seen(mine))
     if (at.front) used.add(i)
-    return { text: nameOf(p), ids: mine, item: i, crop: at.round ?? none, kind: 0 }
+    return { text: p.name, ids: mine, item: i, crop: at.round ?? none, kind: 0 }
   })
-  return [...who, ...book(cat.places, small ? 3 : 4, 2), ...book(cat.traditions, small ? 6 : 6, 1)].filter((w) => w.item >= 0).sort((a, b) => a.kind - b.kind)
+  return [...who, ...book(cat.places, 4, 2), ...book(cat.traditions, small ? 4 : 6, 1)].filter((w) => w.item >= 0).sort((a, b) => a.kind - b.kind)
 }
 /** Rows that fill the middle of the wheel: people, then what everyone does every year, then where. */
 function seats(words: Word[], W: number, H: number) {
-  const small = W < 700, r = small ? Math.min(39, W * 0.1) : Math.min(68, Math.max(38, Math.min(W * 0.036, H * 0.06))), dx = r * 2 + (small ? 27 : 60), dy = r * 2 + (small ? 40 : 54)
-  const kinds = [0, 1, 2].map((k) => words.filter((w) => w.kind === k).length), rows = small ? kinds.flatMap((n) => (n > 3 ? [3, n - 3] : [n])) : kinds, out: { x: number; y: number; r: number }[] = []
-  const use = rows.filter(Boolean)
-  use.forEach((k, j) => { for (let i = 0; i < k; i++) out.push({ x: W / 2 + (i - (k - 1) / 2) * dx, y: H * (small ? 0.41 : 0.435) + (j - (use.length - 1) / 2) * dy - 8, r }) })
+  const small = W < 700, kinds = [0, 1, 2].map((k) => words.filter((w) => w.kind === k).length), rows = small ? kinds.flatMap((n) => (n > 4 ? [4, n - 4] : [n])) : kinds
+  const r = small ? Math.min(35, W * 0.088) : Math.min(68, Math.max(38, Math.min(W * 0.036, H * 0.06))), dx = small ? Math.min(r * 2 + 27, (W - 26) / 4) : r * 2 + (Math.max(...rows) > 6 ? 42 : 60), dy = r * 2 + (small ? Math.min(56, H * 0.082) : H < 820 ? 58 : 66), out: { x: number; y: number; r: number }[] = []
+  const use = rows.filter(Boolean), half = ((use.length - 1) / 2) * dy
+  // On a short phone the last names still clear the search glass.
+  const mid = small ? Math.min(H * 0.41 - 4, H - 186 - r - half) : H * (H < 820 ? 0.452 : 0.435)
+  use.forEach((k, j) => { for (let i = 0; i < k; i++) out.push({ x: W / 2 + (i - (k - 1) / 2) * dx, y: mid - half + j * dy, r }) })
   return out
 }
 
@@ -195,29 +196,12 @@ function Bar({ cat }: { cat: Catalog }) {
       <div class={'marbles' + (asking ? ' on' : '')} inert={!asking} role="group" aria-label="People, occasions and places">
         {balls.map((m, k) => words[k] && <button key={words[k].text + k} ref={(el) => { m.el = el }} style={{ '--r': `${m.r}px` }}
           onPointerEnter={(e) => { if (e.pointerType === 'mouse') { m.hot = true; s.wake() } }} onPointerLeave={() => { m.hot = false; s.wake() }} onFocus={() => { m.hot = true; s.wake() }} onBlur={() => { m.hot = false; s.wake() }}
-          onClick={() => pick(k)}><span>{words[k].text}</span></button>)}
+          onClick={() => pick(k)}><span class={words[k].kind ? '' : 'who'}>{words[k].text}</span></button>)}
       </div>
       {asking && <div class="also">
         <p role="status">{n < 0 ? '' : n ? <><b>{n.toLocaleString()}</b> {n === 1 ? 'picture' : 'pictures'}</> : 'Nothing matches that yet'}</p>
         {n > 0 && took < 0 && <button class="bring" onClick={enter}>Show {n === 1 ? 'it' : 'them'}</button>}
-        {n < 0 && <div class="pages"><button onClick={() => openTab(cat, 'people')}>Put names to faces</button><button onClick={() => openTab(cat, 'age')}>Two people at the same age</button></div>}
       </div>}
     </>
   )
-}
-
-/** What's on the ledge right now, and what isn't. */
-function Ledge({ cat }: { cat: Catalog }) {
-  const set = narrowed.value, way = by.value
-  if (up.value) return null
-  const here = Array.from(live.space!.order), all = cat.items.filter((it) => showable(it))
-  let n = 0, sec = 0, films = 0
-  for (const i of here) { const it = cat.items[i]; if (it.k === 's') { sec += it.b! - it.a!; films++ } else n++ }
-  const hours = Math.round(sec / 3600), rest = all.filter((it) => it.k !== 's').length - n, more = `The other ${rest.toLocaleString()} float behind`
-  const what = [n && `${n.toLocaleString()} ${n === 1 ? 'picture' : 'pictures'}`, films && (hours > 1 ? `${hours} hours of home movies` : `${films} home ${films === 1 ? 'movie' : 'movies'}`)].filter(Boolean) as string[]
-  const gap = way === 'year' && !set ? live.space!.groups.filter((g) => g.gap?.wide === 1).map((g) => g.gap!.label) : []
-  const lost = set ? set.count - here.length : 0
-  const no = { year: '', person: 'nobody found in them', place: 'no place', tradition: 'no occasion' }
-  const why = set ? (instead.value ? 'Shown by year, so you see every one.' : lost > 0 ? `${lost.toLocaleString()} more match, with ${no[way]} yet.` : 'The rest float behind.') : { year: '', person: `${more}, with nobody found in them yet.`, place: `${more}, with no place yet.`, tradition: `${more}, with no occasion yet.` }[way]
-  return <p class="ledge"><b><i>{what.join(' and ').replace(/ and .*/, what.length > 1 ? ' and' : '')}</i> {what[1] && <i>{what[1]}</i>}</b>{rest > 0 && why && <span>{why}</span>}{gap.length > 0 && <span>Nothing from {gap.join(' or ')} yet.</span>}</p>
 }

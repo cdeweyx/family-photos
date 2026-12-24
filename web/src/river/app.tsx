@@ -1,33 +1,25 @@
 import { useEffect, useRef } from 'preact/hooks'
-import { effect, signal } from '@preact/signals'
+import { effect } from '@preact/signals'
 import type { Catalog } from '../core/types.ts'
-import { Space, type Frame } from './space.ts'
+import { PHOTO, Space, type Frame } from './space.ts'
 import { listen } from './input.ts'
-import { timeline } from './groups.ts'
+import { timeline, titleOf } from './groups.ts'
 import { Labels } from './labels.ts'
 import { Shelf } from './shelf.ts'
 import { Contents, type ContentsHandle } from './contents.tsx'
 import { Mark } from './mark.tsx'
 import { Strip, type StripHandle } from './strip.tsx'
 import { wake } from './sound.ts'
-import { OpenBar, toggleMute, togglePlay, titleOf } from './openbar.tsx'
-import { Intro, startIntro, skipIntro } from './intro.tsx'
+import { One, toggleMute, togglePlay } from './one.tsx'
 import { SearchBox } from './search.tsx'
-import { InfoPanel, AboutPanel } from './panels.tsx'
-import { WAYS, current, openTab, everythingBack, widen } from './views.ts'
+import { WAYS, current, everythingBack, widen } from './views.ts'
 import { Dock, choosing, seek, up, useGlass } from './dock.tsx'
 import { Show } from './show.tsx'
 import { why } from './find.ts'
-import { Telling } from './tell.tsx'
-import { hush } from './voice.ts'
-import { Tags, type TagsHandle } from './tags.tsx'
 import { next, pause, play, show, stop as stopShow } from './play.ts'
 import { listenIn } from './said.ts'
-import { People } from './people.tsx'
-import { SameAge } from './age.tsx'
 import { say } from '../core/time.ts'
-import { asking, base, by, before, cat as shown, center, chrome, edits, hover, full, intro, level, live, muted, narrowed, open, panel, playing, query, scrubbing, searching, seen, tab, tell, telling, toast } from './store.ts'
-import { NAME } from './store.ts'
+import { NAME, before, by, cat as shown, center, chrome, full, level, live, muted, narrowed, open, playing, query, ready, searching, tell, toast } from './store.ts'
 import * as Icon from './icons.tsx'
 
 export function App() {
@@ -38,9 +30,7 @@ export function App() {
   const contents = useRef<ContentsHandle | null>(null)
   const strip = useRef<StripHandle | null>(null)
   const words = useRef<Labels | null>(null)
-  const tags = useRef<TagsHandle | null>(null)
   const edges = useRef<HTMLDivElement>(null)
-  const asked = useRef(-1)
   const cat = shown.value!
 
   useEffect(() => {
@@ -51,6 +41,7 @@ export function App() {
     space.head = 22
     reduced.addEventListener('change', () => (space.reduced = reduced.matches))
     space.muted = muted.value
+    const paint = (t: number) => { space.tick(t); requestAnimationFrame(paint) }
     const size = () => space.size(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, small ? 2.5 : 2))
     const lab = new Labels(labels.current!)
     const shelf = new Shelf(front.current!)
@@ -63,8 +54,8 @@ export function App() {
       // Moving around inside a picture isn't reaching for a control.
       if (!chrome.value && (reach || level.value <= 4.2)) chrome.value = true
       idle = window.setTimeout(() => {
-        // An open picture gets the whole room once your hands are still.
-        if (open.value >= 0 && (innerWidth >= 700 || level.value > 4.2) && !before.value && !show.value && !asking.value && !telling.value && !panel.value && !searching.value && !document.activeElement?.closest('.beside, .strip, .top') && !(HOVERS && document.querySelector('.beside:hover, .strip:hover, .top > :hover'))) chrome.value = false
+        // Once your hands are still, there's only the picture.
+        if (open.value >= 0 && (innerWidth >= 700 || level.value > 4.2) && !before.value && !show.value && !searching.value && !document.activeElement?.closest('.one, .top') && !(HOVERS && document.querySelector('.one :hover, .top > :hover'))) chrome.value = false
       }, level.value > 4.2 ? 1300 : 5200)
     }
     space.onAir = (on, ask) => { up.value = on; choosing.value = on && ask }
@@ -73,37 +64,26 @@ export function App() {
       const was = level.value
       level.value = Math.round(f.z * 4) / 4
       // Up close it's only the picture, until you reach for something.
-      if (was <= 4.2 && level.value > 4.2 && !panel.value) chrome.value = false
+      if (was <= 4.2 && level.value > 4.2) chrome.value = false
       // Going into a year from a search puts the search away. What it found stays.
       if (was < 0.75 && level.value >= 0.75) searching.value = false
-      if (f.z > 1.5 && !seen.value && !intro.value) { seen.value = true; localStorage.setItem('seen', '1') }
-      if (f.z > 2.5) tags.current?.place(f.openRect)
       if (f.center !== center.value) center.value = f.center
-      if (f.hover !== hover.value) hover.value = f.hover
-      scrubbing.value = f.scrubbing
       shelf.draw(f, space)
       contents.current?.draw(f, shelf.hits)
       lab.draw(f, space)
       strip.current?.draw(f)
-      // The words change color as the light goes, not before or after.
-      stage.current!.parentElement!.toggleAttribute('data-dusk', space.dusk > 0.5 && tab.value !== 'people')
       const [left, right] = space.more
       edges.current?.classList.toggle('left', left)
       edges.current?.classList.toggle('right', right)
-      // What's being said is written along the bottom of the picture itself.
-      if (f.open >= 0) document.documentElement.style.setProperty('--said', `${Math.max(16, innerHeight - f.openRect[1] - f.openRect[3] / 2 + 14).toFixed(0)}px`)
     }
     space.onOpen = (i) => {
       open.value = i
       before.value = false
       // The search did its job once you've opened something it found.
       if (i >= 0) searching.value = false
-      if (i !== asked.current) { asking.value = telling.value = false; if (!show.value) hush() }
-      if (i < 0) full.value = false
-      asked.current = i
-      if (i < 0 && panel.value === 'info') panel.value = null
+      else full.value = false
       // The address follows the open picture, so a reload or a bookmark comes back to it.
-      if (!intro.value) history.replaceState(null, '', i >= 0 ? `#${space.items[i].id}` : location.pathname + location.search)
+      history.replaceState(null, '', i >= 0 ? `#${space.items[i].id}` : location.pathname + location.search)
       void listenIn(i >= 0 ? space.items[i] : null)
       rest(true)
     }
@@ -118,10 +98,9 @@ export function App() {
     space.onPlaying = (on) => (playing.value = on)
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { capture: true, passive: true })
     space.onSilenced = () => (muted.value = true)
-    space.onTapOpen = () => { if (asking.value || telling.value) asking.value = telling.value = false; else if (space.video) togglePlay(); else full.value = !full.value }
+    space.onTapOpen = () => { if (space.video) togglePlay(); else full.value = !full.value }
     words.current = lab
     space.onInput = () => {
-      if (intro.value) skipIntro()
       stopShow()
       rest(false)
     }
@@ -133,18 +112,19 @@ export function App() {
     addEventListener('pointerdown', () => document.body.classList.remove('tabbed'), true)
     addEventListener('resize', size)
     size()
+    // Every album at once, or the one picture a link asked for.
+    const asked = cat.items.findIndex((it) => it.id === location.hash.slice(1))
     space.show(timeline(cat), { z: 0, instant: true })
+    if (space.groupOf[asked] >= 0) space.cut(asked)
     listen(stage.current!, space, { onKey: keys })
-    const named = effect(() => { if (asking.value || telling.value || panel.value) { chrome.value = true; full.value = false } })
-    const stop = effect(() => { space.chrome.to = chrome.value && !full.value && !intro.value ? 1 : 0; space.glass.alone = full.value; space.wake() })
-    const rests = effect(() => { space.paused = tab.value === 'people' || tab.value === 'age'; if (tab.value === 'people') stage.current!.parentElement!.removeAttribute('data-dusk'); space.wake() })
+    const stop = effect(() => { space.chrome.to = chrome.value && !full.value ? 1 : 0; space.glass.alone = full.value; space.wake() })
+    ready.value = true
     void space.gpu.tex.microReady.then(() => {
-      startIntro(space, shown.value!)
-      const loop = (t: number) => { space.tick(t); requestAnimationFrame(loop) }
-      requestAnimationFrame(loop)
+      // A canvas is black until it's first drawn on, so it waits for that.
+      requestAnimationFrame((t) => { paint(t); canvas.current!.style.visibility = 'visible' })
     })
     ;(window as never as { space: Space }).space = space
-    return () => { stop(); rests(); named() }
+    return stop
   }, [])
 
   // A saved change can move pictures, so the space starts over with the new order and stays where it was.
@@ -159,40 +139,30 @@ export function App() {
 
   const o = open.value
   const i = o >= 0 ? cat.items[o] : null
-  const quiet = !chrome.value || full.value || intro.value
-  const more = useGlass('more')
+  const quiet = !chrome.value || full.value
   return (
-    <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', panel.value && 'paneled', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full', searching.value && 'searching', tab.value].filter(Boolean).join(' ')}>
-      <div class="stage" ref={stage} inert={tab.value === 'people' || tab.value === 'age'} role="application" tabIndex={0} aria-label="The timeline. Arrow keys move through time, up and down move closer and farther, Escape goes back out.">
-        <canvas ref={canvas} />
+    <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full', searching.value && 'searching'].filter(Boolean).join(' ')}>
+      <div class="stage" ref={stage} role="application" tabIndex={0} aria-label="The timeline. Arrow keys move through time, up and down move closer and farther, Escape goes back out.">
+        <canvas ref={canvas} style={{ visibility: 'hidden' }} />
         <canvas ref={front} class="front" aria-hidden="true" />
         <div class="labels" ref={labels} aria-hidden="true" />
       </div>
       <Contents cat={cat} handle={contents} />
-      <div class="shade" aria-hidden="true" />
       <div class="top">
-        {(level.value >= 0.5 || tab.value !== 'time') && <button class="home-link" onClick={() => goHome(cat)} aria-label={`${NAME.value}. Every year at once`}><Mark />{NAME.value}</button>}
-        <WayBack cat={cat} />
-        <button class="more" ref={more as never} aria-label="About this archive" aria-pressed={panel.value === 'about'} onClick={() => (panel.value = panel.value === 'about' ? null : 'about')}><Icon.Dots /></button>
+        {level.value >= 0.5 && <button class="home-link" onClick={() => goHome(cat)} aria-label={`${NAME.value}. Every year at once`}><Mark />{NAME.value}</button>}
+        <WayBack />
       </div>
       <Dock cat={cat} />
       {full.value && o >= 0 && <Shut />}
-      {tab.value === 'people' && <People cat={cat} />}
-      {tab.value === 'age' && <SameAge cat={cat} />}
-      <OpenBar cat={cat} />
+      <One cat={cat} />
       <div class="edges" ref={edges} inert={level.value < 1 || level.value > 3}>
         <button class="earlier" aria-label="Earlier" onClick={() => live.space!.page(-1)}><Icon.Left /></button>
         <button class="later" aria-label="Later" onClick={() => live.space!.page(1)}><Icon.Right /></button>
       </div>
       <Strip cat={cat} handle={strip} />
       {searching.value && <SearchBox cat={cat} />}
-      {panel.value === 'info' && i && <InfoPanel key={i.id} cat={cat} it={i} n={o} />}
-      {panel.value === 'about' && <AboutPanel cat={cat} />}
-      <Tags cat={cat} handle={tags} />
-      {telling.value && i && <Telling key={i.id} it={i} title={titleOf(cat, i, o)} />}
       <Show />
-      <Intro />
-      {toast.value && <div class="toast" role="status">{toast.value.text}{toast.value.undo && <button onClick={() => { toast.value?.undo?.(); toast.value = null }}>Undo</button>}</div>}
+      {toast.value && <div class="toast" role="status">{toast.value}</div>}
       <div class="sr" aria-live="polite">{i ? [titleOf(cat, i, o), say(i.d, i.conf)].filter(Boolean).join(', ') : ''}</div>
     </main>
   )
@@ -205,22 +175,19 @@ function Shut() {
 }
 
 /** One plain way back, always in the same place, that says where it goes. */
-function WayBack({ cat }: { cat: Catalog }) {
-  const ref = useGlass('main'), z = level.value, t = tab.value, early = intro.value, at = open.value >= 0 ? open.value : center.value, set = narrowed.value
-  const s = live.space
-  if (!s || early || full.value) return null
-  const page = t !== 'time', all = set ? 'All of these' : WAYS.find((w) => w.id === by.value)!.all
-  if (page) return <button class="way-back" ref={ref as never} onClick={() => openTab(cat, 'time')}><Icon.Left />{all}</button>
-  if (z < 0.5) return null
-  if (z >= 3.75) return <button class="way-back" ref={ref as never} onClick={() => s.back()}><Icon.Left />{z > 4.2 ? 'Whole picture' : s.backTo() > 0.5 ? (/\?$/.test(s.bookOf(at)) || (innerWidth < 700 && s.bookOf(at).length > 12) ? 'Back to the book' : `Back to ${s.bookOf(at)}`) : all}</button>
-  return <button class="way-back" ref={ref as never} onClick={() => s.go(s.centerItem(), 0, { remember: false })}><Icon.Left />{all}</button>
+function WayBack() {
+  const ref = useGlass('main'), z = level.value, at = open.value >= 0 ? open.value : center.value, s = live.space
+  if (!s || full.value || z < 0.5) return null
+  const all = narrowed.value ? 'All of these' : WAYS.find((w) => w.id === by.value)!.all, book = s.bookOf(at)
+  const [say, go] = z > 4.2 ? ['Whole picture', () => s.back()]
+    : z >= PHOTO - 0.25 && s.backTo() > 0.5 ? [innerWidth < 700 && book.length > 12 ? 'Back to the book' : `Back to ${book}`, () => s.back()]
+    : [all, () => (z >= PHOTO - 0.25 ? s.back() : s.go(s.centerItem(), 0, { remember: false }))] as const
+  return <button class="way-back" ref={ref as never} onClick={go}><Icon.Left />{say}</button>
 }
 
 /** The name goes back to every year at once, from anywhere. */
 function goHome(cat: Catalog) {
-  panel.value = null
   const s = live.space!
-  if (tab.value !== 'time') openTab(cat, 'time')
   if (by.value !== 'year' || narrowed.value) everythingBack(cat)
   else if (s.z.to > 0.5) s.go(s.centerItem(), 0, { remember: false })
 }
@@ -240,22 +207,13 @@ function keys(e: KeyboardEvent): boolean {
     return true
   }
   if (e.key === 'p') { play(); return true }
-  if (tab.value === 'people' || tab.value === 'age') {
-    if (e.key !== 'Escape') return false
-    openTab(shown.value!, 'time')
-    return true
-  }
-  if (e.key === 'Escape' && (asking.value || telling.value)) { asking.value = telling.value = false; return true }
   if (e.key === 'Escape' && full.value && s.z.to < 4.2) { full.value = false; chrome.value = true; return true }
-  if (e.key === 'Escape' && panel.value) { panel.value = null; return true }
   if (e.key === 'Escape' && up.value) { s.settle(); return true }
   if (e.key === 'Escape' && s.z.to < 0.5 && narrowed.value) { widen(shown.value!); return true }
   if (s.open >= 0) {
     if (e.key === ' ' && s.video) { togglePlay(); return true }
     if (e.key === 'm') { toggleMute(); return true }
-    if (e.key === 'i') { panel.value = panel.value === 'info' ? null : 'info'; return true }
     if (e.key === 'o') { s.toggleBefore(); before.value = s.showBefore; return true }
   }
   return false
 }
-void base; void edits

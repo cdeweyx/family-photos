@@ -1,6 +1,5 @@
 import { render } from 'preact'
 import './style.css'
-import './look.css'
 import { App } from './app.tsx'
 import { loadCatalog } from '../core/catalog.ts'
 import { base, edits, NAME } from './store.ts'

@@ -2,10 +2,10 @@
 import type { Catalog } from '../core/types.ts'
 import { bound, type Keep } from './binding.ts'
 import { dye } from '../core/look.ts'
-import { showable, timeline } from './groups.ts'
+import { showable } from './groups.ts'
 import type { Group } from './layout.ts'
 import { signal } from '@preact/signals'
-import { by, live, narrowed, tab, tell, type Tab, type Way } from './store.ts'
+import { by, live, narrowed, tell, type Way } from './store.ts'
 
 export const WAYS: { id: Way; one: string; all: string }[] = [
   { id: 'year', one: 'year', all: 'All years' },
@@ -27,22 +27,14 @@ function books(cat: Catalog, way: Way, keep: Keep = kept): Group[] {
 export function bindBy(cat: Catalog, way: Way) {
   const s = live.space!, groups = books(cat, way)
   if (!groups.length) {
-    tell(way === 'person' ? 'Nobody has been found in these yet.' : `None of these have a ${way} yet.`)
+    tell(way === 'person' ? 'None of these have anyone with a name yet.' : `None of these have a ${way} yet.`)
     s.settle()
     return false
   }
   instead.value = null
-  if (tab.value !== 'time') openTab(cat, 'time')
   if (way === by.value && s.z.to < 0.5) { s.settle(); return true }
   s.bind(groups, () => { by.value = way })
   return true
-}
-
-export function openTab(cat: Catalog, t: Tab) {
-  const s = live.space!, page = t !== 'time'
-  const was = tab.value
-  tab.value = t
-  if (page) { if (s.open >= 0) { s.z.set(0); s.show(s.groups, { z: 0, instant: true }) } s.leave(); s.settle() } else if (was !== 'time') s.show(books(cat, by.value), { z: 0, instant: true })
 }
 
 /** When what's kept has no books the way they were, it goes by year. This is how they were, so it can go back. */
@@ -100,13 +92,4 @@ export function everythingBack(cat: Catalog) {
   if (by.value === 'year') return widen(cat)
   only = null
   s.bind(books(cat, 'year'), () => { by.value = 'year'; narrowed.value = null; s.flock.lit = null })
-}
-/** Makes sure a picture is in one of the books before going to it. */
-export function within(cat: Catalog, i: number) {
-  const s = live.space!
-  if (s.groupOf[i] >= 0) return
-  only = null
-  narrowed.value = null
-  by.value = 'year'
-  s.show(timeline(cat), { z: 0, instant: true })
 }

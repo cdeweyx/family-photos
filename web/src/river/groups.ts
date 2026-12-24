@@ -4,6 +4,17 @@ import type { Group } from './layout.ts'
 
 export const showable = (it: Item) => !it.dup && !it.bad && !it.hidden
 
+const NUM = '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|sixteen|eighteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)'
+const NTH = '(?:\\d{1,3}(?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|sixteenth|eighteenth|twentieth|thirtieth|fortieth|fiftieth|sixtieth|seventieth|eightieth|ninetieth)'
+const MONTH = '(?:january|february|march|april|may|june|july|august|september|october|november|december)'
+const PARTY = new RegExp(`\\b${NTH}[ -](?=(?:birthday|bday)\\b)`, 'gi')
+const COUNTED = new RegExp(`\\b(birthday) (?:number |no\\. ?|#)?${NUM}\\b`, 'gi')
+const AGE = new RegExp(`\\b(?:${NTH}[ -](?:birthday|bday)|(?:turn(?:s|ed|ing)?|aged?) ${NUM}\\b|${NUM}[ -](?:years?|months?)[ -]old|born)\\b|birthday.*\\b${MONTH}\\b|\\b${MONTH}\\b.*birthday`, 'i')
+/** Nobody's age is ever shown. "Sam's 4th birthday" is Sam's birthday. */
+export const ageless = (title: string) => title.replace(PARTY, '').replace(COUNTED, '$1')
+/** Words that would give away how old someone is, or when they were born. They still work in a search. */
+export const tellsAge = (words: string) => AGE.test(words)
+
 const placed = new WeakMap<Moment[], Map<string, number>>()
 /** The one year each moment is filed under. When a date could be several years, it stays with its neighbors. The date itself still says it's a guess. */
 export function filed(ms: Moment[]): Map<string, number> {
@@ -22,10 +33,6 @@ export function filed(ms: Moment[]): Map<string, number> {
   placed.set(ms, out)
   return out
 }
-export function momentTitle(cat: Catalog, m: Moment): string {
-  return m.title ?? cat.items.find((i) => i.id === m.hero)?.name ?? ''
-}
-
 /** Years between two headings, when nothing in the whole archive falls in them. */
 export function gapBetween(cat: Catalog, a: number, b: number): Group['gap'] {
   if (b - a < 2) return
@@ -50,7 +57,15 @@ export function timeline(cat: Catalog, only?: (it: Item, i: number) => boolean):
     const y = years.get(m.id)!
     const gap = last && y !== last ? gapBetween(cat, last, y) : undefined
     last = y
-    out.push({ key: m.id, items: list, hero, label: m.title ?? cat.items[hero].name ?? '', sub: say(it.d.split('T')[0], m.conf), band: String(y), ...(gap && { gap }) })
+    out.push({ key: m.id, items: list, hero, label: ageless(m.title ?? cat.items[hero].name ?? ''), sub: say(it.d.split('T')[0], m.conf), band: String(y), ...(gap && { gap }) })
   })
   return out
+}
+
+/** What to call a picture. Someone looked at each moment and gave it a title, which beats what a computer calls one photo in it.
+ *  Scenes, and anything named by the family, keep their own. */
+export function titleOf(cat: Catalog, it: Item, i: number): string {
+  if (it.name && it.ns) return ageless(it.name)
+  const m = cat.moments.find((m) => i >= m.from && i < m.to)
+  return ageless(m?.title ?? it.name ?? '')
 }

@@ -33,7 +33,7 @@ uniform vec4 shape[${PIECES}];      // middle and half size of each piece
 uniform float ink[${PIECES}];       // 0 frosted, 1 dark
 uniform vec4 lens; uniform float lensOn, pull;
 uniform vec4 page;                  // where the words sit: left, top, width, height
-uniform float dark, solid, dpr, t;
+uniform float dark, busy, solid, dpr, t;
 float box(vec2 p, vec2 b) { float r = min(b.x, b.y); r = min(r, 34.0); vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
 // Two pieces that come close run together, like drops do.
 float melt(float a, float b) { float k = 9.0, h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
@@ -78,7 +78,8 @@ void main() {
   // Enough of its own color that words on it always read, whatever's behind.
   vec3 frost = mix(vec3(0.985, 0.992, 1.0), vec3(0.06, 0.105, 0.18), dark);
   vec3 navy = mix(vec3(0.075, 0.13, 0.225), vec3(0.95, 0.97, 1.0), dark);
-  float hold = mix(0.44, 0.68, dark);
+  // With every picture passing behind it, it's frosted more, so it stays pale and the words stay easy.
+  float hold = mix(mix(0.44, 0.74, busy), 0.68, dark);
   hold = mix(hold, 0.94, solid);
   c = mix(c, frost, hold * (1.0 - steep * 0.72));
   float deep = max(inky, inn);
@@ -274,7 +275,7 @@ export class Glass {
     return going
   }
   /** Moves every piece toward what the page says now, and draws them. True while anything's still moving. */
-  frame(o: { W: number; H: number; dt: number; now: number; dark: number; chrome: number; still: boolean; pointer: { x: number; y: number; inside: boolean } }): boolean {
+  frame(o: { W: number; H: number; dt: number; now: number; dark: number; busy: number; chrome: number; still: boolean; pointer: { x: number; y: number; inside: boolean } }): boolean {
     const { gl, gpu, pieces, body } = this, { W, H, still } = o, dt = Math.min(0.033, o.dt)
     let going = false
     // The light leans with the hand.
@@ -336,6 +337,7 @@ export class Glass {
       const pw = this.pen.canvas.width / gpu.dpr, ph = this.pen.canvas.height / gpu.dpr
       gl.uniform4f(body.u('page'), main.at[0] - pw / 2, main.at[1] - ph / 2, pw, ph)
       gl.uniform1f(body.u('dark'), o.dark)
+      gl.uniform1f(body.u('busy'), o.busy)
       gl.uniform1f(body.u('solid'), this.solid ? 1 : 0)
       gl.uniform1f(body.u('dpr'), gpu.dpr)
       gl.uniform1f(body.u('t'), o.now)

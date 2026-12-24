@@ -20,4 +20,5 @@ const dyed = new Map<string, Cloth>()
 export function dye(bands: string[]) { dyed.clear(); bands.forEach((n, k) => dyed.set(n, CLOTHS[TURN[k % TURN.length]])) }
 export const clothOf = (band: string | number) => dyed.get(String(band)) ?? CLOTHS[(((Number(String(band).split('|').pop()) || 2) % 10) + 10) % 10]
 export const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number]
-export const ROOM = { wall: '#e9eef2', table: '#fafbfc', dusk: '#101c2e', open: '#0f1826', dark: '#07090d' }
+/** One pale wall, a shade deeper behind an open picture, and the dark that Play sits in. */
+export const ROOM = { wall: '#e9eef2', deep: '#dde5eb', dark: '#07090d' }
