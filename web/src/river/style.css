@@ -226,6 +226,7 @@ ul { list-style: none; }
   .show-said { bottom: 40px; width: calc(100vw - 40px); }
 }
 @media (max-width: 700px) {
+  .top { padding: 10px 18px 0; }
   .headline { left: 18px; top: 16px; } .up .headline, .up.home .spine { opacity: 0; } .up.home .spine button { pointer-events: none; }
   .spine button { width: calc(175px * var(--k)); height: calc(40.2px * var(--k)); } .spine img { width: calc(203px * var(--k)); height: calc(68.2px * var(--k)); }
   .dock { bottom: 18px; gap: 9px 7px; flex-wrap: wrap; justify-content: center; width: 100vw; }

@@ -47,6 +47,6 @@ Everything made from the originals lives in one folder, set by `FAMILY_LIBRARY` 
 | `edits.jsonl` | Names, dates, stories and everything else the family has told it, append-only | the app's server |
 | `stories/<id>.webm` or `.m4a` | Stories told out loud | an earlier version of the app |
 
-**The last two can't be made again.** Everything else can be rebuilt from the originals, so back those two up.
+**The hand-made ones and the last two can't be made again.** Everything else can be rebuilt from the originals, so back those up.
 
 Every step skips finished work, writes to a temporary name and renames, and can be killed at any point.

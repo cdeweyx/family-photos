@@ -133,6 +133,8 @@ const server = createServer(async (req, res) => {
     if (path.startsWith('/lib/')) {
       const file = inside(paths.library, path.slice(5))
       if (!file) return fail(res, 404, 'Not here')
+      // The name may not have been drawn. That's an answer, not a mistake.
+      if (path === '/lib/name.svg' && !existsSync(file)) { res.writeHead(204, { 'Cache-Control': 'no-cache' }); res.end(); return }
       return sendFile(req, res, file, path.startsWith('/lib/media/') ? 'private, max-age=3600' : 'no-cache')
     }
     const file = inside(paths.dist, path === '/' ? 'index.html' : path.slice(1))

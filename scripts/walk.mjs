@@ -21,7 +21,7 @@ const reach = async (want, most = 80) => { for (let i = 0; i < most; i++) { if (
 p.on('request', (r) => { if (r.method() !== 'GET') { bad++; console.log('FAIL tried to save something', r.url()) } })
 await p.goto(url + '/'); await p.waitForFunction(() => window.space?.frames.length > 5)
 check('it opens on every album, at rest', await s(() => window.space.z.x === 0 && window.space.z.to === 0 && window.space.air.x === 0 && window.space.open < 0))
-check('with the name, the dock and nothing else', await s(() => [...document.querySelectorAll('main button, main input')].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest('[inert]')).every((e) => e.closest('.dock'))))
+check('with the name, the dock and nothing else', await s(() => [...document.querySelectorAll('main button, main input')].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest('[inert]')).every((e) => e.closest('.dock, .spine'))))
 await wait(1200)
 const order = []
 for (let i = 0; i < 10; i++) { await key('Tab', 1, 20); order.push(await at()) }
@@ -35,7 +35,7 @@ const shown = () => s(() => [...document.querySelectorAll('main button, main [ro
 const photo = await s(() => [...window.space.order].find((i, k) => window.space.items[i].k === 'p' && k > 50)); await s((i) => window.space.go(i, 4), photo); await wait(1600)
 const around = await shown()
 check('around a picture: home, back, before and after', around.length === 4 && around[0].startsWith(await p.title()) && /^Back to/.test(around[1]) && around[2] === 'Previous picture' && around[3] === 'Next picture', around.slice(1).join(' > '))
-check('and no words on it', await s(() => ['h1', 'h2', 'p', 'dialog', 'aside', 'textarea'].every((q) => ![...document.querySelectorAll('main ' + q)].some((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })))))
+check('and no words on it', await s(() => ['h1:not(.spine)', 'h2', 'p', 'dialog', 'aside', 'textarea'].every((q) => ![...document.querySelectorAll('main ' + q)].some((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })))))
 await key('i', 1, 500); check('i does nothing', (await shown()).length === 4)
 check('next can be reached', await reach(/^Next picture$/)); const b4 = await s(() => window.space.open); await key('Enter', 1, 1000)
 check('and goes to the next one', await s(() => window.space.order.indexOf(window.space.open)) === (await s((i) => window.space.order.indexOf(i), b4)) + 1)
