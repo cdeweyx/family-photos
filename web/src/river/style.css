@@ -381,17 +381,17 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .ways button { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; font-size: 18px; font-weight: 700; color: var(--ink); white-space: nowrap; }
 .ways button[aria-current] { box-shadow: inset 0 -4px 0 var(--tomato); }
 @media (hover: hover) { .ways button:not(.go):hover { box-shadow: inset 0 -4px 0 var(--ink); } }
-.ways .go { background: var(--tomato); color: #fff; margin-left: 10px; padding: 0 20px 0 13px; }
-.ways .go:hover { background: #cf3420; }
+.ways .go { background: #d6341e; color: #fff; margin-left: 10px; padding: 0 20px 0 13px; }
+.ways .go:hover { background: #bd2b17; }
 .ways button:last-child { padding: 0 10px; }
 .home-link, .ways button { transition: color 0.2s, background-color 0.2s, scale 0.12s; }
 /* Beside an open picture nothing is brighter than the picture. */
 [data-dusk] .ways .go, .app.age .ways .go { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.45); }
-/* On a dark shelf the names glow and the years stay ink on the board's edge. */
+/* On a dark shelf the names glow and so do the years on the board's edge. */
 [data-dusk] .label.lane b { color: var(--ink); }
-[data-dusk] .label.band b { color: #131a3c; }
+[data-dusk] .label.band b { color: rgb(255 255 255 / 0.86); }
 [data-dusk] .strip-years span { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.28); }
-[data-dusk] .strip-years { opacity: 0.62; transition: opacity 0.3s; }
+[data-dusk] .strip-years { opacity: 0.4; transition: opacity 0.3s; }
 [data-dusk] .strip:hover .strip-years, [data-dusk] .strip:focus-within .strip-years { opacity: 1; }
 .quiet .top { opacity: 0; pointer-events: none; }
 .quiet .top > * { pointer-events: none; }
@@ -445,7 +445,7 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .strip-bubble b { font-size: 16px; color: var(--navy); text-shadow: none; background: var(--paper); padding: 2px 8px; }
 
 /* The words beside an open picture. */
-.beside { --w: clamp(372px, 30vw, 620px); position: fixed; z-index: 1; right: 0; top: 0; bottom: 62px; width: var(--w); padding: 92px 40px 18px 10px; display: flex; flex-direction: column; opacity: 0; transition: opacity 0.35s; pointer-events: none; background: linear-gradient(90deg, rgb(19 26 60 / 0), var(--room) 26px); color: var(--ink); overflow: auto; scrollbar-width: none; }
+.beside { --w: clamp(372px, 30vw, 620px); position: fixed; z-index: 1; right: 0; top: 0; bottom: 62px; width: var(--w); padding: 92px 40px 18px 10px; display: flex; flex-direction: column; opacity: 0; transition: opacity 0.35s; pointer-events: none; background: linear-gradient(90deg, rgb(12 16 31 / 0), #0c101f 26px); color: var(--ink); overflow: auto; scrollbar-width: none; }
 .beside > * { padding-left: 20px; }
 .beside.on { opacity: 1; pointer-events: auto; transition: opacity 0.45s 0.08s; }
 .quiet .beside, .inside .beside { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
@@ -463,7 +463,6 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .age-who .who svg { width: 18px; height: 18px; }
 .name-form .fix { justify-self: start; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 @media (min-width: 1000px) { .opened .toast { left: auto; right: 40px; bottom: 150px; translate: none; } }
-.tape-label { position: absolute; left: 0; top: 0; margin: 0; opacity: 0; color: #17204a; font: 850 20px/1 Anybody, sans-serif; font-variation-settings: 'wdth' 84; white-space: nowrap; overflow: hidden; pointer-events: none; transition: color 0.5s; }
 .told { margin-top: 16px; font-size: 18px; line-height: 1.4; white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
 .lines .now button { background: var(--press); color: var(--ink); font-weight: 600; }
 .do { display: grid; margin-top: 22px; gap: 0; padding-left: 8px !important; }
@@ -542,9 +541,15 @@ section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 var
 .ages span { font-size: 15px; font-weight: 600; }
 .grow { background: var(--go); color: var(--go-ink); font-size: 17px; font-weight: 700; height: 42px; padding: 0 18px 0 12px; }
 .grow:hover { background: var(--go-over); }
+/* Each row of marks says whose pictures it holds. */
+.dial { margin-left: 122px; }
+.ticks b, .ages b { position: absolute; left: -122px; width: 112px; font-size: 15px; line-height: 18px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ages b { line-height: 14px; }
 @media (max-width: 759px) {
   section.age canvas { clip-path: inset(96px 0 var(--under, 192px) 0); }
-  .age-now h2 { font-size: 27px; white-space: nowrap; }
+  .age-now h2 { font-size: 26px; white-space: nowrap; }
+  .dial { margin-left: 74px; }
+  .ticks b, .ages b { left: -74px; width: 66px; font-size: 13px; }
   .age-foot { bottom: 14px; row-gap: 10px; }
   .age-who .who { font-size: 20px; }
   .age-who, .when { font-size: 16px; }
@@ -599,9 +604,6 @@ section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 var
   .label span { font-size: 15px; }
   .strip-years span { font-size: 12px; }
   .strip-window { opacity: 0; }
-  /* The year you're in always has its whole number. */
-  .strip-years span.here { min-width: 46px; margin-left: min(0px, calc((var(--w) - 46px) / 2)); font-size: 0; z-index: 1; }
-  .strip-years span.here::before { content: attr(data-full); font-size: 14px; }
   .search [role=status] .textual { display: block; padding: 0; }
   .label.lane b { font-size: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; padding-bottom: 4px; }
   section.people ul.large { grid-template-columns: repeat(3, 1fr); gap: 14px 10px; }
@@ -618,3 +620,9 @@ section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 var
   .do b { font-size: 24px; }
   .do small, .facts, .beside .count { font-size: 20px; }
 }
+
+/* One picture open: only the story asks for anything, and the rest are plain words. */
+.do button:not(.main) { min-height: 48px; }
+.do button:not(.main) small { display: none; }
+.do button:not(.main) > svg { grid-row: 1; }
+.do button:not(.main) b { align-self: center; }

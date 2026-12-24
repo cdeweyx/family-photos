@@ -34,7 +34,7 @@ function Card({ year }: { year: string }) {
 export function Show() {
   const now = show.value
   const [near, setNear] = useState(false)
-  const last = useRef({ title: '', date: '', story: '' })
+  const last = useRef({ title: '', date: '', story: '', left: 0 })
   const on = !!now
   useEffect(() => {
     if (!on) return
@@ -53,7 +53,7 @@ export function Show() {
   const w = last.current
   return (
     <div class={'show' + (near || now.paused ? ' near' : '')}>
-      <div class={'show-words' + (now.date ? ' on' : '')} aria-live="polite">
+      <div class={'show-words' + (now.date ? ' on' : '')} aria-live="polite" style={innerWidth < 700 ? undefined : w.left > 330 ? { paddingRight: `calc(100% - ${w.left - 36}px)` } : { paddingLeft: `${Math.max(48, w.left + 38)}px` }}>
         <h2>{w.title || w.date}</h2>
         {w.title && <p>{w.date}</p>}
         {w.story && <p class="story">{w.story}</p>}

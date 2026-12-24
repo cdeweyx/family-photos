@@ -92,9 +92,9 @@ export class Shelf {
   /** A white board, seen a little from above. */
   private board(x: number, y: number, w: number, t: number, drop: number, night = 0) {
     const { c } = this
-    c.fillStyle = night > 0.5 ? '#8e9db5' : '#d3e1e6'
+    c.fillStyle = night > 0.5 ? '#2c3767' : '#d3e1e6'
     c.fillRect(x, y - t * 0.12, w, t * 0.34)
-    c.fillStyle = night > 0.5 ? '#b9c6d6' : '#f6f9f9'
+    c.fillStyle = night > 0.5 ? '#222c57' : '#f6f9f9'
     c.fillRect(x, y + t * 0.2, w, t * 0.8)
     if (!drop) return
     const g = c.createLinearGradient(0, y + t, 0, y + t + drop)
