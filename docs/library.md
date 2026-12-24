@@ -1,0 +1,49 @@
+# The library folder
+
+Everything made from the originals lives in one folder, set by `FAMILY_LIBRARY` (default: `library/` in the main checkout). The originals folder is `FAMILY_ORIGINALS` (default `~/Documents/personal/family-photos`) and is only ever opened for reading.
+
+`pipeline/fp/paths.py` holds both settings and the id functions. Every script imports it.
+
+## Ids
+
+- Photo: `p` + first 10 hex of sha1(path relative to the originals folder, NFC, forward slashes)
+- Video: `v` + the same
+- Scene: `<video id>-<start in whole seconds, 5 digits>`, for example `v0123456789-00412`
+
+## Layout
+
+| Path | What | Made by |
+|---|---|---|
+| `analysis/photos.json` | One row per photo: id, path, w, h (after rotation), orientation, bytes, camera, taken, sharpness | `fp.photos` |
+| `analysis/vision/<id>.json` | Apple Vision results for a photo or a poster frame | `fp.vision` |
+| `analysis/clip/{ids.json,vectors.npy}` | Image embeddings, float16, unit length | `fp.embed` |
+| `analysis/faces/{faces.json,vectors.npy,clusters.json}` | Every face, its embedding, and unnamed groups | `fp.faces` |
+| `analysis/faces/notes.json` | Written by whoever looked: plain labels, birthday guesses, groups to join, questions to ask. Points at faces, so it survives regrouping | by hand |
+| `analysis/faces/people.json` | The people the app shows, with their faces | `fp.people` |
+| `analysis/similar.json` | Near-duplicate and burst groups | `fp.similar` |
+| `analysis/captions.jsonl` | One machine-written sentence per item | `fp.captions` |
+| `analysis/restore.json` | Per scan: cast, what was changed, before and after numbers | `fp.restore` |
+| `analysis/restore_fit.json`, `restore_rolls.json` | Color fit per scan and per roll of film | `fp.restore` |
+| `analysis/restore_overrides.json` | Fixes by eye for single scans: dust spots to paint out, things to leave alone | by hand |
+| `analysis/dating.json`, `stamps.json`, `match.json` | Dates worked out by eye, date stamps read off tape, spreadsheet notes matched to scenes | by hand, `fp.video.*` |
+| `analysis/picks.json` | Shelf covers chosen by eye | by hand |
+| `analysis/video/authored/` | Scene titles, dates, better stills and extra cuts, written by whoever watched | by hand |
+| `analysis/video/<vid>/*.json` | probe, frame signatures, blanks, scenes, stamps, transcript | `fp.video.*` |
+| `analysis/videos.json` | Rolled up: every video and every scene | `fp.video.rollup` |
+| `media/s/<id>.jpg` | 320 px long edge | |
+| `media/m/<id>.jpg` | 1280 px long edge | |
+| `media/r/{s,m,l}/<id>.jpg` | Restored version of a scan (l is 2880 px) | |
+| `media/flip/<scene>.jpg` | 24 frames, 6 across by 4 down, each 192x144, 3 seconds at 8 fps | |
+| `media/face/<face id>.jpg` | 160 px face crop | |
+| `media/who/<face id>.jpg` | 320 px portrait, from the restored slide when there is one | `fp.people` |
+| `media/x/<scene>-<ms>.jpg` | A tape frame shown as a picture of its own | `fp.people` |
+| `media/micro-*.jpg`, `micro.json` | Every picture at 64 px, packed together | `fp.catalog` |
+| `said/<scene>.json` | What was said, with times, for captions | `fp.catalog` |
+| `models/` | Face models, open weights | downloaded once |
+| `catalog.json` | What the app loads | `fp.catalog` |
+| `edits.jsonl` | Names, dates, stories and everything else typed into the app, append-only | the app's server |
+| `stories/<id>.webm` or `.m4a` | Stories told out loud | the app's server |
+
+**The last two can't be made again.** Everything else can be rebuilt from the originals, so back those two up.
+
+Every step skips finished work, writes to a temporary name and renames, and can be killed at any point.
