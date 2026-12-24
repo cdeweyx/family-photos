@@ -169,7 +169,7 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
     const t = e.target as HTMLElement
     if (t.closest('input, textarea, [contenteditable]')) return
     if (keys.onKey(e)) return e.preventDefault()
-    if (space.paused || e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.metaKey || e.ctrlKey || e.altKey) return
     const onControl = !!t.closest('button, a, [role=slider]')
     const k = e.key
     if (onControl && (k === 'Enter' || k === ' ')) return

@@ -7,7 +7,7 @@ import type { Face } from './shelf.ts'
 import { nameEnds } from './material.ts'
 import type { Frame, Space } from './space.ts'
 import { live } from './store.ts'
-import { bandsOf, listed, scale } from './layout.ts'
+import { bandsOf, listed, scale, twoUp } from './layout.ts'
 
 export interface ContentsHandle { draw(f: Frame, faces: Face[]): void; layout(): void }
 
@@ -49,17 +49,13 @@ function write(s: Space, k: number): HTMLElement {
   const el = document.createElement('div')
   el.className = 'inside-lid'
   el.style.color = cloth.foil
-  const n = b.items.length, face = s.layouts[1].boxes![k], word = b.band.split('|').pop()!, year = /^\d{4}$/.test(word)
+  const face = s.layouts[1].boxes![k], word = b.band.split('|').pop()!, year = /^\d{4}$/.test(word)
   // A long name takes more lines, and the list starts under it.
   const ends = year ? 0 : nameEnds(pen, { ...face, cap: face.cap }, word), tall = Math.min(1.3, scale({ w: s.W, h: s.stageH, pad: 0 })), row = 23 * tall, over1 = year ? 0 : ends + 20 - (face.y - face.lid + face.pad * 1.7 + face.num * 1.5)
   if (over1) el.style.setProperty('--more', `${over1.toFixed(1)}px`)
   const good = b.groups.filter((g) => g.items.some((i) => s.items[i].star !== -1 && !s.items[i].dmg))
-  const lid = document.createElement('p')
-  lid.className = 'lid'
-  const films = b.items.filter((i) => s.items[i].k === 's').length, some1 = (k: number, a: string, z: string) => (k ? `${k.toLocaleString()} ${k === 1 ? a : z}` : '')
-  lid.textContent = [some1(n - films, 'picture', 'pictures'), some1(films, 'home movie', 'home movies')].filter(Boolean).join(', ')
   const list = document.createElement('ul')
-  const most = listed({ w: s.W, h: s.stageH, pad: 0 }), rows = Math.max(4, most - Math.ceil(over1 / row)), two = b.groups.length > most
+  const most = listed({ w: s.W, h: s.stageH, pad: 0 }), rows = Math.max(4, most - Math.ceil(over1 / row)), two = twoUp({ w: s.W, h: s.stageH, pad: 0 }, b.groups.length)
   // Two columns have a taller number above them.
   const room = two ? (rows - 3) * 2 : rows, wide = (face.w - face.pad * 2 - (two ? 12 : 0)) / (two ? 2 : 1) - (two ? 14 : 12), size = (17 * Math.max(1, tall)) / 1.09
   // A long title takes two lines. None of them are cut short to fit more in.
@@ -86,6 +82,6 @@ function write(s: Space, k: number): HTMLElement {
     li.className = 'rest'
     list.append(li)
   }
-  el.append(lid, list)
+  el.append(list)
   return el
 }

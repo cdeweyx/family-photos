@@ -133,9 +133,12 @@ void main() {
   float d = box(q, h, r);
   // It lies on the table, so it throws a small soft shadow, down and a little to the right.
   // On top of another print it's a hair off the paper, so its shadow is a hair wide.
-  float far = vMore.y > 0.5 ? 2.2 : clamp(g * 0.034, 3.0, 15.0);
+  // An open one comes off the wall toward you, so what it throws is far and soft.
+  float near = vMore.z, far = vMore.y > 0.5 ? 2.2 : mix(clamp(g * 0.034, 3.0, 15.0), min(46.0, 10.0 + g * 0.045), near);
   float s = box(q - vec2(far * 0.25, far * 0.6), h, r);
-  float shade = 0.17 * exp(-pow(max(s + far * 0.4, 0.0) / far, 2.0)) + 0.13 * on(d - 0.6);
+  float shade = mix(0.17, 0.20, near) * exp(-pow(max(s + far * 0.4, 0.0) / far, 2.0)) + 0.13 * on(d - 0.6);
+  // And a tighter one right under its edge, so it still has weight.
+  if (near > 0.0) { float t = box(q - vec2(2.0, 6.0), h, r); shade += near * 0.10 * exp(-pow(max(t + 3.0, 0.0) / 11.0, 2.0)); }
   vec2 w = q - vPic.xy, wh = vPic.zw * 0.5;
   // Only a slide mount's window has round corners. A print's picture is cut square.
   float hole = box(w, wh, kind > 2.5 ? 0.0 : 0.022 * g);
@@ -179,7 +182,8 @@ void main() {
   c = mix(c, vec3(0.03), on(hole));
   c *= mix(1.0, vLook.y, 0.55);
   float a = max(solid, shade * (1.0 - solid) * (kind > 0.5 && kind < 1.5 ? step(0.0, d) : 1.0)) ;
-  vec3 col = c * solid;
+  // Shadows here are the wall in less light, so they're blue, never gray.
+  vec3 col = c * solid + vec3(0.07, 0.13, 0.22) * (a - solid);
   o = vec4(col, a) * vLook.z;
 }`
 
@@ -373,14 +377,14 @@ export class Gpu {
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from)
   }
   /** Adds a holder to the list. `win` is where the picture's middle is from its own, and how large. */
-  mat(x: number, y: number, w: number, h: number, win: [number, number, number, number], a: number[], b: number[], kind: number, g: number, alpha: number, light: number, wide: boolean, lies = false) {
+  mat(x: number, y: number, w: number, h: number, win: [number, number, number, number], a: number[], b: number[], kind: number, g: number, alpha: number, light: number, wide: boolean, lies = false, near = 0) {
     const o = this.count++ * FLOATS, d = this.data
     d[o] = x; d[o + 1] = y; d[o + 2] = w; d[o + 3] = h
     d[o + 4] = win[0]; d[o + 5] = win[1]; d[o + 6] = win[2]; d[o + 7] = win[3]
     d[o + 8] = a[0]; d[o + 9] = a[1]; d[o + 10] = a[2]; d[o + 11] = kind
     d[o + 12] = b[0]; d[o + 13] = b[1]; d[o + 14] = b[2]; d[o + 15] = 0
     d[o + 16] = 0; d[o + 17] = light; d[o + 18] = alpha; d[o + 19] = g
-    d[o + 20] = wide ? 1 : 0; d[o + 21] = lies ? 1 : 0; d[o + 22] = d[o + 23] = 0
+    d[o + 20] = wide ? 1 : 0; d[o + 21] = lies ? 1 : 0; d[o + 22] = near; d[o + 23] = 0
     for (let k = 24; k < 32; k++) d[o + k] = 0
   }
   mats(from: number, to: number) {
@@ -392,7 +396,7 @@ export class Gpu {
     gl.uniform2f(matte.u('view'), this.cssW, this.cssH)
     gl.uniform2f(matte.u('eye'), this.eye[0], this.eye[1])
     gl.uniform1f(matte.u('reach'), EYE)
-    gl.uniform1f(matte.u('grow'), 44)
+    gl.uniform1f(matte.u('grow'), 120)
     gl.uniform1f(matte.u('dpr'), this.dpr)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from)
   }

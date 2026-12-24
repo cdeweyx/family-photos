@@ -1,7 +1,7 @@
 // What you see while it plays by itself: a few words, and controls when you reach for them.
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { next, pause, show, stop } from './play.ts'
-import { toggleMute } from './openbar.tsx'
+import { toggleMute } from './one.tsx'
 import { muted, said } from './store.ts'
 import { clothOf } from '../core/look.ts'
 import { album, year as numeral, type Body } from './material.ts'
@@ -31,7 +31,7 @@ function Card({ year }: { year: string }) {
 export function Show() {
   const now = show.value
   const [near, setNear] = useState(false)
-  const last = useRef({ title: '', date: '', story: '', left: 0 })
+  const last = useRef({ title: '', date: '', left: 0 })
   const on = !!now
   useEffect(() => {
     if (!on) return
@@ -55,7 +55,6 @@ export function Show() {
       <div class={'show-words' + (now.date ? ' on' : '')} aria-live="polite" style={innerWidth < 700 ? undefined : w.left > 330 ? { paddingRight: `calc(100% - ${w.left - 36}px)` } : { paddingLeft: `${Math.max(48, w.left + 38)}px` }}>
         <h2>{w.title || w.date}</h2>
         {w.title && <p>{w.date}</p>}
-        {w.story && <p class="story">{w.story}</p>}
       </div>
       {said.value && <p class="show-said">{said.value}</p>}
       <div class={'veil' + (now.dark ? ' on' : '')} />

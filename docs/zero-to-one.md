@@ -1,8 +1,12 @@
 # Family Photos: where it stands
 
+**The goal, in Conor's words.** Every screen is judged against it.
+
+> "I have decades of our family's photos and films. I want to open one beautiful place, see our whole life at once, and fall into it. The pictures should do the talking. Right now the site talks over them: captions, counts, buttons and features I don't need, and a background that changes color on me. It feels like software showing off. Strip it down to our pictures and an easy way through them, so polished that Dad gets it without help and I'm proud to show anyone."
+
 **What it is.** One person's family archive as a single place you move through: left to right is time, in and out is closeness. It runs on one Mac and nowhere else.
 
-**The loop.** Open it, see one picture, watch it turn out to be one of thousands. Grab any year. Go closer until one picture fills the room. Home movies play when you land on them. Tell it who someone is, and it can show you two childhoods side by side.
+**The loop.** Open it and see every album at once, with the pictures over them. Open any album. Go closer until one picture has the room to itself. Home movies play when you land on them. Send everything up into the air, and it comes down again by person, place or occasion.
 
 ## Decisions
 
@@ -10,10 +14,13 @@
 |---|---|
 | Space along the timeline follows how many pictures there are, not the calendar | Most of the archive is two years, and there are decades with nothing. True-scale time would be all empty space and one solid wall |
 | A year is a box on a shelf, and inside it every picture is in the thing it came in | The first look (near-black, a system font, a grid of squares) read as a demo. Four new ones were drawn on the real pictures and three critics ranked them blind. The shelf of boxes and the light table came first and second, so this is both |
-| The shelves are bright, and the lights go down when a picture opens | On the bright table, pictures lost to the old dark look in 22 of 39 blind comparisons. With the lights down and the mount gone they won 28 of 39, and the bright shelves kept their lead on everything else |
+| One pale wall at every depth | A room that flipped to navy in the air and around an open picture felt like three different sites. Pictures had scored better on dark (28 of 39 blind comparisons), so an open one wins that back with size, space and a wide soft shadow. Only Play is dark |
+| It opens on the ledge, at rest | The opening zoomed in before anyone knew where they were |
+| An open picture has no words | A title, a date and a computer's description talked over it. They're kept, and search still uses them |
+| The site only shows. Naming, dates and stories happen in chat | Naming faces, telling stories, favorites, a details panel and "same age" were all features to learn, and Dad needs none of them |
 | Someone picked every lead picture by eye | A score finds sharp faces, not the picture you'd stop on. Of 70 changed leads, three blind critics preferred the new one for 48. The other 22 went back |
 | Every step closer makes the chosen picture bigger | It once got smaller on the way in, and people felt they'd missed |
-| A picture goes by its moment's title | Someone looked at each moment. The computer's description of one photo is kept, folded away |
+| A picture goes by its moment's title, in the few places one shows | Someone looked at each moment. The computer's description of one photo is kept for search |
 | Search shows what's in the picture first, and offers what's only said | "Snow" is said on plenty of green lawns |
 | Five whole levels of closeness, with everything in between worked out live | Each resting level can be laid out with care, and a pinch still never cuts |
 | The picture under your fingers never moves while you zoom | It's what keeps you from getting lost |
@@ -23,12 +30,10 @@
 | Analysis is files in one library folder, and the app reads one catalog file | It can stop, crash and restart anywhere, and the app never depends on it running |
 | Edits are an append-only list laid over the catalog | Undo is another line. Rebuilding the catalog never loses what was typed |
 | Dates carry a confidence and a reason in plain words | A guess that looks certain would spoil every date that is |
-| No one has a name until they're named in the app | Matching faces is guessing |
+| Only people the family has named appear as people | Matching faces is guessing, and a stranger's face with a made-up description isn't family |
+| Birthdays are saved and never shown | They're there to work out dates with, not to read |
 | Play goes year by year on its own, starting with the season it is now | It's how a family would actually watch: sit down, press one button. In December it opens on Christmas |
-| Stories can be told out loud, and Play uses the recording | The people who know the stories would rather talk than type, and the voice is worth keeping too |
-| "Same age" holds two faces still and changes everything around them | Lining up the eyes is what makes the likeness visible |
-| Descriptions written by a computer say so | Same rule as dates: a guess never dresses up as a fact |
-| Restoration only changes color, contrast and dust, and the original is one tap away | Anything invented would make it a different picture |
+| Restoration only changes color, contrast and dust, and the original scan is kept (`O` shows it) | Anything invented would make it a different picture |
 | Cloth albums, picked from three live looks (a green room and bare white were the others) | The bright toy-box brand was wrong for a family. Fun belongs in the motion |
 | Every picture is one loose print, and the first version's swarm is prints between albums | It joins the two things that worked, and turns moving between years, people, places and occasions into the same move |
 | No menu. The pictures go up and come down in other books | A bar of links is a website. Being asked "which books?" is the album itself |
@@ -49,7 +54,7 @@ Three timelines were built on the real pictures. See `docs/directions.md` for ho
 
 ## Where it stands
 
-The albums, the glass navigation and the craft pass are running from the main checkout. Next is Conor's: who's who, then real birthdays, then stories.
+The simplified site is running from the main checkout: albums, the glass, one room, one picture at a time..
 
 ## Known soft spots
 

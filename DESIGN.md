@@ -6,29 +6,31 @@
 
 **Idea.** Every picture is one loose print, and every print has an album it goes home to.
 **The one rule.** A print never appears and never goes away. It only moves: out of a book, into the air, into another book, up to your face. If a move can't be shown as prints going somewhere, it's the wrong move.
+**The other rule.** The pictures do the talking. No titles, dates, counts or descriptions over them, and no button that isn't a way through them.
+**One room.** The wall is the same pale blue on the ledge, in the air and around an open picture. It never flips.
 **Attributes.** Quiet (never loud or childish). Well made (never glossy or fake-worn). Light on its feet (the fun is in how things move, not in how they're decorated).
 **Name.** The family's own, from `library/settings.json`. Without one it says "Family Photos".
 **Borrowed from.** Cloth-bound albums: dyed book cloth, gilt page edges, a window in the cover, a stamped title, a silk ribbon.
 **The loud thing.** The pictures. Nothing the interface draws competes with them.
 
 **Mark.** A navy album with its ribbon.
-**Voice.** Warm, short, certain only when it's certain. Sentence case. "About June 1969", "Nothing from 1974 to 1997 yet". Never "assets", "media", "content", "library" or "archive" on a button.
+**Voice.** Warm, short, and rare. Sentence case. "By year", "All years". Never "assets", "media", "content", "library" or "archive" on a button.
 
-**Motion principles.** The hand leads (a move starts within two frames and can be caught at any point). Things keep their identity (the one rule). The lights go down when the pictures are what you're looking at: in the air, and one at a time.
+**Motion principles.** The hand leads (a move starts within two frames and can be caught at any point). Things keep their identity (the one rule). The room stays put: pictures move, and the wall behind them doesn't change.
 
 **Anti-references.** The dark photo viewer (near-black, system font, pills, equal squares) and the bright toy box (primary colors, fat numbers). Both were earlier versions, and both were wrong.
-**Never.** Cream paper, sepia, fake scuffs, tape reels, loupes, hairlines everywhere, tracked capitals, a bar of links across the top.
+**Never.** Cream paper, sepia, fake scuffs, tape reels, loupes, hairlines everywhere, tracked capitals, a bar of links across the top, a background that changes color from one view to the next, an opening sequence, a caption on an open picture.
 
 ## Color
 
 | Token | Value | Where |
 |---|---|---|
-| Wall | `#e9eef2` | Behind the ledge, a little lighter in the middle |
-| Table | `#fafbfc` | Behind pictures once a book is open |
-| Dusk | `#101c2e` | When everything's in the air |
-| Open | `#0f1826` | Around one open picture |
-| Dark | `#07090d` | A picture left alone, and Play |
+| Wall | `#e9eef2` | Behind everything, a little lighter in the middle |
+| Deep | `#dde5eb` | The same wall, a shade deeper, eased in as one picture opens |
+| Dark | `#07090d` | Play only. It fades there and back |
 | `--navy` | `#152238` | Words and the main button |
+
+A picture stands out from a pale wall by its size, a thin white border, and a wide soft shadow with some navy in it. Never by darkening the room.
 
 Ten cloths, in `web/src/core/look.ts`: claret, straw, navy, chalk, bottle green, sage, Nile blue, shell, slate blue and lawn, each with its own foil and ribbon. A year takes its cloth from its last digit, so it never changes. Books for people, places and occasions are dyed in the order they stand. A pale cloth takes a dark stamp, a dark cloth a pale one.
 
@@ -36,7 +38,7 @@ Ten cloths, in `web/src/core/look.ts`: claret, straw, navy, chalk, bottle green,
 
 - **Goudy** (Sorts Mill Goudy) for the name, titles, covers and every choice made in words.
 - **Hanken Grotesk** for what you read or press, 15px and up.
-- **Six sizes, `--f1` to `--f6`, set once in `web/src/river/look.css`.** Nothing sets a size of its own. All six step down together on a phone and up on a very wide screen.
+- **Six sizes, `--f1` to `--f6`, set once in `web/src/river/style.css`.** Nothing sets a size of its own. All six step down together on a phone and up on a very wide screen.
 
 | Token | Where | On a laptop |
 |---|---|---|
@@ -55,23 +57,26 @@ Ten cloths, in `web/src/core/look.ts`: claret, straw, navy, chalk, bottle green,
 One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is `(-0.39, -0.92)`, and every shadow falls down and a little right.
 
 - **A print lying down** has a thin line of shadow where it touches. One that's lifted has a soft one that moves away from it.
+- **An open picture's shadow** grows with the picture, falls far, and stays light. A dark or gray one makes the wall look dirty.
 - **Glass on a pale ground** is drawn by one dark edge, lit only where the light meets it. A second line inside the edge makes it look like molded plastic. On a dark ground it's drawn by its bright edge.
 - **The ledge** is one polished surface with no line across it. What stands on it shows in it, fainter where there are words.
 - **A picture is cut square.** Only a slide mount's window has round corners.
 
 ## Lining up
 
-- The name, the first book and the count share a left edge. The bar is centered on the page.
-- The menu button is level with whatever's across from it: the name at home, the way back in a book.
-- The arrows sit just over the two ends of the tabs, never on a picture or the book.
-- On a phone the count has clear space between the ribbons and the search glass, even when it takes three lines.
-- Marbles in a row rise and fall together, so a row is always level.
-- A column's large prints stay over their own book.
+- The name and the first book share a left edge. The bar is centered on the page.
+- The arrows sit just over the two ends of the tabs, never on a picture or the book. Around an open picture they sit in the space beside it, or under it on a phone.
+- Marbles in a row rise and fall together, so a row is always level. People's names always take two lines, first over last.
+- On a short phone, the last row of names still clears the search glass.
+- A column's large prints stay over their own book, worked out from where you see them and not from where they are.
+- Large prints never cover each other. From the book up, each one clears the last, so nobody loses a face. One with no room goes back in with the small ones.
+- An open cover leaves most of the width to pictures, and the next one always shows at the edge.
 - A book's list sits on even rows, opens up when there's room, and a second line is indented.
 - Words wait for the pictures they're about to land.
 
 ## Patterns
 
+- **Where it opens.** On the ledge, at rest, with every album in view. A link to one picture opens that picture.
 - **The ledge.** One album for each year (or person, place or occasion), thicker when it's fuller, its cover picture a real print sitting in the window. Its other pictures rise over it in a slowly turning column, taller when there are more.
 - **The air.** Everything goes up at once into a wheel in time order, near ones passing close by. It's the only way from one set of books to another.
 - **The glass.** One piece of it does all the steering (`web/src/river/glass.ts`, `dock.tsx`). It's drawn in the same picture as the prints, so it really bends what's behind it.
@@ -81,11 +86,13 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **Words on glass** stay at 4.5:1 or better over the busiest pictures. The glass takes on more navy or more white as it needs to. With reduced transparency it's nearly solid.
 - **Nothing gets lost on the way down.** When most of what matched has no book that way, it lands by year instead.
 - **Loose prints.** A picture with no book in this set (nobody's face in it, or a search left it out) isn't hidden. It drifts, pale, behind the rest.
-- **Whose book.** A picture with several people goes to whoever's face is largest. Named people stand first. Someone not named yet has a plain description on the cover, never a guess.
+- **Who's shown as a person.** Only people the family has named, anywhere: albums, marbles, search, and what a screen reader says. Other faces stay in the data and are never shown, not even as a description.
+- **Whose book.** A picture with several people goes to the named person with the largest face. A face with no name never wins. A picture with nobody named in it stays with the loose prints.
+- **Whose face.** The cover and the marble use a clear look at someone with room on both sides of them, so nobody's cut off by the window.
+- **No birth dates or ages, anywhere.** They're saved for the computer to use and never shown. A title drops the number: "Sam's 4th birthday" reads "Sam's birthday". Nothing on the site asks for one. The Birthdays album is fine, since it's parties.
 - **An open book.** The cover swings open and becomes the panel on the left, with what's in it as a list. The pictures land beside it, the cover print first and largest.
 - **A click on the open picture fills the screen with it,** with a way out always showing, however far in you are.
-- **One picture, with its page.** As large as the room allows, words and actions beside it (under it on a phone), and what comes before and after shown as pictures.
-- **How sure we are.** A worked-out date has a dashed underline, like pencil. A known one is plain.
+- **One picture.** As large as the room allows, with the way back, the one before, the one after, and a film's own controls. No words.
 - **The way back** is one piece of glass beside the name (at the top right on a phone), and says where it goes: "All years", "Back to Christmas".
 
 ## Motion
@@ -96,7 +103,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **The hand moves air.** Prints near the pointer open out and face you, and a quick move carries them a little.
 - **One swipe turns one picture,** however hard it was.
 - **Opening a picture:** 0.45 to 0.95 s, depending on how far there is to go. Escape goes back to the same place.
-- **Play:** a slow push in on each picture, under 5% in all. Dark for a breath between pictures of one year. A new year begins with the front of its album rising over everything, then lifting away. Its title sits inside the picture or beside it, never across the edge, and leaves after five seconds.
+- **Play:** a slow push in on each picture, under 5% in all. The one place that's dark, and it fades in and out over most of a second. A new year begins with the front of its album rising over everything, then lifting away. Its title sits inside the picture or beside it, never across the edge, and leaves after five seconds.
 - **At rest** the columns turn very slowly, and stop after 45 seconds with nobody there. With reduced motion nothing drifts, and moves are immediate.
 
 ## Sound

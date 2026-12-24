@@ -141,6 +141,8 @@ export function nameEnds(c: C, f: { w: number; pad: number; num: number; cap: nu
 function named(c: C, b: Body, foil: string, light: boolean, mid: number, under: number, g: number) {
   const { far, h } = b, shut = far > 0.5
   const { size, lines } = fitName(c, b.text, shut ? b.w * 0.8 : b.w - b.pad * 2 - g, shut ? (h - under) * 0.5 : Math.min(b.num * 0.92, 60), shut && b.text.length < 24 ? 2 : 3, shut ? (h - under) * 0.8 : 200)
+  // On a shut cover a full name is always first over last, so a shelf of people matches.
+  if (shut && lines.length === 1 && b.text.length > 9) { const w = b.text.split(' '); if (w.length === 2) lines.splice(0, 1, ...w) }
   const step = size * 1.02, first = far > 0.5 ? (under + h) / 2 - ((lines.length - 1) * step) / 2 + size * 0.36 : b.cap + b.pad + size * 0.8
   c.textBaseline = 'alphabetic'
   c.textAlign = far > 0.5 ? 'center' : 'left'

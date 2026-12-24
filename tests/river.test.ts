@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { Catalog, Item, Moment } from '../web/src/core/types.ts'
 import { close, everything, moments, single, years } from '../web/src/river/layout.ts'
 import { bound } from '../web/src/river/binding.ts'
-import { filed, timeline } from '../web/src/river/groups.ts'
+import { ageless, filed, tellsAge, timeline } from '../web/src/river/groups.ts'
 import { applyEdits, spanOf } from '../shared/apply.ts'
 import { buildIndex, find } from '../web/src/river/find.ts'
-import { readDate } from '../web/src/core/read-date.ts'
 import { Spring } from '../web/src/core/spring.ts'
 import { say, tapeName } from '../web/src/core/time.ts'
 
@@ -89,16 +88,17 @@ describe('binding the same pictures into other books', () => {
   c.people = [
     { id: 'one', label: 'The boy', era: 'slides', hero: '', faces: Array.from({ length: 12 }, (_, i) => face(i, 0.1)) },
     { id: 'two', name: 'Sam', era: 'slides', hero: '', faces: [face(3, 0.3), face(20, 0.2), face(21, 0.2), face(22, 0.2)] },
+    { id: 'three', name: 'Ann', era: 'camera', hero: '', faces: [face(21, 0.25)] },
+    { id: 'big', label: 'A stranger', era: 'camera', hero: '', faces: Array.from({ length: 15 }, (_, i) => face(i + 14, 0.5)) },
     { id: 'few', label: 'Someone', era: 'camera', hero: '', faces: [face(30, 0.2)] },
   ]
   const books = (way: Parameters<typeof bound>[1]) => { const m = new Map<string, number[]>(); for (const g of bound(c, way)) m.set(g.band.split('|').pop()!, [...(m.get(g.band.split('|').pop()!) ?? []), ...g.items]); return m }
   it.each(['year', 'person', 'place', 'tradition'] as const)('by %s, no picture is in two books', (way) => { const all = [...books(way).values()].flat(); expect(new Set(all).size).toBe(all.length) })
   it('by year, every picture has a book', () => expect([...books('year').values()].flat().length).toBe(c.items.length))
-  it('puts a picture of two people in the book of whoever is larger in it, and named people first', () => {
-    const b = books('person')
-    expect([...b.keys()]).toEqual(['Sam', 'Who’s this?'])
-    expect(b.get('Sam')).toContain(3)
-    expect(b.get('Who’s this?')).not.toContain(3)
+  it('makes a book for each person with a name, and nobody else', () => expect([...books('person').keys()]).toEqual(['Sam', 'Ann']))
+  it('gives a picture to the named person with the largest face, whoever else is in it', () => {
+    expect(books('person').get('Sam')).toEqual([3, 20, 22])
+    expect(books('person').get('Ann')).toEqual([21])
   })
   it('keeps a place in time order, and only what a search left', () => {
     expect(books('place').get('The lake')).toEqual([0, 1, 2, 9])
@@ -172,14 +172,6 @@ describe('search', () => {
 })
 
 describe('words for dates', () => {
-  it('reads what a person types', () => {
-    expect(readDate('July 4, 1969')).toBe('1969-07-04')
-    expect(readDate('jul 1969')).toBe('1969-07')
-    expect(readDate('7/4/1969')).toBe('1969-07-04')
-    expect(readDate('summer 1969')).toBe('1969')
-    expect(readDate('last week')).toBeNull()
-    expect(readDate('Feb 30 1969')).toBeNull()
-  })
   it('sounds as sure as it is', () => {
     expect(say('1969', 1)).toBe('About 1969')
     expect(say('1969-07-04', 4)).toBe('July 4, 1969')
@@ -233,4 +225,18 @@ it('a tape is called what its label says', () => {
   expect(tapeName('a/1992 Summer.mp4')).toBe('1992 Summer')
   expect(tapeName('b/555-12000.mp4')).toBe('Tape 12')
   expect(tapeName('b/555-31.mp4')).toBe('')
+})
+
+describe('ages', () => {
+  it('are never in a title', () => {
+    expect(ageless("Sam's 4th birthday")).toBe("Sam's birthday")
+    expect(ageless("Ann's first birthday party")).toBe("Ann's birthday party")
+    expect(ageless('Birthday number 36')).toBe('Birthday')
+    expect(ageless('Six candles on the cake')).toBe('Candles on the cake')
+    expect(ageless('First day of school')).toBe('First day of school')
+  })
+  it('and words that give one away are left out', () => {
+    for (const w of ['She turns 4 years old', "Sam's fourth birthday", 'Today is his birthday, March the 3rd', 'a two-year-old']) expect(tellsAge(w)).toBe(true)
+    for (const w of ['Happy birthday to you', 'Turn around', 'We march in the parade']) expect(tellsAge(w)).toBe(false)
+  })
 })

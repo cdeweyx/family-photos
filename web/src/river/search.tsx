@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Catalog } from '../core/types.ts'
-import { live, narrowed, query, searching, tab } from './store.ts'
+import { live, narrowed, query, searching } from './store.ts'
 import { narrow, widen } from './views.ts'
 import { buildIndex, find, stem } from './find.ts'
 import { linesFor } from './said.ts'
@@ -29,7 +29,6 @@ export function SearchBox({ cat }: { cat: Catalog }) {
       setCount(hits.size)
       if (!hits.size) return
       did.current = true
-      tab.value = 'time'
       narrow(cat, q.trim(), (_, i) => hits.has(i))
       void cue()
     }, 160)
@@ -54,7 +53,7 @@ export function SearchBox({ cat }: { cat: Catalog }) {
   }
   const chips = useMemo(() => {
     const has = (f: (it: Catalog['items'][0]) => boolean) => cat.items.some((it) => showable(it) && f(it))
-    return [has((it) => !!it.loved) && 'Favorites', has((it) => it.k === 's' && !!it.quiet) && 'Films', has((it) => it.k === 's' && !it.quiet) && 'Tapes', ...(cat.traditions ?? []).slice(0, 3).map((t) => t.label), ...(cat.places ?? []).slice(0, 2).map((p) => p.label.split(',')[0])].filter((x): x is string => !!x)
+    return [has((it) => it.k === 's' && !!it.quiet) && 'Films', has((it) => it.k === 's' && !it.quiet) && 'Tapes', ...(cat.traditions ?? []).slice(0, 3).map((t) => t.label), ...(cat.places ?? []).slice(0, 2).map((p) => p.label.split(',')[0])].filter((x): x is string => !!x)
   }, [cat])
   return (
     <div class="search" role="search">

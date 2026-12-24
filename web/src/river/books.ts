@@ -46,12 +46,12 @@ const BACK_VS = `#version 300 es
 out vec2 p; void main() { p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`
 const BACK_FS = `#version 300 es
 precision highp float;
-in vec2 p; uniform vec3 ground; uniform vec4 mood; out vec4 o;  // how much, lights down, ledge from the bottom, wide
+in vec2 p; uniform vec3 ground; uniform vec2 mood; out vec4 o;  // how much light, and how wide the room is
 float hash(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
-  vec2 d = (p - vec2(0.5, 0.62)) * vec2(mood.w, 1.0);
+  vec2 d = (p - vec2(0.5, 0.62)) * vec2(mood.y, 1.0);
   float glow = exp(-dot(d, d) * 2.6);
-  vec3 lit = ground + mix(vec3(0.05, 0.045, 0.04) * (glow * 1.5 - 0.5), vec3(0.10, 0.145, 0.21) * glow - 0.012, mood.y) * mood.x;
+  vec3 lit = ground + vec3(0.05, 0.045, 0.04) * (glow * 1.5 - 0.5) * mood.x;
   o = vec4(lit + (hash(gl_FragCoord.xy) - 0.5) / 200.0, 1.0);
 }`
 
@@ -162,19 +162,19 @@ export class Books {
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
   /** The wall, with a little light on it. */
-  wall(ground: [number, number, number], how: number, dusk: number, ledge: number, wide: number) {
+  wall(ground: [number, number, number], how: number, wide: number) {
     const { gl, back } = this
     gl.useProgram(back.p)
     gl.bindVertexArray(this.none)
     gl.uniform3f(back.u('ground'), ...ground)
-    gl.uniform4f(back.u('mood'), how, dusk, ledge, wide)
+    gl.uniform2f(back.u('mood'), how, wide)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
-  draw(list: Standing[], view: [number, number], eye: [number, number], floor: number, dusk: number, air: number) {
+  draw(list: Standing[], view: [number, number], eye: [number, number], floor: number, air: number) {
     this.n = 0
-    const dim = 1 - 0.12 * dusk, U = [0, 0, 1, 0, 0, 1, 1, 1], ledge = clamp(1 - Math.max(...list.map((s) => s.u), 0) * 2.4, 0, 1) * (1 - air)
+    const U = [0, 0, 1, 0, 0, 1, 1, 1], ledge = clamp(1 - Math.max(...list.map((s) => s.u), 0) * 2.4, 0, 1) * (1 - air)
     if (ledge > 0.01) {
-      const y = floor, x0 = -400, x1 = view[0] + 400, w = dusk > 0.5 ? [0.16, 0.23, 0.33] : [0.968, 0.98, 0.988]
+      const y = floor, x0 = -400, x1 = view[0] + 400, w = [0.968, 0.98, 0.988]
       // One polished surface that comes all the way to you. It starts softly out of the wall and is brightest where the books stand.
       this.quad([x0, y, -90, x1, y, -90, x0, y, 1100, x1, y, 1100], U, 6, 0, 1, [...w, ledge])
     }
@@ -185,7 +185,7 @@ export class Books {
       if (s.x > view[0] + 300 || s.x + s.w < -300 || s.gone > 0.99) continue
       // New covers are made one a frame while the books are still coming up, so nothing waits for them.
       if (s.gone > 0.25 && this.made > from && !this.layer.has(this.nameOf(s.box, 1))) continue
-      this.one(s, dim, U)
+      this.one(s, U)
     }
     const { gl, prog } = this
     if (!this.n) return
@@ -202,7 +202,7 @@ export class Books {
     if (this.stale) { gl.generateMipmap(gl.TEXTURE_2D_ARRAY); this.stale = false }
     gl.drawArrays(gl.TRIANGLES, 0, this.n)
   }
-  private one(s: Standing, dim: number, U: number[]) {
+  private one(s: Standing, U: number[]) {
     const { u, w, h, rise } = s, turn = s.opening ? smooth(0.03, 0.95, u) : 0, a = 1 - s.gone
     const t = (s.box.thick ?? 14) * (1 - smooth(0.4, 1, u)), z = lift(rise) * (1 - u), y0 = s.top - RAISE * rise, y1 = y0 + h
     const yaw = tilt(rise) * (1 - turn), cs = Math.cos(yaw), sn = Math.sin(yaw), cx = s.x + w / 2 + (w / 2) * turn * 2
@@ -213,33 +213,33 @@ export class Books {
     // Right where it touches, a thin dark line.
     if (u < 0.6) this.quad([...P(l - w * 0.05, y1 - 3, f + 1), ...P(r + w * 0.07, y1 - 3, f + 1), ...P(l - w * 0.05, y1 + 4.5, f + 1), ...P(r + w * 0.07, y1 + 4.5, f + 1)], U, 2, 0, 1, [0.03, 0.06, 0.11, 0.62 * a * (1 - u / 0.6) * (1 - rise)])
     this.quad([...P(l - w * 0.1, y0 - h * 0.03, b - 8), ...P(r + w * 0.3, y0 - h * 0.03, b - 8), ...P(l - w * 0.1, y1 + h * 0.1, b - 8), ...P(r + w * 0.3, y1 + h * 0.1, b - 8)], U, 2, 0, 1, [0.05, 0.1, 0.17, 0.34 * a * (1 - 0.7 * u)])
-    const dark = cloth.map((v) => v * 0.62 * dim)
+    const dark = cloth.map((v) => v * 0.62)
     // The back board, then the pages, then whichever side faces us.
     this.quad([...P(l, y0, b), ...P(r, y0, b), ...P(l, y1, b), ...P(r, y1, b)], U, 5, 0, 1, [...dark, a * (1 - smooth(0.55, 0.95, turn))])
     if (t > 0.5) {
       const lines = Math.max(6, t * 0.9), sheen = 0.3 + rise * 0.5
-      this.quad([...P(l + over, y0 + over, b), ...P(r - over, y0 + over, b), ...P(l + over, y0 + over, f), ...P(r - over, y0 + over, f)], U, 1, lines, sheen, [dim, dim, dim, a * (1 - turn)])
-      this.quad([...P(r - over, y0 + over, f), ...P(r - over, y0 + over, b), ...P(r - over, y1 - over, f), ...P(r - over, y1 - over, b)], [0, 0, 0, 1, 1, 0, 1, 1], 1, lines, sheen, [dim, dim, dim, a * (1 - turn)])
-      this.quad([...P(l, y0, b), ...P(l, y0, f), ...P(l, y1, b), ...P(l, y1, f)], U, 5, 0, 1, [...cloth.map((v) => v * 0.8 * dim), a * (1 - turn)])
+      this.quad([...P(l + over, y0 + over, b), ...P(r - over, y0 + over, b), ...P(l + over, y0 + over, f), ...P(r - over, y0 + over, f)], U, 1, lines, sheen, [1, 1, 1, a * (1 - turn)])
+      this.quad([...P(r - over, y0 + over, f), ...P(r - over, y0 + over, b), ...P(r - over, y1 - over, f), ...P(r - over, y1 - over, b)], [0, 0, 0, 1, 1, 0, 1, 1], 1, lines, sheen, [1, 1, 1, a * (1 - turn)])
+      this.quad([...P(l, y0, b), ...P(l, y0, f), ...P(l, y1, b), ...P(l, y1, f)], U, 5, 0, 1, [...cloth.map((v) => v * 0.8), a * (1 - turn)])
     }
     if (turn > 0.001) {
       // The first page, and a few that lift with the cover and lie down again.
       const show = a * (1 - smooth(0.6, 0.97, u)) 
-      this.quad([...P(l, y0 + over, f - 0.5), ...P(r - over, y0 + over, f - 0.5), ...P(l, y1 - over, f - 0.5), ...P(r - over, y1 - over, f - 0.5)], U, 3, 0, dim, [0.985, 0.988, 0.99, show])
+      this.quad([...P(l, y0 + over, f - 0.5), ...P(r - over, y0 + over, f - 0.5), ...P(l, y1 - over, f - 0.5), ...P(r - over, y1 - over, f - 0.5)], U, 3, 0, 1, [0.985, 0.988, 0.99, show])
       for (let j = 0; j < 5; j++) {
         const q = Math.sin(Math.PI * clamp(turn * 1.25 - j * 0.07, 0, 1)) * (2.1 - j * 0.34), len = w - over * 2
         if (q < 0.02) continue
         const X = l + Math.cos(q) * len, D = f + Math.sin(q) * len
-        this.quad([...P(l, y0 + over, f), ...P(X, y0 + over, D), ...P(l, y1 - over, f), ...P(X, y1 - over, D)], U, 3, 0, dim * (0.99 - 0.13 * Math.sin(q)), [0.985, 0.985, 0.98, show * 0.96])
+        this.quad([...P(l, y0 + over, f), ...P(X, y0 + over, D), ...P(l, y1 - over, f), ...P(X, y1 - over, D)], U, 3, 0, 0.99 - 0.13 * Math.sin(q), [0.985, 0.985, 0.98, show * 0.96])
       }
     }
     // The cover, on its hinge.
     const q = turn * Math.PI, X = l + Math.cos(q) * w, D = f + Math.sin(q) * w, back = q > Math.PI / 2
-    const light = (1 - 0.3 * Math.sin(q)) * dim * (1 + 0.06 * rise)
+    const light = (1 - 0.3 * Math.sin(q)) * (1 + 0.06 * rise)
     this.quad([...P(l, y0, f), ...P(X, y0, D), ...P(l, y1, f), ...P(X, y1, D)], back ? [1, 0, 0, 0, 1, 1, 0, 1] : U, 0, back ? this.printed(s.to, 0) : this.printed(s.box, 1), light, wh)
     // A ribbon to keep your place.
     const rb = rgb(clothOf(s.box.id).ribbon), rx = lerp(r - w * 0.26, l - w * 0.5, turn), rw = clamp(w * 0.07, 4, 11), rl = clamp(w * 0.14, 9, 20) + 4 * rise
-    this.quad([...P(rx, y1 - 0.5, f + 0.5), ...P(rx + rw, y1 - 0.5, f + 0.5), ...P(rx, y1 + rl, f + 2 + 6 * (1 - u)), ...P(rx + rw, y1 + rl - rw * 0.7, f + 2 + 6 * (1 - u))], U, 5, 0, 1, [...rb.map((v) => v * dim), a])
+    this.quad([...P(rx, y1 - 0.5, f + 0.5), ...P(rx + rw, y1 - 0.5, f + 0.5), ...P(rx, y1 + rl, f + 2 + 6 * (1 - u)), ...P(rx + rw, y1 + rl - rw * 0.7, f + 2 + 6 * (1 - u))], U, 5, 0, 1, [...rb, a])
   }
 }
 /** A book that's pointed at comes forward and turns a little, so you see how thick it is. */

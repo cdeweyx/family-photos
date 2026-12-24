@@ -1,6 +1,7 @@
 // What people say in the open scene, line by line, in step with the picture.
 import type { Item } from '../core/types.ts'
 import { live, said } from './store.ts'
+import { tellsAge } from './groups.ts'
 
 export type Line = [start: number, end: number, text: string]
 let now: { id: string; lines: Line[] } = { id: '', lines: [] }
@@ -24,6 +25,6 @@ setInterval(() => {
   if (!v || !now.lines.length) return
   const t = v.currentTime
   const line = now.lines.find((l) => t >= l[0] - 0.1 && t < Math.max(l[1], l[0] + 1.2))
-  const text = line?.[2] ?? ''
+  const text = line && !tellsAge(line[2]) ? line[2] : ''
   if (text !== said.value) said.value = text
 }, 120)

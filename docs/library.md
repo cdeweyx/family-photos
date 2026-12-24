@@ -42,8 +42,8 @@ Everything made from the originals lives in one folder, set by `FAMILY_LIBRARY` 
 | `said/<scene>.json` | What was said, with times, for captions | `fp.catalog` |
 | `models/` | Face models, open weights | downloaded once |
 | `catalog.json` | What the app loads | `fp.catalog` |
-| `edits.jsonl` | Names, dates, stories and everything else typed into the app, append-only | the app's server |
-| `stories/<id>.webm` or `.m4a` | Stories told out loud | the app's server |
+| `edits.jsonl` | Names, dates, stories and everything else the family has told it, append-only | the app's server |
+| `stories/<id>.webm` or `.m4a` | Stories told out loud | an earlier version of the app |
 
 **The last two can't be made again.** Everything else can be rebuilt from the originals, so back those two up.
 

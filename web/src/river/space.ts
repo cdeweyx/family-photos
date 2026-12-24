@@ -13,9 +13,8 @@ import { EXTRA, Flock } from './flock.ts'
 import { showable } from './groups.ts'
 
 export const PHOTO = 4
-const NIGHT = new URLSearchParams(location.search).has('night')
-// The room: a pale blue wall behind the shelves, a cool white table once a box is open. For one picture the lights go down, and all the way down when it's left alone.
-const WALL = rgb(TONE.wall), TABLE = rgb(TONE.table), ROOM = rgb(TONE.dusk), OPEN = rgb(TONE.open), DARK = rgb(TONE.dark)
+// One room, the same pale wall however close you are. It goes a shade deeper behind an open picture. Only Play turns the lights off.
+const WALL = rgb(TONE.wall), DEEP = rgb(TONE.deep), DARK = rgb(TONE.dark)
 /** The one kind of holder left: a print with a white border. */
 const KIND_PRINT = 3
 const CARD = rgb('#f7f9f8')
@@ -110,6 +109,10 @@ export class Space {
   scrubbing = false
   /** 0 to 1: how much of the interface shows. */
   chrome = new Spring(1, 0.5)
+  /** 1 when an open picture has the whole screen. */
+  private fill = new Spring(0, 0.5)
+  /** 1 with the lights off, while it plays. */
+  dim = new Spring(0, 0.9)
   stripOn = new Spring(0, 0.45)
   wipe = new Spring(0, 0.5)
   showBefore = false
@@ -125,7 +128,6 @@ export class Space {
   /** The open picture has the whole screen already. */
   get wide() { return this.glass.alone }
   onVideo: (el: HTMLVideoElement | null) => void = () => {}
-  paused = false
   dirty = 2
   speed = 0
   private last = 0
@@ -289,12 +291,10 @@ export class Space {
   get midY() { return this.top + this.stageH / 2 }
 
   private layout() {
-    const small = this.W < 1000
-    this.side = small ? 0 : clamp(Math.round(this.W * 0.3), 372, 620)
-    // An open picture has the room between the top bar and the shelf of years, beside its words.
-    const edge = this.W < 700 ? -30 : 34, foot = this.W < 700 ? 238 : small ? 280 : 92
-    const fullH = this.H - this.top - edge - foot
-    const s = { head: this.head, w: this.W, h: this.stageH, pad: this.W < 700 ? 16 : 40, fullW: this.W - this.side - (this.W < 700 ? 0 : 130), fullH, top: this.top + edge + fullH / 2 - this.midY }
+    // An open picture hangs in the middle, clear of what's over it, under it and at its sides.
+    const phone = this.W < 700, over = phone ? 78 : 96, under = phone ? 96 : 100, side = phone ? 18 : this.W < 1000 ? 84 : 112
+    const fullH = this.H - over - under
+    const s = { head: this.head, w: this.W, h: this.stageH, pad: phone ? 16 : 40, fullW: this.W - side * 2, fullH, top: over + fullH / 2 - this.midY }
     this.layouts = layAll(this.items, this.groups, s)
     this.stripL = thread(this.items, this.groups, s)
     this.photo = this.layouts[PHOTO].rect.slice()
@@ -324,9 +324,7 @@ export class Space {
     this.onLayout()
   }
   onLayout: () => void = () => {}
-  /** Room kept on the right of an open picture for its words. None on a small screen. */
-  side = 0
-  /** Every picture's place when it's the open one, as things are right now: larger, and in the middle, once it has the room to itself. */
+  /** Every picture's place when it's the open one, as things are right now: larger once it has the whole screen. */
   private photo: Float32Array = new Float32Array(0)
   bandOfItem: Int32Array
   /** How far each box is off its shelf, 0 to 1, and the one being pointed at. */
@@ -429,19 +427,6 @@ export class Space {
     this.morph = 0
     this.wake()
   }
-  /** Start on one picture in the dark: used by the opening. */
-  beginAt(i: number) {
-    this.z.set(PHOTO)
-    this.jumpTo(i)
-    this.pin = { i, lx: 0, ly: 0 }
-    this.fadeIn.set(0)
-    this.chrome.set(0)
-    this.opening = i
-    this.wake()
-  }
-  endFadeIn() { this.fadeIn.to = 1; this.fadeIn.response = 0.3; this.opening = -1 }
-  private fadeIn = new Spring(1, 1.6)
-  private opening = -1
   private nearest(i: number) {
     let best = this.order[0] ?? 0, d = Infinity
     for (const j of this.order) if (Math.abs(j - i) < d) { d = Math.abs(j - i); best = j }
@@ -483,9 +468,9 @@ export class Space {
   }
 
   private rects(l: number) { return l === PHOTO ? this.photo : this.layouts[l].rect }
-  /** The open picture's place: beside its words, or alone with the whole room. */
+  /** The open picture's place: on the wall, or as big as the screen. */
   private expose() {
-    const alone = 1 - this.chrome.x, base = this.layouts[PHOTO].rect, { photo, W, H } = this
+    const alone = this.fill.x, base = this.layouts[PHOTO].rect, { photo, W, H } = this
     const pad = W < 700 ? 0 : 22, mid = H / 2 - this.midY
     for (const j of this.order) {
       const o = j * 4, w = base[o + 2], h = base[o + 3]
@@ -501,8 +486,6 @@ export class Space {
     const b = this.layouts[PHOTO].rect, w = b[i * 4 + 2], h = b[i * 4 + 3], pad = this.W < 700 ? 0 : 22
     return w * Math.max(1, Math.min((this.H - pad * 2) / h, (this.W - pad * 2) / w))
   }
-  /** How far an open picture sits left of the middle, to leave room for its words. */
-  private sh = 0
   /** Works out every tile's place for this instant. */
   place() {
     const z = this.z.x
@@ -515,16 +498,14 @@ export class Space {
     const midY = this.midY
     const offY = this.offY.x
     if (z > PHOTO - 1.01) this.expose()
-    const aside = (this.side / 2) * this.chrome.x
     if (deep > 1e-4) {
-      this.sh = -aside
       // Inside one picture: everything scales around the pinned point.
       const s = Math.pow(DEEP_STEP, deep)
       const r = this.photo
       const i = this.pin.i
       const px = r[i * 4] + this.pin.lx * r[i * 4 + 2], py = r[i * 4 + 1] + this.pin.ly * r[i * 4 + 3]
       for (const j of this.order) {
-        cur[j * 4] = this.sx.x + this.sh + (r[j * 4] - px) * s
+        cur[j * 4] = this.sx.x + (r[j * 4] - px) * s
         cur[j * 4 + 1] = midY + py + offY + (r[j * 4 + 1] - py) * s
         cur[j * 4 + 2] = r[j * 4 + 2] * s
         cur[j * 4 + 3] = r[j * 4 + 3] * s
@@ -546,11 +527,10 @@ export class Space {
     // The pinned spot is where both layouts agree. Everything opens out from there.
     const sx = this.zooming ? clamp(this.sx.x, -W, W * 2) : W / 2
     const pa = ca + sx, pb = cb + sx
-    const sh = (this.sh = -aside * smooth(PHOTO - 1, PHOTO, z))
     this.see = { sx, pa, pb, fa, fb }
     for (const j of this.order) {
       const o = j * 4
-      cur[o] = sx + sh + (ra[o] - pa) * fa + (u > 0 ? (rb[o] - pb) * fb : 0)
+      cur[o] = sx + (ra[o] - pa) * fa + (u > 0 ? (rb[o] - pb) * fb : 0)
       cur[o + 1] = midY + offY + ra[o + 1] * fa + rb[o + 1] * fb
       cur[o + 2] = ra[o + 2] * fa + rb[o + 2] * fb
       cur[o + 3] = ra[o + 3] * fa + rb[o + 3] * fb
@@ -562,8 +542,6 @@ export class Space {
     this.applyMorph()
   }
   private see = { sx: 0, pa: 0, pb: 0, fa: 1, fb: 0 }
-  /** 0 before the first picture is lit, 1 after. */
-  get lit() { return this.fadeIn.x }
   private lineView(): LineView {
     const none: Box = { id: '', text: '', x: 0, w: 0, lid: 0, y: 0, h: 0, cap: 0, pad: 0, num: 0 }
     const k = Math.min(PHOTO, this.level()), z = this.z.x
@@ -646,7 +624,7 @@ export class Space {
     const { cur } = this
     let best = this.order[0], d = Infinity
     for (const j of this.order) {
-      const dx = Math.abs(cur[j * 4] - this.sh - this.W / 2) + Math.abs(cur[j * 4 + 1] - this.midY) * 0.12
+      const dx = Math.abs(cur[j * 4] - this.W / 2) + Math.abs(cur[j * 4 + 1] - this.midY) * 0.12
       if (dx < d && this.alpha[j] > 0.3) { d = dx; best = j }
     }
     return best
@@ -659,7 +637,7 @@ export class Space {
     const { cur } = this
     this.pin = { i, lx: clamp((x - cur[o]) / Math.max(1, cur[o + 2]), -0.5, 0.5), ly: clamp((y - cur[o + 1]) / Math.max(1, cur[o + 3]), -0.5, 0.5) }
     this.riding = false
-    this.sx.set(cur[o] - this.sh + this.pin.lx * cur[o + 2])
+    this.sx.set(cur[o] + this.pin.lx * cur[o + 2])
     this.sizeUp()
     this.zooming = true
     this.glide = 0
@@ -929,7 +907,7 @@ export class Space {
       return this.wake()
     }
     if (!this.zooming || this.pin.i !== i) {
-      const x = this.cur[o] - this.sh, v = this.pace(i)
+      const x = this.cur[o], v = this.pace(i)
       this.pin = { i, lx: 0, ly: 0 }
       this.sx.set(x)
       this.sx.v = v
@@ -1162,7 +1140,7 @@ export class Space {
     const dt = clamp((ms - this.last) / 1000, 0.001, 0.05)
     const real = ms - this.last
     this.last = ms
-    if (this.paused || !this.layouts.length) return
+    if (!this.layouts.length) return
     const now = ms / 1000
     let moving = false
     if (this.morph < 1) {
@@ -1211,13 +1189,14 @@ export class Space {
     moving = this.stripOn.step(dt) || moving
     moving = this.chrome.step(dt) || moving
     moving = this.wipe.step(dt) || moving
-    moving = this.fadeIn.step(dt) || moving
+    this.fill.to = this.glass.alone || this.touring ? 1 : 0
+    moving = this.fill.step(dt) || moving
+    this.dim.to = this.touring ? 1 : 0
+    moving = this.dim.step(dt) || moving
     moving = this.air.step(dt) || moving
     if (this.next && this.air.x > 0.965) { const f = this.next; this.next = null; f() }
     // Once a page is open there's nobody left in the air to come back to.
     if (this.air.x > 0 && this.z.x > 0.97 && !this.next && this.z.to < PHOTO) { this.air.set(0); this.onAir(false, false) }
-    this.night.to = (this.air.to > 0.5 && this.z.to < 0.5) || (NIGHT && this.z.to < 0.5) ? 1 : 0
-    moving = this.night.step(dt) || moving
 
     // The pictures over the books are never quite still while someone's here.
     if (this.home && this.flock.calm > 0) moving = true
@@ -1244,6 +1223,9 @@ export class Space {
     const tex = gpu.tex
     const z = this.z.x
     const dpr = gpu.dpr
+    const more = this.near - this.deep
+    this.deep = Math.abs(more) < 0.002 ? this.near : this.deep + more * (1 - Math.exp(-dt * 12))
+    if (this.deep !== this.near) this.fading = true
     gpu.begin((this.ground = this.shade()))
     const home = z < 1
     this.look(dt, home)
@@ -1261,6 +1243,7 @@ export class Space {
       if (this.rise[k] !== goal) { this.rise[k] = this.reduced ? goal : lerp(this.rise[k], goal, 1 - Math.exp(-dt * 16)); if (Math.abs(goal - this.rise[k]) < 0.004) this.rise[k] = goal; this.fading = true }
     }
     if (home) { this.flock.step(this, dt); this.drawBooks() }
+    else this.shelf.wall(this.ground, 1 - this.dim.x, W / H)
     let hover = -1, hoverD = Infinity
     const { extra, seen } = this.flock
     const pts = this.vis
@@ -1334,7 +1317,7 @@ export class Space {
         if (j !== undefined && !large.includes(j)) large.push(j)
       }
     }
-    for (const m of this.glass.marbles) if (!mid.includes(m.item)) mid.unshift(m.item)
+    if (this.glass.marbles.length) mid.unshift(...this.glass.marbles.map((m) => m.item))
     let loading = tex.mid.want(mid, now)
     loading = tex.large.want(large, now) || loading
     loading = tex.flip.want(flip, now) || loading
@@ -1347,8 +1330,6 @@ export class Space {
     }
     this.feedOpen(open, now)
 
-    // Once the first picture has joined the others, it's one of them.
-    if (this.opening >= 0 && z < PHOTO - 1) this.opening = -1
     // Tiles, smallest first so big ones sit on top.
     const heads: number[] = [], back: number[] = [], main: number[] = [], lead: number[] = []
     const behind = z >= 1 && z < 3
@@ -1385,8 +1366,8 @@ export class Space {
       gpu.tiles(a, gpu.count)
     }
     if (open >= 0) this.drawOpen(open, now, pts, vn)
-    if (home && this.fadeIn.x > 0.5) this.glass.reflect(W, H, this.floorY, (W < 981 ? 0.24 : 0.42) * (1 - smooth(0, 0.4, z)) * (1 - smooth(0.1, 0.6, this.air.x)))
-    if (this.glass.frame({ W, H, dt, now, dark: this.dusk, chrome: this.chrome.to, still: this.reduced, pointer: this.pointer })) this.fading = true
+    if (home) this.glass.reflect(W, H, this.floorY, (W < 981 ? 0.24 : 0.42) * (1 - smooth(0, 0.4, z)) * (1 - smooth(0.1, 0.6, this.air.x)))
+    if (this.glass.frame({ W, H, dt, now, dark: this.dim.x, busy: this.air.x, chrome: this.chrome.to, still: this.reduced, pointer: this.pointer })) this.fading = true
 
     if (loading || this.fading || flip.length) this.dirty = Math.max(this.dirty, 2)
     this.fading = false
@@ -1417,36 +1398,31 @@ export class Space {
   private floorY = 0
   private drawBooks() {
     this.settledOnce = true
-    const { layouts: l, gpu, W, H } = this, u = clamp(this.z.x, 0, 1), dusk = this.night.x
+    const { layouts: l, gpu, W, H } = this, u = clamp(this.z.x, 0, 1)
     const floor = (this.floorY = this.midY + this.offY.x * (1 - u) + (l[0].floor ?? 0) * (1 + u * 2))
     this.shelf.begin()
-    this.shelf.wall(this.ground, (1 - smooth(0.2, 0.95, u)) * this.fadeIn.x, dusk, 1 - floor / H, W / H)
-    this.shelf.draw(this.books, [W, H], this.eye, floor, dusk, smooth(0.25, 0.7, this.air.x))
+    this.shelf.wall(this.ground, 1 - this.dim.x, W / H)
+    this.shelf.draw(this.books, [W, H], this.eye, floor, smooth(0.25, 0.7, this.air.x))
     this.shelf.end()
     gpu.gl.activeTexture(gpu.gl.TEXTURE0)
   }
   /** The color of the room. */
   ground: [number, number, number] = WALL
-  /** 0 with the lights up, 1 when one picture has the room to itself. */
-  get alone() { return smooth(PHOTO - 0.9, PHOTO, this.z.x) * (1 - this.chrome.x * this.fadeIn.x) }
-  /** How far down the lights are because one picture is open. */
-  get dusk() { return Math.max(this.night.x, smooth(PHOTO - 0.85, PHOTO - 0.1, this.z.x)) }
-  /** The lights go down when everything's in the air. */
-  night = new Spring(0, 0.45)
-  /** How far a picture is out of what it came in. Opening one takes it out of its mount, so nothing shares the light with it. */
-  private get bare() { return smooth(PHOTO - 0.75, PHOTO - 0.12, this.z.x) }
+  /** How far one picture is off the wall and in front of you. */
+  private get near() { return smooth(PHOTO - 0.9, PHOTO - 0.05, this.z.x) }
+  /** The wall follows that in its own time, so a move that skips the way there never makes it jump. */
+  private deep = 0
   private shade(): [number, number, number] {
-    const inn = smooth(0, 0.9, this.z.x), dark = Math.max(this.alone, 1 - this.fadeIn.x)
-    const f = (k: number) => lerp(lerp(lerp(WALL[k], TABLE[k], inn), lerp(ROOM[k], OPEN[k], smooth(PHOTO - 0.85, PHOTO - 0.1, this.z.x)), this.dusk), DARK[k], dark)
+    const n = this.deep, d = this.dim.x, f = (k: number) => lerp(lerp(WALL[k], DEEP[k], n), DARK[k], d)
     return [f(0), f(1), f(2)]
   }
   /** The white paper a picture is printed on. */
   private mat(p: number, held: number, off = 0, dim = 1, lies = false) {
     const { gpu, vis: v } = this, i = v[p], it = this.items[i]
     const x = v[p + 1] + off, y = v[p + 2] + off * 0.9, w = v[p + 3], h = v[p + 4]
-    const g = Math.sqrt(w * h), [l, t, r, b] = rim(it).map((q) => q * g)
+    const g = Math.sqrt(w * h), n = this.near, thin = lerp(1, 0.5, n) * (this.W < 700 ? 1 - this.fill.x : 1), [l, t, r, b] = rim(it).map((q) => q * g * thin)
     gpu.mat(x + (r - l) / 2, y + (b - t) / 2, w + l + r, h + t + b, [x - (x + (r - l) / 2), y - (y + (b - t) / 2), off ? 0 : w, off ? 0 : h],
-      CARD, CARD, KIND_PRINT, g, v[p + 5] * held * this.fadeIn.x * (1 - this.bare), dim * (1 - 0.14 * this.dusk - 0.4 * this.alone), w >= h, lies)
+      CARD, CARD, KIND_PRINT, g, v[p + 5] * held * (1 - this.dim.x), dim, w >= h, lies, n)
   }
   private coverOf(b: { from: number; to: number }) { return frontOf(this.items, [this.groups[this.groupOf[this.order[b.from]]]], Array.from(this.order.subarray(b.from, b.to))) }
   /** The name on the book a picture's in. */
@@ -1501,7 +1477,7 @@ export class Space {
       }
     }
     d[o + 16] = 0
-    d[o + 17] = this.fadeIn.x
+    d[o + 17] = 1
     if (this.home) {
       const e = i * EXTRA, x = this.flock.extra
       for (let q = 0; q < EXTRA; q++) d[o + 24 + q] = x[e + q]
@@ -1512,15 +1488,13 @@ export class Space {
         d[o + 5] = lerp(d[o + 5], (1 + crop[0] - crop[2]) / 2, inn); d[o + 6] = lerp(d[o + 6], (1 + crop[1] - crop[3]) / 2, inn)
       }
       d[o + 30] = Math.max(0.9, 0.028 * Math.sqrt(pts[p + 3] * pts[p + 4]))
-      d[o + 31] = this.front[i] && this.z.x < 0.04 && this.air.x < 0.02 ? 0 : lerp(this.layouts[0].lead![i] ? 0.75 : 0.22, 1.7, this.lift[i]) * (1 - 0.6 * this.night.x)
+      d[o + 31] = this.front[i] && this.z.x < 0.04 && this.air.x < 0.02 ? 0 : lerp(this.layouts[0].lead![i] ? 0.75 : 0.22, 1.7, this.lift[i])
     }
     if (this.lens.x > 0.001 && !this.home) {
       const away = Math.hypot(pts[p + 1] - this.pointer.x, pts[p + 2] - this.pointer.y) / 260
       const dark = lerp(0.62, 0.78, clamp(this.z.x, 0, 1))
       d[o + 17] *= lerp(1, Math.max(this.lift[i], dark + (0.92 - dark) * Math.exp(-away * away)), this.lens.x)
     }
-    // Before the first picture is lit there's nothing there, not even its shape.
-    if (this.opening >= 0) d[o + 7] *= i === this.opening ? smooth(0, 0.12, this.fadeIn.x) : 1 - smooth(PHOTO - 0.7, PHOTO - 0.02, this.z.x)
     d[o + 19] = 1
     // A small mark on what moves. Tape too damaged to look at goes quiet and gray.
     if (it.dmg) d[o + 18] = -1
@@ -1539,7 +1513,6 @@ export class Space {
       this.full = { i, now: null, before: null, since: 0, job: 0 }
       this.wipe.set(0)
       this.showBefore = false
-      if (i >= 0 && i === this.opening) this.reveal(i)
       if (i >= 0 && this.items[i].k === 'p') {
         const it = this.items[i]
         const mine = this.full
@@ -1565,26 +1538,6 @@ export class Space {
       if (!this.videoSince) this.videoSince = now
       this.videoFresh = false
     }
-  }
-  /** The opening picture arrives as it was scanned, faded, and its color comes back in front of you. */
-  private reveal(i: number) {
-    const mine = this.full, it = this.items[i]
-    const start = () => { this.fadeIn.response = 1.8; this.fadeIn.to = 1; this.wake() }
-    if (!it.r) return start()
-    this.wipe.set(1)
-    this.gpu.tex.dec.get({ url: mediaUrl(it, 'm', false), w: 0, h: 0, mips: 1, rot: it.rot ?? 0, fit: 'none' }, (b) => {
-      if (b && this.full === mine) {
-        mine.before = this.gpu.picture(b[0])
-        start()
-        setTimeout(() => {
-          if (this.full !== mine) return
-          this.wipe.response = 2.4
-          this.wipe.to = 0
-          this.wake()
-        }, 1500)
-      } else start()
-      b?.forEach((x) => x.close())
-    })
   }
   private startVideo(i: number) {
     const it = this.items[i]
@@ -1625,13 +1578,6 @@ export class Space {
       void el.play().catch(() => {})
     })
     this.onVideo(el)
-  }
-  /** Another page has the room: put the open picture down and stop its film. */
-  leave() {
-    if (this.open < 0) return
-    this.open = -1
-    this.stopVideo()
-    this.onOpen(-1)
   }
   private stopVideo() {
     if (!this.video) return
@@ -1677,8 +1623,7 @@ export class Space {
     for (let v = 0; v < vn; v++) if (pts[v * 6] === i) p = v * 6
     if (p < 0) return
     const push = () => {
-      const o = gpu.push(i, pts[p + 1], pts[p + 2], pts[p + 3], pts[p + 4], pts[p + 5] * (i === this.opening ? smooth(0, 0.12, this.fadeIn.x) : 1))
-      gpu.data[o + 17] = this.fadeIn.x
+      const o = gpu.push(i, pts[p + 1], pts[p + 2], pts[p + 3], pts[p + 4], pts[p + 5])
       gpu.data[o + 16] = 0
       return gpu.count - 1
     }
