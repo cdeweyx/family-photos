@@ -2,7 +2,7 @@
 // z: 0 everything, 1 years, 2 moments, 3 close, 4 one picture, past 4 inside the picture.
 import type { Catalog, Item } from '../core/types.ts'
 import { mediaUrl, videoUrl } from '../core/catalog.ts'
-import { Spring, clamp, lerp, rubber, smooth } from '../core/spring.ts'
+import { Spring, Zoom, clamp, lerp, rubber, smooth } from '../core/spring.ts'
 import { Gpu, type Solo } from './gpu.ts'
 import { lanes, layAll, thread, type Group, type Lane, type LaneBox, type LaneMark, type Layout } from './layout.ts'
 
@@ -45,7 +45,7 @@ export class Space {
   order: Int32Array = new Int32Array(0)
   groupOf: Int32Array
   n: number
-  z = new Spring(0, 0.5)
+  z = new Zoom(0, 0.5)
   /** Where the pinned picture's pinned point sits on screen. */
   sx = new Spring(0, 0.5)
   offY = new Spring(0, 0.6)
@@ -132,6 +132,9 @@ export class Space {
   private bandStart: { key: string; from: number; to: number; label: string }[] = []
   private camSpeed = 0
   private lastCam = 0
+  /** Where everything was a frame ago, so a move that's interrupted carries its speed into the next one. */
+  private was = new Float32Array(0)
+  private wasDt = 0
   private awake: Float32Array
   frames: number[] = []
 
@@ -142,6 +145,7 @@ export class Space {
     this.gpu = new Gpu(canvas, cat, opts.small)
     this.reduced = opts.reduced
     this.cur = new Float32Array(this.n * 4)
+    this.was = new Float32Array(this.n * 4)
     this.alpha = new Float32Array(this.n)
     this.from = new Float32Array(this.n * 4)
     this.fromA = new Float32Array(this.n)
@@ -473,8 +477,18 @@ export class Space {
     const { cur } = this
     this.pin = { i, lx: clamp((x - cur[o]) / Math.max(1, cur[o + 2]), -0.5, 0.5), ly: clamp((y - cur[o + 1]) / Math.max(1, cur[o + 3]), -0.5, 0.5) }
     this.sx.set(cur[o] + this.pin.lx * cur[o + 2])
+    this.sizeUp()
     this.zooming = true
     this.glide = 0
+  }
+  /** Tell the zoom how big the picture it's following is at every level. */
+  private sizeUp() {
+    const i = this.pin.i
+    this.z.follow(this.layouts.map((l) => l.rect[i * 4 + 2]), Math.log(DEEP_STEP))
+  }
+  /** How fast a picture is moving across the screen right now, in pixels a second. */
+  private pace(i: number) {
+    return this.wasDt > 0 ? clamp((this.cur[i * 4] - this.was[i * 4]) / this.wasDt, -9000, 9000) : 0
   }
   /** Zooming has finished on a whole level: hand the camera back to plain scrolling. */
   private land() {
@@ -683,14 +697,17 @@ export class Space {
       return this.wake()
     }
     if (!this.zooming || this.pin.i !== i) {
-      const x = this.cur[o]
+      const x = this.cur[o], v = this.pace(i)
       this.pin = { i, lx: 0, ly: 0 }
       this.sx.set(x)
+      this.sx.v = v
+      this.sizeUp()
       this.offY.set(this.offY.x)
       this.zooming = true
     }
     this.pinching = false
-    const r = opts.response ?? clamp(0.42 + 0.13 * Math.abs(z - this.z.x), 0.45, 0.95)
+    // The farther there is to go, in how much bigger or smaller it gets, the longer it takes.
+    const r = opts.response ?? clamp(0.44 + 0.13 * Math.abs(this.z.size(z) - this.z.size(this.z.x)), 0.46, 1.1)
     this.z.response = r
     this.sx.response = r * 0.92
     this.offY.response = r
@@ -765,7 +782,8 @@ export class Space {
   /** Along time at the same closeness. */
   travel(i: number, response = 0.42) {
     if (this.zooming) {
-      if (Math.abs(this.z.x - this.z.to) > 0.02) this.z.set(this.z.to)
+      // Still on the way in or out: carry on, to the new picture.
+      if (this.z.x !== this.z.to) return this.go(i, clamp(Math.round(this.z.to), 0, PHOTO), { remember: false })
       this.land()
     }
     const l = clamp(Math.round(this.z.x), 0, PHOTO)
@@ -787,6 +805,8 @@ export class Space {
   scrub(p: number) {
     if (!this.order.length) return
     if (this.zooming) {
+      // Grabbed in the middle of a zoom: the rest of the way is a quick glide from exactly where things are.
+      if (Math.abs(this.z.x - this.z.to) > 0.01) { this.snapshot(this.centerItem()); this.delay.fill(0); this.morphDur = 0.3 }
       this.z.set(clamp(Math.round(this.z.to), 0, PHOTO))
       this.offY.set(0)
       this.land()
@@ -878,9 +898,13 @@ export class Space {
       this.cam.set(this.cam.x + this.glide * dt)
       this.glide *= Math.pow(0.998, dt * 1000)
       const [a, b] = this.bounds(Math.round(this.z.x))
-      if (this.cam.x < a - 60 || this.cam.x > b + 60) this.glide = 0
-      if (Math.abs(this.glide) <= 4) this.glide = 0
-      if (!this.glide) this.settleEdges()
+      if (this.cam.x < a || this.cam.x > b) {
+        // Past the end, the speed it still has goes into a soft stop.
+        const v = this.glide
+        this.glide = 0
+        this.settleEdges()
+        this.cam.v = clamp(v, -3200, 3200)
+      } else if (Math.abs(this.glide) <= 4) this.glide = 0
       moving = true
     } else if (!this.zooming) moving = this.cam.step(dt) || moving
     if (this.pushing === 1 && this.pushed < 0.09) { this.pushed += dt * 0.0085; moving = true }
@@ -899,8 +923,10 @@ export class Space {
     moving = this.aside.step(dt) || moving
     moving = this.fadeIn.step(dt) || moving
 
-    if (!moving && this.dirty <= 0 && !this.video) return
+    if (!moving && this.dirty <= 0 && !this.video) return void (this.wasDt = 0)
     this.dirty = moving ? 2 : this.dirty - 1
+    this.was.set(this.cur)
+    this.wasDt = dt
     this.place()
     this.draw(now, dt)
     if (real < 200) this.frames.push(real)
