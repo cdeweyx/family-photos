@@ -63,7 +63,8 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 
 - The name, the first book and the count share a left edge. The bar is centered on the page.
 - The menu button is level with whatever's across from it: the name at home, the way back in a book.
-- Side arrows stay in the margin and off the book.
+- The arrows sit just over the two ends of the tabs, never on a picture or the book.
+- On a phone the count has clear space between the ribbons and the search glass, even when it takes three lines.
 - Marbles in a row rise and fall together, so a row is always level.
 - A column's large prints stay over their own book.
 - A book's list sits on even rows, opens up when there's room, and a second line is indented.
