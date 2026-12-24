@@ -24,8 +24,8 @@ function books(cat: Catalog, way: Way, keep: Keep = kept): Group[] {
   if (way !== 'year') dye([...new Set(bound(cat, way).map((g) => g.band))])
   const groups = bound(cat, way, keep), books = new Map<string, number[]>()
   if (!plain?.size) return groups
-  for (const g of groups) books.set(g.band, [...(books.get(g.band) ?? []), ...g.items.filter((i) => { const it = cat.items[i]; return plain!.has(it.id) && it.k === 'p' && !it.dmg && it.star !== -1 })])
-  return groups.map((g) => { const l = books.get(g.band)!; return g.front === undefined && l.length ? { ...g, front: cover(cat.items, l) } : g })
+  for (const g of groups) books.set(g.band, [...(books.get(g.band) ?? []), ...g.items.filter((i) => { const it = cat.items[i]; return plain!.has(it.id) && !it.dmg && it.star !== -1 })])
+  return groups.map((g) => { const l = books.get(g.band)!, still = l.filter((i) => cat.items[i].k === 'p'); return { ...g, about: new Set(l), ...(g.front === undefined && l.length && { front: cover(cat.items, still.length ? still : l) }) } })
 }
 
 /** Everything goes up and comes down in other books. */

@@ -42,7 +42,12 @@ export function portrait(cat: Catalog, p: Person, mine: Set<string>): { front?: 
 const ids = new WeakMap<Item[], Map<string, Item>>()
 const byId = (cat: Catalog, id: string) => { let m = ids.get(cat.items); if (!m) ids.set(cat.items, (m = new Map(cat.items.map((it) => [it.id, it])))); return m.get(id) }
 /** A place without its state after it. A state with the same name as a city in it says so. */
-export const placeName = (cat: Catalog, label: string) => { const short = label.split(',')[0]; return cat.places?.some((p) => p.label !== label && p.label.split(',')[0].startsWith(short + ' ')) ? short + ' State' : short }
+export const placeName = (cat: Catalog, label: string) => { const short = label.split(',')[0]; return cat.places?.some((p) => p.label !== label && p.label.split(',')[0].startsWith(short + ' ')) ? short + ' State' : short.replace(/ National Park$/, '') }
+/** The pictures whose own words name an occasion: a bat for baseball, not whoever was there. */
+export function pictured(cat: Catalog, label: string, list: number[]) {
+  const word = label.toLowerCase().replace(/^(the|on) /, '').replace(/s$/, '')
+  return list.filter((i) => cat.items[i].k === 'p' && (cat.items[i].cap ?? '').toLowerCase().replace(/baseball (cap|hat)/g, '').includes(word))
+}
 /** Every picture goes in one book. Ones with no book this way stay in the air behind the others. */
 export function bound(cat: Catalog, way: Way, keep: Keep = () => true): Group[] {
   if (way === 'year') return timeline(cat, keep)
@@ -51,7 +56,8 @@ export function bound(cat: Catalog, way: Way, keep: Keep = () => true): Group[] 
   return books.flatMap((b) => {
     const mine = new Set(b.items.map((id) => index.get(id)).filter((i): i is number => i !== undefined && !taken.has(i) && showable(cat.items[i]) && keep(cat.items[i], i)))
     mine.forEach((i) => taken.add(i))
-    return timeline(cat, (_, i) => mine.has(i)).map((g) => ({ ...g, gap: undefined, key: b.key + g.key, band: `${b.key}|${b.label}`, ...(b.front && { front: index.get(b.front), crop: b.crop }) }))
+    const about = way === 'tradition' ? new Set(pictured(cat, b.label, [...mine])) : undefined
+    return timeline(cat, (_, i) => mine.has(i)).map((g) => ({ ...g, gap: undefined, ...(about && { about }), key: b.key + g.key, band: `${b.key}|${b.label}`, ...(b.front && { front: index.get(b.front), crop: b.crop }) }))
   })
 }
 

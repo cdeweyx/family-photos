@@ -6,7 +6,7 @@ import type { Catalog, Item } from '../core/types.ts'
 import { held, type Marble, type Slot } from './glass.ts'
 import { ART, NAME, by, level, live, narrowed, open, ready } from './store.ts'
 import { WAYS, bindBy, bindOnly, light, widen } from './views.ts'
-import { named, placeName, portrait } from './binding.ts'
+import { named, pictured, placeName, portrait } from './binding.ts'
 import { buildIndex, find, says } from './find.ts'
 import { showable } from './groups.ts'
 import { cover } from './layout.ts'
@@ -57,9 +57,9 @@ function wordsOf(cat: Catalog, small: boolean, low: boolean): Word[] {
   const best = (list: number[], place = false) => { const free = list.filter((i) => !used.has(i)), bare = free.filter((i) => !cat.items[i].face && cat.items[i].k === 'p' && !cat.items[i].dmg); const i = place && bare.length > 2 ? cover(cat.items, bare) : free.length ? cover(cat.items, free) : -1; if (i >= 0) used.add(i); return i }
   const seen = (l: Iterable<string>) => [...l].map((id) => index.get(id)).filter((i): i is number => i !== undefined && showable(cat.items[i]))
   /** An occasion's picture shows what it is, when one does: a bat for baseball, not whoever was there. */
-  const shows = (list: number[], label: string, kind: number) => { const word = label.toLowerCase().replace(/^(the|on) /, '').replace(/s$/, ''), of = list.filter((i) => cat.items[i].k === 'p' && (cat.items[i].cap ?? '').toLowerCase().replace(/baseball (cap|hat)/g, '').includes(word)); return kind === 1 && of.length > 2 ? of : list }
+  const shows = (list: number[], label: string, kind: number) => { const of = kind === 1 ? pictured(cat, label, list) : []; return of.length > 2 ? of : list }
   const front = (id?: string) => { const i = id === undefined ? undefined : index.get(id); if (i === undefined || used.has(i)) return; used.add(i); return i }
-  const book = (l: { label: string; items: string[]; front?: string }[] | undefined, n: number, kind: number): Word[] => [...(l ?? [])].sort((a, b) => b.items.length - a.items.length).slice(0, n).map((x) => ({ text: (kind === 2 ? placeName(cat, x.label) : x.label).replace(/ National Park$/, ''), ids: new Set(x.items), first: kind === 1 ? new Set(shows(seen(x.items), x.label, kind).map((i) => cat.items[i].id)) : undefined, item: front(x.front) ?? best(shows(seen(x.items), x.label, kind), kind === 2), crop: none, kind }))
+  const book = (l: { label: string; items: string[]; front?: string }[] | undefined, n: number, kind: number): Word[] => [...(l ?? [])].sort((a, b) => b.items.length - a.items.length).slice(0, n).map((x) => ({ text: kind === 2 ? placeName(cat, x.label) : x.label, ids: new Set(x.items), first: kind === 1 ? new Set(shows(seen(x.items), x.label, kind).map((i) => cat.items[i].id)) : undefined, item: front(x.front) ?? best(shows(seen(x.items), x.label, kind), kind === 2), crop: none, kind }))
   const people = named(cat).sort((a, b) => b.faces.length - a.faces.length)
   const who = people.slice(0, 8).map((p): Word => {
     const mine = new Set(p.faces.map((f) => f.item)), at = portrait(cat, p, mine), i = at.front ? index.get(at.front)! : best(seen(mine))
@@ -216,7 +216,7 @@ function Bar({ cat }: { cat: Catalog }) {
       <div class={'marbles' + (asking ? ' on' : '')} inert={!asking} role="group" aria-label="People, occasions and places">
         {balls.map((m, k) => words[k] && <button key={words[k].text + k} ref={(el) => { m.el = el }} style={{ '--r': `${m.r}px` }}
           onPointerEnter={(e) => { if (e.pointerType === 'mouse') { m.hot = true; s.wake() } }} onPointerLeave={() => { m.hot = false; s.wake() }} onFocus={() => { m.hot = true; s.wake() }} onBlur={() => { m.hot = false; s.wake() }}
-          onClick={() => pick(k)}><span class={words[k].kind ? '' : 'who'}>{words[k].text}</span></button>)}
+          onClick={() => pick(k)}><span class={words[k].kind ? '' : 'who'}>{words[k].text.replace(/^(New|San|St\.?) /, '$1\u00a0')}</span></button>)}
       </div>
       {asking && <div class="also">
         <p role="status" class={n > 0 ? 'sr' : ''}>{n < 0 ? '' : n ? `${n.toLocaleString()} ${n === 1 ? 'picture' : 'pictures'}` : 'Nothing matches that yet'}</p>

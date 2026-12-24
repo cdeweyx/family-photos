@@ -5,7 +5,7 @@ import type { Catalog, Item } from '../core/types.ts'
 import { mediaUrl, videoUrl } from '../core/catalog.ts'
 import { Spring, Zoom, clamp, lerp, rubber, smooth } from '../core/spring.ts'
 import { Gpu, type Solo } from './gpu.ts'
-import { frontOf, layAll, rim, thread, type Box, type Group, type Layout } from './layout.ts'
+import { frontOf, layAll, ledgeEdge, rim, thread, type Box, type Group, type Layout } from './layout.ts'
 import { Glass } from './glass.ts'
 import { ROOM as TONE, rgb } from '../core/look.ts'
 import { Books, type Standing } from './books.ts'
@@ -452,7 +452,7 @@ export class Space {
   private level() { return clamp(Math.floor(this.z.x + 1e-6), 0, PHOTO) }
   private bounds(l: number): [number, number] {
     const L = this.layouts[l]
-    const edge = l === 0 ? (L.width > this.W ? 16 : 0) : l >= PHOTO ? this.W / 2 : this.W * 0.06
+    const edge = l === 0 ? (L.width > this.W ? ledgeEdge(this.W) : 0) : l >= PHOTO ? this.W / 2 : this.W * 0.06
     if (L.width + edge * 2 <= this.W) return [(L.width - this.W) / 2, (L.width - this.W) / 2]
     if (l === PHOTO) {
       const a = this.order[0], b = this.order[this.order.length - 1]
