@@ -81,6 +81,14 @@ ul { list-style: none; }
 .top > * { pointer-events: auto; }
 .home-link { display: flex; align-items: center; height: 44px; font: 400 var(--f3)/1 var(--serif); letter-spacing: -0.005em; white-space: nowrap; }
 .home-link .mark { display: none; }
+/* The family's own drawing. The file has 14px around it for its shadow, which hangs outside the box, so edges line up with the spine itself. A thing, not a button: nothing happens under the mouse. */
+.spine { --k: 1; font: inherit; flex: none; animation: seep 0.5s both; transition: opacity 0.3s; }
+.spine button { display: block; position: relative; width: calc(208px * var(--k)); height: calc(47px * var(--k)); border-radius: 1px; }
+.spine button:active { scale: 1; }
+.spine button:focus-visible { outline-offset: 5px; }
+.spine img { position: absolute; left: calc(-14px * var(--k)); top: calc(-14px * var(--k)); width: calc(236px * var(--k)); height: calc(75px * var(--k)); max-width: none; }
+@media (min-width: 1800px) { .spine { --k: 1.2; } }
+.showing .spine { opacity: 0; pointer-events: none; }
 .way-back { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 20px 0 14px; border-radius: 99px; font: 400 var(--f4)/1 var(--serif); white-space: nowrap; }
 .shut { position: fixed; z-index: 5; right: 28px; top: 24px; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 99px; }
 .way-back, .shut { animation: seep 0.3s 0.22s both; }
@@ -218,7 +226,8 @@ ul { list-style: none; }
   .show-said { bottom: 40px; width: calc(100vw - 40px); }
 }
 @media (max-width: 700px) {
-  .headline { left: 18px; top: 16px; } .up .headline { opacity: 0; }
+  .headline { left: 18px; top: 16px; } .up .headline, .up.home .spine { opacity: 0; } .up.home .spine button { pointer-events: none; }
+  .spine button { width: calc(175px * var(--k)); height: calc(40.2px * var(--k)); } .spine img { width: calc(203px * var(--k)); height: calc(68.2px * var(--k)); }
   .dock { bottom: 18px; gap: 9px 7px; flex-wrap: wrap; justify-content: center; width: 100vw; }
   .dock > * { height: 52px; } .dock > button { width: 52px; }
   .dock .bar { padding: 0 4px; } .dock .bar button { height: 44px; padding: 0 11.5px; }
@@ -229,7 +238,8 @@ ul { list-style: none; }
   .turn { top: auto; bottom: 18px; width: 52px; height: 52px; margin: 0; }
   .player { left: 82px; right: 82px; width: auto; translate: none; gap: 2px; }
 }
-@media (max-width: 385px) { .dock .bar button { padding: 0 8.5px; } }
+@media (max-width: 385px) { .dock .bar button { padding: 0 8.5px; } .spine { --k: 0.88; } }
+@media (min-width: 700px) and (max-width: 860px) { .top { padding: 14px 40px 0; } }
 @media (prefers-reduced-transparency: reduce) { :root { --glass: #fff; } .show-keys { background: var(--navy); backdrop-filter: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.12s !important; }

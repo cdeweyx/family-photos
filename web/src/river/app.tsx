@@ -7,7 +7,7 @@ import { timeline, titleOf } from './groups.ts'
 import { Labels } from './labels.ts'
 import { Shelf } from './shelf.ts'
 import { Contents, type ContentsHandle } from './contents.tsx'
-import { Mark } from './mark.tsx'
+import { Name } from './mark.tsx'
 import { Strip, type StripHandle } from './strip.tsx'
 import { wake } from './sound.ts'
 import { One, toggleMute, togglePlay } from './one.tsx'
@@ -19,7 +19,7 @@ import { why } from './find.ts'
 import { next, pause, play, show, stop as stopShow } from './play.ts'
 import { listenIn } from './said.ts'
 import { say } from '../core/time.ts'
-import { NAME, before, by, cat as shown, center, chrome, full, level, live, muted, narrowed, open, playing, query, ready, searching, tell, toast } from './store.ts'
+import { before, by, cat as shown, center, chrome, full, level, live, muted, narrowed, open, playing, query, ready, searching, tell, toast } from './store.ts'
 import * as Icon from './icons.tsx'
 
 export function App() {
@@ -149,7 +149,7 @@ export function App() {
       </div>
       <Contents cat={cat} handle={contents} />
       <div class="top">
-        {level.value >= 0.5 && <button class="home-link" onClick={() => goHome(cat)} aria-label={`${NAME.value}. Every year at once`}><Mark />{NAME.value}</button>}
+        <Name onClick={() => goHome(cat)} />
         <WayBack />
       </div>
       <Dock cat={cat} />
@@ -179,10 +179,10 @@ function WayBack() {
   const ref = useGlass('main'), z = level.value, at = open.value >= 0 ? open.value : center.value, s = live.space
   if (!s || full.value || z < 0.5) return null
   const all = narrowed.value ? 'All of these' : WAYS.find((w) => w.id === by.value)!.all, book = s.bookOf(at)
-  const [say, go] = z > 4.2 ? ['Whole picture', () => s.back()]
-    : z >= PHOTO - 0.25 && s.backTo() > 0.5 ? [innerWidth < 700 && book.length > 12 ? 'Back to the book' : `Back to ${book}`, () => s.back()]
+  const [say, go] = z > 4.2 ? ['Zoom out', () => s.back()]
+    : z >= PHOTO - 0.25 && s.backTo() > 0.5 ? [innerWidth > 700 ? `Back to ${book}` : book.length > 10 ? 'The album' : book, () => s.back()]
     : [all, () => (z >= PHOTO - 0.25 ? s.back() : s.go(s.centerItem(), 0, { remember: false }))] as const
-  return <button class="way-back" ref={ref as never} onClick={go}><Icon.Left />{say}</button>
+  return <button class="way-back" ref={ref as never} onClick={go} aria-label={/^(Back|All|Every|Zoom)/.test(say) ? undefined : `Back to ${book}`}><Icon.Left />{say}</button>
 }
 
 /** The name goes back to every year at once, from anywhere. */
