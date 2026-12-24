@@ -1,6 +1,7 @@
 // Where every picture sits at each closeness. Pure functions, so they can be tested without a screen.
 // Left to right is always time. Everything is centered on the middle of the stage, like a river.
 import type { Item } from '../core/types.ts'
+import { THICK, spread as wide } from '../core/stripes.ts'
 
 export interface Group {
   key: string
@@ -21,6 +22,23 @@ export interface Layout {
   /** Center x, center y (0 is the middle of the stage), width, height. */
   rect: Float32Array
   alpha: Float32Array
+  /** The year numbers standing on the line: left edge, the middle of the line under them, height. One for each band, in order. */
+  nums?: Num[]
+  /** The middle of the line everything stands on, and how thick it is. */
+  base?: number
+  thick?: number
+  road?: Road
+}
+export interface Num { text: string; x: number; y: number; h: number }
+/** The line with everything in view. Two rows when there's a long stretch with nothing in it: that stretch is the way back. */
+export interface Road {
+  rows: { from: number; to: number; y: number }[]
+  left: number
+  right: number
+  /** The stretch between the rows, how tight its turns are, and what it's called. */
+  sweep: number
+  turn: number
+  label?: string
 }
 export interface Stage { w: number; h: number; pad: number }
 
@@ -34,109 +52,98 @@ const put = (l: { rect: Float32Array; alpha: Float32Array }, i: number, x: numbe
 }
 const aspect = (it: Item) => Math.min(2.4, Math.max(0.5, it.w / it.h))
 
-const lead = (it: Item) => (it.dmg ? -1 : (it.face ?? 0) > 0.03 ? 0.5 + it.q * 0.5 + Math.min(0.4, it.face ?? 0) : it.q * 0.4)
+/** How much a picture deserves to be large. Ones picked by eye come first, in the order they were picked. */
+const worth = (it: Item) => it.q + (it.face ?? 0) * 0.5 + Math.max(0, it.star ?? 0) * 2 - (it.dmg ? 1 : 0) - (it.star === -1 ? 1 : 0)
+interface Block { i: number; x: number; y: number; w: number; h: number }
 
-/** The whole life on one screen. Crowded years use smaller pictures, so one busy year never drowns out a childhood,
- *  and every year holds up a few faces big enough to know. */
-export function everything(items: Item[], groups: Group[], s: Stage): Layout {
-  // A phone can't show forty years at a size worth looking at, so there it runs past the edges and slides.
-  const room = s.w < 700 ? s.w * 3.2 : s.w - s.pad * 2
-  const bands: { items: number[]; heroes: number[]; gap?: Group['gap'] }[] = []
-  let was = ''
+/** A few pictures packed into one block, best one largest. Everything in the place stands for something this way: a year from
+ *  far out, a moment from closer. */
+function block(best: number[], w: number, h: number, g: number): Block[] {
+  if (w / h > 0.88 && best.length >= 3) {
+    const a = Math.round((w - g) * 0.62), b = w - g - a, half = (h - g) / 2
+    return [{ i: best[0], x: 0, y: 0, w: a, h }, { i: best[1], x: a + g, y: 0, w: b, h: half }, { i: best[2], x: a + g, y: half + g, w: b, h: half }]
+  }
+  const n = h > w * 1.22 ? Math.min(3, best.length - 1) : 0
+  if (n < 2) return [{ i: best[0], x: 0, y: 0, w, h }]
+  const cell = (w - g * (n - 1)) / n, top = Math.min(h * 0.32, Math.max(cell * (n === 2 ? 0.8 : 1.15), h - w * 1.34))
+  return [{ i: best[0], x: 0, y: top + g, w, h: h - top - g }, ...best.slice(1, n + 1).map((i, k) => ({ i, x: k * (cell + g), y: 0, w: cell, h: top }))]
+}
+/** The best of a list, one from each stretch of it so they aren't four of the same second. The very best comes first. */
+function leads(items: Item[], list: number[], n: number, first?: number): number[] {
+  const by = (a: number, b: number) => worth(items[b]) - worth(items[a])
+  const picked = list.filter((i) => (items[i].star ?? 0) > 0).sort(by)
+  const top = first ?? picked[0] ?? list.reduce((a, b) => (worth(items[b]) > worth(items[a]) ? b : a))
+  const out = [top, ...picked.filter((i) => i !== top)].slice(0, n)
+  const rest = list.filter((i) => !out.includes(i))
+  const want = Math.min(n - out.length, rest.length)
+  if (want > 0) out.push(...spread(rest, want, (i) => worth(items[i])).sort(by))
+  return out
+}
+/** Puts a block down, and everything else it stands for behind its largest picture. */
+function stand(out: Layout, places: Block[], list: number[], x: number, y: number) {
+  const b = places[0], shown = new Set(places.map((p) => p.i))
+  for (const p of places) put(out, p.i, x + p.x + p.w / 2, y + p.y + p.h / 2, p.w, p.h)
+  for (const i of list) if (!shown.has(i)) put(out, i, x + b.x + b.w / 2, y + b.y + b.h / 2, b.w * 0.5, b.h * 0.5, 0)
+}
+const yearOfBand = (band: string) => band.split('|').pop()!.slice(-2)
+export function bandsOf(groups: Group[]) {
+  const out: { band: string; groups: Group[]; items: number[]; gap?: Group['gap'] }[] = []
   for (const g of groups) {
-    if (!bands.length || was !== g.band) bands.push({ items: [], heroes: [], gap: g.gap })
-    was = g.band
-    bands[bands.length - 1].items.push(...g.items)
-    bands[bands.length - 1].heroes.push(g.hero)
+    const b = out[out.length - 1]
+    if (b && b.band === g.band) { b.groups.push(g); b.items.push(...g.items) } else out.push({ band: g.band, groups: [g], items: [...g.items], gap: g.gap })
   }
-  const most = Math.max(1, ...bands.map((b) => b.items.length))
-  const small = s.w < 700
-  const gap = Math.min(small ? 12 : 16, (room * 0.2) / Math.max(1, bands.length))
-  const empty = small ? 70 : 96
-  const between = bands.map((b, k) => (k ? (b.gap ? gap + (empty - gap) * b.gap.wide : gap) : 0))
-  const plan = (unit: number) => bands.map((b) => {
-    const n = b.items.length
-    const cell = Math.min(small ? 60 : 120, unit * Math.pow(n, -0.21))
-    const tall = Math.max(1, Math.floor((s.h * 0.96 * Math.pow(n / most, 0.17)) / cell))
-    return { ...b, cell, block: bloom(items, b.items, b.heroes, tall, Math.min(small ? 120 : 178, s.h * 0.3) / cell, 0.75) }
-  })
-  const width = (p: ReturnType<typeof plan>) => p.reduce((w, b, k) => w + b.block.across * b.cell + between[k], 0)
-  let lo = 1, hi = s.h
-  for (let i = 0; i < 14; i++) {
-    const mid = (lo + hi) / 2
-    if (width(plan(mid)) <= room) lo = mid
-    else hi = mid
-  }
-  const out = blank(items.length)
-  const done = plan(lo)
-  let x = 0
-  let biggest = 0
-  done.forEach((b, k) => {
-    x += between[k]
-    const gutter = Math.min(2, b.cell * 0.08)
-    for (const p of b.block.places) {
-      const size = p.s * b.cell - gutter
-      put(out, p.i, x + (p.cx + p.s / 2) * b.cell, (p.cy + p.s / 2) * b.cell, size, size)
-    }
-    x += b.block.across * b.cell
-    biggest = Math.max(biggest, b.cell)
-  })
-  return { ...out, unit: Math.max(3, Math.min(...done.map((b) => b.cell), biggest)), width: x }
+  return out
 }
 
-/** One year: a leaf of small squares around its few best pictures. Left to right is still time. cy is 0 at the middle. */
-function bloom(items: Item[], list: number[], heroes: number[], tall: number, biggest: number, slim: number) {
-  const n = list.length
-  // One from each part of the year, people before places.
-  const worth = (i: number) => items[i].q + (items[i].face ?? 0) * 0.5 - (items[i].dmg ? 1 : 0)
-  const parts = Math.min(6, Math.max(1, Math.ceil(n / 14)))
-  const best = Array.from({ length: parts }, (_, k) => list.slice(Math.floor((k * n) / parts), Math.floor(((k + 1) * n) / parts)))
-    .map((l) => { const h = l.filter((i) => heroes.includes(i)); return (h.some((i) => items[i].face) ? h : l).reduce((a, b) => (worth(b) > worth(a) ? b : a)) })
-    .sort((a, b) => worth(b) - worth(a))
-  // How big, in squares. The first is the face of the year.
-  const top = Math.min(Math.floor(biggest), Math.floor(tall * 0.62), Math.max(1, Math.floor(Math.sqrt(n) * slim)))
-  const sizes = [1, 0.62, 0.62, 0.45, 0.45, 0.45].map((f) => Math.max(1, Math.round(top * f))).filter((z, k) => z > 1 && k <= n / 14).slice(0, best.length)
-  const big = new Map(sizes.map((z, k) => [best[k], z]))
-  const need = n + [...big.values()].reduce((a, z) => a + z * z - 1, 0)
-  for (let across = Math.max(1, ...sizes, Math.ceil(need / tall)); ; across++) {
-    const rows = Array.from({ length: across }, (_, c) => Math.max(1, Math.round(tall * (across < 4 ? 1 : 0.5 + 0.5 * Math.sin((Math.PI * (c + 0.7)) / (across + 0.4))))))
-    if (rows.reduce((a, r) => a + r, 0) < need) continue
-    const used = new Uint8Array(across * tall)
-    const open = (c: number, r: number) => c >= 0 && c < across && r >= Math.floor((tall - rows[c]) / 2) && r < Math.floor((tall - rows[c]) / 2) + rows[c] && !used[c * tall + r]
-    const places: { i: number; s: number; cx: number; cy: number }[] = []
-    let ok = true
-    for (const [i, z] of big) {
-      const goal = (list.indexOf(i) / Math.max(1, n - 1)) * (across - z)
-      let at: [number, number] | null = null, score = Infinity
-      for (let c = 0; c + z <= across; c++) for (let r = 0; r + z <= tall; r++) {
-        const d = Math.abs(c - goal) + 0.55 * Math.abs(r + z / 2 - tall / 2)
-        if (d >= score) continue
-        let fits = true
-        for (let y = r; y < r + z && fits; y++) for (let x = c; x < c + z && fits; x++) fits = open(x, y)
-        if (fits) { score = d; at = [c, r] }
-      }
-      if (!at) { ok = false; break }
-      for (let y = at[1]; y < at[1] + z; y++) for (let x = at[0]; x < at[0] + z; x++) used[x * tall + y] = 1
-      places.push({ i, s: z, cx: at[0], cy: at[1] - tall / 2 })
-    }
-    if (!ok) continue
-    const rest = list.filter((i) => !big.has(i))
-    let k = 0
-    // The last columns may have room to spare, so what's left is spread over all of them.
-    const free = rows.map((_, c) => Array.from({ length: tall }, (_, r) => r).filter((r) => open(c, r)))
-    const total = free.reduce((a, f) => a + f.length, 0)
-    let seen = 0
-    free.forEach((f) => {
-      seen += f.length
-      const upto = Math.min(rest.length, Math.round((seen / total) * rest.length))
-      const mine = rest.slice(k, Math.max(k, upto)).sort((a, b) => items[b].q - items[a].q)
-      k = Math.max(k, upto)
-      const c = free.indexOf(f)
-      f.sort((a, b) => Math.abs(a + 0.5 - tall / 2) - Math.abs(b + 0.5 - tall / 2))
-      mine.forEach((i, j) => places.push({ i, s: 1, cx: c, cy: f[j] - tall / 2 }))
+/** The whole life on one screen: every year a block of its best pictures, standing on the line that writes its number. */
+export function everything(items: Item[], groups: Group[], s: Stage): Layout {
+  const out: Layout = { ...blank(items.length), unit: 1, width: 0, nums: [] }
+  const bands = bandsOf(groups)
+  const small = s.w < 700
+  // A phone can't show forty years at a size worth looking at, so there it's one long row that slides.
+  const room = small ? Math.max(s.w - s.pad * 2, bands.length * 118) : s.w - s.pad * 2
+  const g = small ? 10 : 12, thin = 3
+  const scale = small ? 0.86 : Math.min(1.9, Math.max(0.72, Math.min(s.w / 1440, s.h / 712)))
+  // Where the empty years are is where the line turns around.
+  let cut = small ? 0 : bands.findIndex((b) => b.gap?.wide === 1)
+  if (cut < 1 && !small && bands.length > 9) cut = Math.ceil(bands.length / 2)
+  const rows = cut > 0 ? [bands.slice(0, cut), bands.slice(cut)] : [bands]
+  const top = -s.h / 2 + (small ? 8 : 10), low = small ? s.h / 2 - 66 : s.h / 2 + 62
+  const turn = 33 * scale
+  const tall = rows.length > 1 ? (low - top - turn * 2) / 2 : Math.min(low - top - (small ? 0 : 70), 520 * scale)
+  const y1 = rows.length > 1 ? top + tall * 0.965 : small ? low : top + 40 + tall
+  const weight = (b: { items: number[] }) => (b.items.length < 6 ? 0.94 : 1 + 0.42 * Math.min(1.6, Math.max(0, Math.log10(b.items.length / 20))))
+  const cells = rows.map((row) => {
+    const free = room - g * (row.length - 1), sum = row.reduce((a, b) => a + weight(b), 0)
+    return row.map((b) => Math.min((small ? 170 : 250) * scale, (free * weight(b)) / sum))
+  })
+  // One height for every number, small enough for the narrowest year.
+  const d = Math.min(86 * scale, ...rows.flatMap((row, k) => row.map((b, j) => (cells[k][j] + g - 6) / wide(yearOfBand(b.band)))))
+  const t = d * THICK
+  out.road = { rows: [], left: 0, right: room, sweep: y1 + turn * 2, turn }
+  let at = 0, first = 0
+  rows.forEach((row, k) => {
+    const y = k ? low : y1
+    const most = (k ? low - out.road!.sweep - turn * 0.9 : y1 - top) - d * 0.6
+    let x = 0
+    row.forEach((b, j) => {
+      const n = b.items.length, w = cells[k][j]
+      const h = Math.min(w * 2.1, most * (0.42 + 0.58 * Math.min(1, Math.log(n + 1) / Math.log(140))))
+      stand(out, block(leads(items, b.items, 4), w, h, thin), b.items, x, y + t / 2 - d * 0.6 - h)
+      out.nums!.push({ text: yearOfBand(b.band), x, y, h: d })
+      x += w + g
     })
-    return { across, places }
-  }
+    out.road!.rows.push({ from: first, to: first + row.length, y })
+    first += row.length
+    at = Math.max(at, x - g)
+  })
+  if (rows.length > 1) out.road.label = rows[1][0].gap?.wide === 1 ? rows[1][0].gap.label : undefined
+  out.width = small ? at : room
+  // Everything is sized from a typical year's picture.
+  out.unit = cells[0][0] || 100
+  out.thick = t
+  out.base = y1
+  return out
 }
 
 /** The strip along the bottom: a sliver of every moment, wider when more was photographed. `rect` puts each picture at its
@@ -146,7 +153,11 @@ export function thread(items: Item[], groups: Group[], s: Stage): Layout & { sli
   const small = s.w < 700
   const room = s.w - s.pad * 2
   const gaps = groups.map((g, k) => (!k ? 0 : g.band === groups[k - 1].band ? 0 : (small ? 3 : 8) + (g.gap ? (small ? 6 : 34) * g.gap.wide : 0)))
-  const size = groups.map((g) => Math.pow(g.items.length, 0.45))
+  // Busy years are wider, but every year has room for its name.
+  const many = new Map<string, number>()
+  for (const g of groups) many.set(g.band, (many.get(g.band) ?? 0) + Math.pow(g.items.length, 0.45))
+  const all = [...many.values()].reduce((a, v) => a + v, 0)
+  const size = groups.map((g) => { const b = many.get(g.band)!; return (Math.pow(g.items.length, 0.45) / b) * (0.62 / many.size + (0.38 * b) / all) })
   const each = (room - gaps.reduce((a, g) => a + g, 0)) / Math.max(1, size.reduce((a, g) => a + g, 0))
   const slivers: { hero: number; x: number; w: number }[] = []
   let x = 0
@@ -182,7 +193,7 @@ export function lanes(items: Item[], list: Lane[], s: Stage): { layout: Layout; 
     const top = y
     y += head
     const heroes = new Set(lane.groups.map((g) => g.hero))
-    const worth = (i: number) => items[i].q + (items[i].face ?? 0) * 0.5 + (heroes.has(i) ? 0.2 : 0) + (items[i].star ? 2 : 0) - (items[i].dmg ? 1 : 0)
+    const of = (i: number) => worth(items[i]) + (heroes.has(i) ? 0.2 : 0)
     const years = [...new Set(lane.groups.map(yearKey))].map((k) => ({ k, list: lane.groups.filter((g) => yearKey(g) === k).flatMap((g) => g.items) }))
     // A year or two too many: everyone makes a little room, so nobody ends up alone on a second row.
     const fits = (room - (years.length - 1) * gap) / years.length
@@ -201,9 +212,9 @@ export function lanes(items: Item[], list: Lane[], s: Stage): { layout: Layout; 
     years.forEach((v, n) => {
       const w = lead + extra[n] * cell
       if (x > side && x + w > side + room + 1) { x = side; y += lead + foot + 6 }
-      const best = v.list.reduce((a, b) => (worth(b) > worth(a) ? b : a))
+      const best = v.list.reduce((a, b) => (of(b) > of(a) ? b : a))
       const rest = v.list.filter((i) => i !== best)
-      const shown = new Set(spread(rest, extra[n] * 3, worth))
+      const shown = new Set(spread(rest, extra[n] * 3, of))
       let k = 0
       for (const i of rest) {
         if (!shown.has(i)) { put(out, i, x + lead / 2, y + lead / 2, lead * 0.5, lead * 0.5, 0); continue }
@@ -222,70 +233,41 @@ export function lanes(items: Item[], list: Lane[], s: Stage): { layout: Layout; 
 }
 
 /** The best few, taken from all along the list so they aren't seven of the same second. */
-function spread(list: number[], n: number, worth: (i: number) => number): number[] {
+function spread(list: number[], n: number, of: (i: number) => number): number[] {
   if (list.length <= n) return list
-  return Array.from({ length: n }, (_, k) => list.slice(Math.floor((k * list.length) / n), Math.floor(((k + 1) * list.length) / n))).filter((l) => l.length).map((l) => l.reduce((a, b) => (worth(b) > worth(a) ? b : a)))
+  return Array.from({ length: n }, (_, k) => list.slice(Math.floor((k * list.length) / n), Math.floor(((k + 1) * list.length) / n))).filter((l) => l.length).map((l) => l.reduce((a, b) => (of(b) > of(a) ? b : a)))
 }
 const yearKey = (g: Group) => g.band.split('|').pop()!
 
-/** Inside a year every moment is a leaf of its own, the way every year is one from farther out: its clearest face large, more
- *  people around it, and runs of things and views small. There's room under each for its name. */
+/** Up close everything stands on one straight line, with room under it for names and dates. */
+const ground = (s: Stage) => {
+  // A year begins with its number. It's the line itself bending, so the two are always equally thick.
+  const num = Math.min(s.h * 0.37, s.w * (s.w < 700 ? 0.4 : 0.26))
+  const thick = num * THICK, base = s.h / 2 - (s.w < 700 ? 74 : 102)
+  return { num, thick, base, floor: base - thick / 2, tall: base - thick / 2 + s.h / 2 - (s.w < 700 ? 0 : 8) }
+}
+/** Inside a year: every moment is a block of its own, the way every year is one from farther out. */
 export function years(items: Item[], groups: Group[], s: Stage): Layout {
-  const out = blank(items.length)
-  const cell = Math.max(30, Math.min(58, s.h / 14.5))
-  const rows = Math.max(6, Math.floor((s.h * 0.87) / cell))
-  const empty = Math.min(420, s.w * 0.5)
+  const { num: d, thick, base, floor, tall } = ground(s)
+  const out: Layout = { ...blank(items.length), unit: 1, width: 0, nums: [], base, thick }
+  const size = Math.min(1.8, Math.max(0.6, s.h / 712))
   let x = 0
   let band = ''
   for (const grp of groups) {
-    const between = cell * 2.4
-    x += band === '' ? 0 : band === grp.band ? cell * 0.62 : grp.gap ? between + (empty - between) * grp.gap.wide : between
+    if (band !== grp.band) {
+      if (band) x += grp.gap ? 90 + Math.min(330, s.w * 0.4) * grp.gap.wide : 90
+      const text = yearOfBand(grp.band)
+      out.nums!.push({ text, x, y: base, h: d })
+      x += wide(text) * d + 34 * size
+    } else x += 30 * size
     band = grp.band
-    const { across, places } = leaf(items, grp, rows)
-    for (const p of places) {
-      const size = p.s * cell - 3
-      put(out, p.i, x + (p.cx + p.s / 2) * cell, (p.cy + p.s / 2) * cell - cell * 0.55, size, size)
-    }
-    // Even a narrow one gets room for its name.
-    x += Math.max(across, 3.6) * cell
+    const n = grp.items.length, big = Math.min(1, Math.log(n + 1) / Math.log(40))
+    const w = Math.round((190 + 70 * big + (n > 60 ? 150 : 0)) * size)
+    const h = Math.min(w * (n > 60 ? 1.1 : 1.95), tall * (0.5 + 0.42 * big))
+    stand(out, block(leads(items, grp.items, 4, items[grp.hero].dmg ? undefined : grp.hero), w, h, 4), grp.items, x, floor - h)
+    x += w
   }
-  return { ...out, unit: cell * 2, width: x }
-}
-
-/** One moment in squares, left to right in time and widest around the middle. cy is 0 at the middle. */
-function leaf(items: Item[], grp: Group, rows: number) {
-  const list = grp.items, n = list.length
-  const face = list.reduce((a, i) => (lead(items[i]) > lead(items[a]) ? i : a), grp.hero)
-  const first = lead(items[face]) > 0.5 ? face : grp.hero
-  const head = items[first].dmg ? 2 : n >= 24 ? 5 : 4
-  const people = list.filter((i) => i !== first && !items[i].dmg && (n <= 7 || lead(items[i]) > 0.5)).sort((a, b) => lead(items[b]) - lead(items[a])).slice(0, n <= 7 ? 6 : Math.ceil(n * 0.35))
-  const two = new Set(people)
-  const need = head * head + people.length * 4 + (n - 1 - people.length)
-  // Even, so pairs sit side by side.
-  const start = Math.max(head, 2 * Math.round(Math.sqrt(need / 2.1) / 2), Math.ceil(need / rows))
-  for (let across = start; ; across++) {
-    const tall = Math.min(rows, Math.max(head, Math.ceil((need / across) * 1.12) + (across > head ? 1 : 0)))
-    if (across * tall < need) continue
-    const used = new Uint8Array(across * tall)
-    const places: { i: number; s: number; cx: number; cy: number }[] = []
-    const set = (i: number, z: number, goal: number) => {
-      let at = -1, score = Infinity
-      for (let c = 0; c + z <= across; c++) for (let r = 0; r + z <= tall; r++) {
-        const d = Math.abs(c + z / 2 - goal) * 0.8 + Math.abs(r + z / 2 - tall / 2)
-        if (d >= score) continue
-        let fits = true
-        for (let x = c; x < c + z && fits; x++) for (let y = r; y < r + z && fits; y++) fits = !used[x * tall + y]
-        if (fits) { score = d; at = c * tall + r }
-      }
-      if (at < 0) return false
-      const cx = Math.floor(at / tall), cy = at % tall
-      for (let x = cx; x < cx + z; x++) for (let y = cy; y < cy + z; y++) used[x * tall + y] = 1
-      places.push({ i, s: z, cx, cy: cy - tall / 2 })
-      return true
-    }
-    const goal = (i: number) => ((list.indexOf(i) + 0.5) / n) * across
-    if (set(first, head, goal(first)) && people.every((i) => set(i, 2, goal(i))) && list.every((i) => i === first || two.has(i) || set(i, 1, goal(i)))) return { across, places }
-  }
+  return { ...out, unit: 250 * size, width: x }
 }
 
 /** Fills a column of the given height exactly, keeping every picture whole. */
@@ -296,18 +278,25 @@ function column(items: Item[], list: number[], height: number, gutter: number) {
 
 /** Moments as spreads: the best picture large, a few beside it, the rest tucked behind it. */
 export function moments(items: Item[], groups: Group[], s: Stage): Layout {
-  const out = blank(items.length)
+  const { num: d, thick, base, floor, tall } = ground(s)
+  const out: Layout = { ...blank(items.length), unit: 1, width: 0, nums: [], base, thick }
   const g = 6
   let x = 0
   let band = ''
   for (const grp of groups) {
-    x += band === '' ? 0 : band === grp.band ? 44 : grp.gap ? 150 + Math.min(310, s.w * 0.45) * grp.gap.wide : 96
+    if (band !== grp.band) {
+      if (band) x += grp.gap ? 120 + Math.min(330, s.w * 0.45) * grp.gap.wide : 120
+      const text = yearOfBand(grp.band)
+      out.nums!.push({ text, x, y: base, h: d })
+      x += wide(text) * d + 44
+    } else x += 44
     band = grp.band
     const best = grp.items.length <= 7 ? grp.items : pick(items, grp, 7)
     const rest = best.filter((i) => i !== grp.hero)
     // Bigger moments stand taller, and heights breathe so the row never looks like a wall.
     const breathe = 0.5 + 0.5 * Math.sin(grp.items[0] * 12.9898)
-    const H = s.h * Math.min(0.94, 0.5 + 0.1 * Math.log2(grp.items.length) + 0.1 * breathe)
+    const H = tall * Math.min(1, 0.6 + 0.1 * Math.log2(grp.items.length) + 0.1 * breathe)
+    const from = floor - H
     const heroH = Math.min(H, (s.w * 0.7) / aspect(items[grp.hero]))
     const heroW = heroH * aspect(items[grp.hero])
     const side = grp.items[0] % 3 === 1 && rest.length > 2
@@ -316,8 +305,7 @@ export function moments(items: Item[], groups: Group[], s: Stage): Layout {
     for (let k = 0; k < rest.length; k += per) cols.push(rest.slice(k, k + per))
     if (cols.length > 1 && cols[cols.length - 1].length === 1 && per === 3) cols[cols.length - 1].unshift(cols[cols.length - 2].pop()!)
     const placeHero = () => {
-      const top = -H / 2
-      put(out, grp.hero, x + heroW / 2, top + heroH / 2, heroW, heroH)
+      put(out, grp.hero, x + heroW / 2, floor - heroH / 2, heroW, heroH)
       x += heroW + g
     }
     if (!side) placeHero()
@@ -325,7 +313,7 @@ export function moments(items: Item[], groups: Group[], s: Stage): Layout {
       const c1 = column(items, c, Math.min(H, c.length === 1 ? H * 0.5 : H), g)
       const maxW = s.w * 0.42
       const f = c1.w > maxW ? maxW / c1.w : 1
-      let y = -H / 2
+      let y = Math.max(from, floor - (c1.h.reduce((a, b) => a + b, 0) * f + g * (c.length - 1)))
       c.forEach((i, j) => {
         const h = c1.h[j] * f
         put(out, i, x + (c1.w * f) / 2, y + h / 2, c1.w * f, h)
@@ -356,14 +344,18 @@ function pick(items: Item[], g: Group, n: number): number[] {
 
 /** Everything in a moment, whole and large, two or three to a column. */
 export function close(items: Item[], groups: Group[], s: Stage): Layout {
-  const out = blank(items.length)
+  const { num: d, thick, base, floor, tall: H } = ground(s)
+  const out: Layout = { ...blank(items.length), unit: 1, width: 0, nums: [], base, thick }
   const g = 8
-  // Room underneath for the name and date, so they never run into the strip.
-  const H = s.h - (s.w < 700 ? 40 : 58)
   let x = 0
   let band = ''
   for (const grp of groups) {
-    x += band === '' ? 0 : band === grp.band ? 72 : grp.gap ? 190 + Math.min(330, s.w * 0.45) * grp.gap.wide : 120
+    if (band !== grp.band) {
+      if (band) x += grp.gap ? 160 + Math.min(330, s.w * 0.45) * grp.gap.wide : 160
+      const text = yearOfBand(grp.band)
+      out.nums!.push({ text, x, y: base, h: d })
+      x += wide(text) * d + 56
+    } else x += 72
     band = grp.band
     const goal = s.w < 700 ? s.w * 0.62 : Math.max(300, s.h * 0.58)
     let k = 0
@@ -381,7 +373,7 @@ export function close(items: Item[], groups: Group[], s: Stage): Layout {
         h = h.map((v) => v * f)
         colH = h.reduce((a, b) => a + b, 0) + g * (h.length - 1)
       }
-      let y = -colH / 2 - (s.w < 700 ? 16 : 26)
+      let y = floor - colH
       c.forEach((i, j) => {
         put(out, i, x + w / 2, y + h[j] / 2, w, h[j])
         y += h[j] + g
@@ -395,8 +387,9 @@ export function close(items: Item[], groups: Group[], s: Stage): Layout {
 
 /** One picture at a time. */
 export function single(items: Item[], groups: Group[], s: Stage & { fullH: number; top: number }): Layout {
-  const out = blank(items.length)
+  const out: Layout = { ...blank(items.length), unit: 1, width: 0, nums: [], base: s.h / 2 + (s.w < 700 ? 40 : 52), thick: s.w < 700 ? 10 : 13 }
   const gap = s.w < 700 ? 24 : 56
+  let band = ''
   const boxW = s.w - (s.w < 700 ? 0 : 2 * 76)
   let x = 0
   for (const grp of groups) for (const i of grp.items) {
@@ -405,6 +398,8 @@ export function single(items: Item[], groups: Group[], s: Stage & { fullH: numbe
     const w = h * a
     // Each picture owns at least most of a screen, so neighbors only peek in.
     const own = Math.max(w, s.w * (s.w < 700 ? 1 : 0.6))
+    if (grp.band !== band) out.nums!.push({ text: yearOfBand(grp.band), x, y: out.base!, h: 40 })
+    band = grp.band
     put(out, i, x + own / 2, s.top, w, h)
     x += own + gap
   }

@@ -40,7 +40,7 @@ export class Labels {
       }
       p.seen = this.n
       if (this.n - p.born < 10) more = true
-      const y = l.kind === 'gap' ? l.y : l.kind === 'band' ? space.H - (f.z < 0.3 && !space.slides ? 78 : 100) : l.y + 12
+      const y = l.kind === 'gap' ? l.y : l.y + (space.W < 700 ? 8 : 14)
       p.el.style.transform = `translate3d(${l.x.toFixed(1)}px,${y.toFixed(1)}px,0)`
       p.el.style.opacity = (l.alpha * (space.reduced ? 1 : clamp((this.n - p.born + 1) / 10, 0, 1))).toFixed(3)
       if (l.kind === 'gap') p.el.classList.toggle('tight', l.x1 < 112)

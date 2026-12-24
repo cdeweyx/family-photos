@@ -4,9 +4,11 @@ import type { Catalog, Item } from '../core/types.ts'
 import { mediaUrl, videoUrl } from '../core/catalog.ts'
 import { Spring, Zoom, clamp, lerp, rubber, smooth } from '../core/spring.ts'
 import { Gpu, type Solo } from './gpu.ts'
-import { lanes, layAll, thread, type Group, type Lane, type LaneBox, type LaneMark, type Layout } from './layout.ts'
+import { lanes, layAll, thread, type Num, type Group, type Lane, type LaneBox, type LaneMark, type Layout } from './layout.ts'
 
 export const PHOTO = 4
+const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number]
+const BLUE = rgb('#1f3fa8'), DEEP = rgb('#0e1d52'), DARK = rgb('#050a1f')
 const DEEPEST = 5.6
 const DEEP_STEP = 2.6
 
@@ -28,7 +30,28 @@ export interface Frame {
   scrubbing: boolean
   speed: number
   raised: [number, number, number, number, number]
+  /** Turns a place in the space into a place on screen, for the line everything stands on. */
+  line: LineView
 }
+export interface LineView {
+  /** Which two levels it's between, and how far along. */
+  a: Layout
+  b: Layout
+  u: number
+  k: number
+  x: (a: number, b: number) => number
+  /** Up and down, and sizes, from the middle of the stage. */
+  y: (a: number, b: number) => number
+  size: (a: number, b: number) => number
+  nums: { n: Num; m: Num }[]
+  /** How much of it shows. */
+  on: number
+  /** How much is drawn so far, after a change of view. */
+  drawn: number
+  midY: number
+  offY: number
+}
+const z0 = (s: Space) => s.z.x < 0.5
 interface Pin { i: number; lx: number; ly: number }
 
 export class Space {
@@ -83,6 +106,8 @@ export class Space {
   /** The browser wouldn't let a film start with its sound on. */
   onSilenced: () => void = () => {}
   onInput: () => void = () => {}
+  /** The year whose number is at a point on the screen, or -1. */
+  onNumber: (x: number, y: number) => number = () => -1
   /** A single tap on the picture that's already open. */
   onTapOpen: () => void = () => {}
   onVideo: (el: HTMLVideoElement | null) => void = () => {}
@@ -222,6 +247,7 @@ export class Space {
     this.jumpTo(target)
     this.offY.set(0)
     if (first || opts.instant) this.morph = 1
+    else { this.drawn.set(0); this.drawn.to = 1 }
     this.wake()
   }
   /** Same screen, new catalog. When nothing moved, nothing on screen moves either, and a film keeps playing. */
@@ -364,6 +390,7 @@ export class Space {
     // The pinned spot is where both layouts agree. Everything opens out from there.
     const sx = this.zooming ? clamp(this.sx.x, -W, W * 2) : W / 2
     const pa = ca + sx, pb = cb + sx
+    this.see = { sx, pa, pb, fa, fb }
     for (const j of this.order) {
       const o = j * 4
       cur[o] = sx + (ra[o] - pa) * fa + (u > 0 ? (rb[o] - pb) * fb : 0)
@@ -376,6 +403,26 @@ export class Space {
     if (z > PHOTO - 1 && this.chrome.x < 0.999) this.fillRoom(smooth(PHOTO - 0.5, PHOTO, z) * (1 - this.chrome.x))
     if (this.aside.x > 0.5 && z > PHOTO - 1) this.makeRoom(this.aside.x * smooth(PHOTO - 0.6, PHOTO, z))
     this.applyMorph()
+  }
+  private see = { sx: 0, pa: 0, pb: 0, fa: 1, fb: 0 }
+  /** 0 before the first picture is lit, 1 after. */
+  get lit() { return this.fadeIn.x }
+  /** The line draws itself again whenever the pictures are arranged another way. */
+  drawn = new Spring(1, 1.1)
+  private lineView(): LineView {
+    const k = Math.min(PHOTO, this.level()), z = this.z.x
+    const A = this.layouts[k], B = this.layouts[Math.min(PHOTO, k + 1)]
+    const { sx, pa, pb, fa, fb } = this.see
+    const deep = z > PHOTO
+    return {
+      a: A, b: B, k, u: k >= PHOTO ? 0 : z - k,
+      x: (a, b) => sx + (a - pa) * fa + (fb > 0 ? (b - pb) * fb : 0),
+      y: (a, b) => this.midY + (k ? 0 : this.offY.x) + a * fa + b * fb,
+      size: (a, b) => a * fa + b * fb,
+      nums: (A.nums ?? []).map((n, i) => ({ n, m: B.nums?.[i] ?? n })),
+      on: deep ? 1 - smooth(PHOTO, PHOTO + 0.2, z) : 1,
+      drawn: this.reduced ? 1 : this.drawn.x, midY: this.midY, offY: this.offY.x,
+    }
   }
   /** A panel on the right is open: the picture moves over so nothing covers it. */
   aside = new Spring(0, 0.42)
@@ -755,6 +802,16 @@ export class Space {
     const i = this.pointer.inside && this.hover >= 0 && d > 0 && this.z.x < PHOTO ? this.hover : this.centerItem()
     this.go(i, clamp(Math.round(this.z.to) + d, 0, PHOTO), { remember: false })
   }
+  /** Into a year, from its number: its beginning, with the number still in view. */
+  enter(band: number) {
+    const b = this.bandStart[band]
+    if (!b) return
+    const i = this.groups[this.groupOf[this.order[b.from]]].hero
+    this.go(i, this.z.to < 0.5 ? 1 : clamp(Math.round(this.z.to) + 1, 1, PHOTO - 1), { remember: true })
+    const L = this.layouts[Math.round(this.z.to)], [lo, hi] = this.bounds(Math.round(this.z.to))
+    // The number a little in from the left, and the year running on from it.
+    this.sx.to = L.rect[i * 4] - clamp(L.nums![band].x - (this.W < 700 ? 16 : 48), lo, hi)
+  }
   /** Next or previous picture, or whole moment. */
   step(d: number, moment = false) {
     if (!this.order.length) return
@@ -913,7 +970,7 @@ export class Space {
     this.lastCam = this.cam.x
 
     if (this.hover !== this.held) { this.held = this.hover; this.heldAt = ms }
-    const wantLens = this.pointer.inside && this.hover >= 0 && (this.lens.to > 0 || ms - this.heldAt > 80) && this.camSpeed < 240 && this.wheelIdle <= 0 && !this.pointer.down && !this.pinching && this.z.x < 1.3 && !this.reduced && this.pointer.y > this.top - 30 && this.pointer.y < this.H - (this.lanes ? 0 : this.bottom - 30)
+    const wantLens = this.pointer.inside && this.hover >= 0 && (this.lens.to > 0 || ms - this.heldAt > 80) && this.camSpeed < 240 && this.wheelIdle <= 0 && !this.pointer.down && !this.pinching && this.z.x < 1.3 && !this.reduced && this.pointer.y > this.top - 30 && this.pointer.y < this.H - (this.lanes ? 0 : z0(this) ? 20 : this.bottom - 30)
     this.lens.to = wantLens ? 1 - smooth(0.9, 1.3, this.z.x) : 0
     moving = this.lens.step(dt) || moving
     this.stripOn.to = this.z.x > 0.3 || this.slides ? 1 : 0
@@ -922,6 +979,7 @@ export class Space {
     moving = this.wipe.step(dt) || moving
     moving = this.aside.step(dt) || moving
     moving = this.fadeIn.step(dt) || moving
+    moving = this.drawn.step(dt) || moving
 
     if (!moving && this.dirty <= 0 && !this.video) return void (this.wasDt = 0)
     this.dirty = moving ? 2 : this.dirty - 1
@@ -945,7 +1003,7 @@ export class Space {
     const tex = gpu.tex
     const z = this.z.x
     const dpr = gpu.dpr
-    gpu.begin([0.035, 0.034, 0.036])
+    gpu.begin((this.ground = this.shade()))
 
     // Point at a picture and it comes up to meet you. The rest stay where they are, in a little less light.
     const lens = this.lens.x
@@ -1017,26 +1075,13 @@ export class Space {
 
     // Once the first picture has joined the others, it's one of them.
     if (this.opening >= 0 && z < PHOTO - 1) this.opening = -1
-    // Light on the wall behind an open picture.
-    const lit = smooth(PHOTO - 1, PHOTO, z) * (1 - smooth(PHOTO, PHOTO + 0.6, z))
-    const from = gpu.count
-    if (lit > 0.01) {
-      for (let v = 0; v < vn; v++) {
-        const p = v * 6
-        if (pts[p + 3] < W * 0.12 || (this.opening >= 0 && pts[p] !== this.opening)) continue
-        const o = gpu.push(pts[p], pts[p + 1], pts[p + 2], pts[p + 3], pts[p + 4], lit * pts[p + 5])
-        gpu.data[o + 17] = 0.34 * this.fadeIn.x * (1 - smooth(0.3, 0.9, Math.abs(pts[p + 1] - W / 2) / W))
-      }
-      gpu.glows(from, gpu.count, Math.min(420, W * 0.34))
-    }
-
     // Tiles, smallest first so big ones sit on top.
     const a = gpu.count
     const heads: number[] = []
     // Pictures on their way in or out pass behind the ones that stay.
-    if (z > 1 && z < 3) for (let v = 0; v < vn; v++) if (pts[v * 6 + 5] < 0.995) this.tile(v * 6, now, dt, 4, 1, false)
+    if (z > 1 && z < 3) for (let v = 0; v < vn; v++) if (pts[v * 6 + 5] < 0.995) this.tile(v * 6, now, dt, 0, 1, false)
     const behind = z > 1 && z < 3
-    const radius = lerp(1.5, 5, smooth(0.6, 2.4, z)) * (1 - smooth(PHOTO + 0.2, PHOTO + 0.8, z))
+    const radius = 0
     const squares = 1
     let front = -1
     for (let v = 0; v < vn; v++) {
@@ -1052,14 +1097,20 @@ export class Space {
     heads.sort((x, y) => lift[pts[x * 6]] - lift[pts[y * 6]])
     this.raised[4] = 0
     for (const v of heads) if (pts[v * 6] === hover) this.raised = [pts[v * 6 + 1], pts[v * 6 + 2], pts[v * 6 + 3], pts[v * 6 + 4], lift[hover]]
-    for (const v of heads) this.tile(v * 6, now, dt, Math.max(radius, 3), squares, pts[v * 6] === hover)
-    this.strip()
+    for (const v of heads) this.tile(v * 6, now, dt, radius, squares, pts[v * 6] === hover)
     gpu.tiles(a, gpu.count)
     if (open >= 0) this.drawOpen(open, now, pts, vn)
 
     if (loading || this.fading || flip.length) this.dirty = Math.max(this.dirty, 2)
     this.fading = false
     this.onFrame(this.report(nowOpen))
+  }
+  /** The color of the room, 0 to 1. Blue with the whole life in view, deeper around one picture, nearly dark when it's alone. */
+  ground: [number, number, number] = BLUE
+  private shade(): [number, number, number] {
+    const z = this.z.x, near = smooth(PHOTO - 0.9, PHOTO, z), alone = near * (1 - this.chrome.x * this.fadeIn.x)
+    const f = (k: number) => lerp(lerp(BLUE[k], DEEP[k], near), DARK[k], alone)
+    return [f(0), f(1), f(2)]
   }
   private vis = new Float32Array(6 * 20000)
   private fading = false
@@ -1125,27 +1176,6 @@ export class Space {
     // A small mark on what moves. Tape too damaged to look at goes quiet and gray.
     if (it.dmg) d[o + 18] = -1
     else if (it.k === 's' && !this.touring && pts[p + 3] > 74) d[o + 18] = smooth(74, 110, pts[p + 3]) * (1 - smooth(PHOTO - 0.7, PHOTO - 0.2, this.z.x)) * (i === this.hover ? 1 - this.lens.x : 1)
-  }
-
-  /** The whole life, always there: the same river, small, along the bottom. */
-  private strip() {
-    const on = this.stripOn.x * this.chrome.x * this.fadeIn.x * (1 - smooth(PHOTO, PHOTO + 0.2, this.z.x))
-    if (on < 0.01) return
-    const { gpu, W, H } = this
-    const L = this.stripL
-    const [cam] = this.stripBounds()
-    const h = 32
-    const y0 = H - 40
-    // It comes down out of the big river as you go in.
-    const t = 1 - Math.pow(1 - clamp(this.stripOn.x, 0, 1), 2)
-    const y = lerp(this.midY, y0, t)
-    const tall = lerp(this.stageH * 0.35, h, t)
-    for (const p of L.slivers) {
-      const o = gpu.push(p.hero, p.x - cam, y, Math.max(1.4, p.w - (p.w > 5 ? 0.8 : 0)), tall, on)
-      gpu.data[o + 16] = 0
-      gpu.data[o + 17] = 0.86
-    }
-    void W
   }
 
   // ---- the open picture ----
@@ -1299,7 +1329,7 @@ export class Space {
     const push = () => {
       const o = gpu.push(i, pts[p + 1], pts[p + 2], pts[p + 3], pts[p + 4], pts[p + 5] * (i === this.opening ? smooth(0, 0.12, this.fadeIn.x) : 1))
       gpu.data[o + 17] = this.fadeIn.x
-      gpu.data[o + 16] = 5 * (1 - smooth(PHOTO + 0.2, PHOTO + 0.8, this.z.x))
+      gpu.data[o + 16] = 0
       return gpu.count - 1
     }
     if (this.videoTex && this.videoFor === i) {
@@ -1322,29 +1352,8 @@ export class Space {
     const z = this.z.x
     const labels: Label[] = []
     const o = this.order
-    const bandA = (1 - smooth(1.55, 1.95, z)) * (this.lanes ? smooth(0.6, 0.95, z) : 1)
-    const pad = this.stripX0()
-    if (bandA > 0.01) {
-      let last = -Infinity
-      for (const b of this.bandStart) {
-        let x0 = Infinity, x1 = -Infinity, y1 = -Infinity
-        for (let k = b.from; k < b.to; k++) {
-          const c = o[k] * 4
-          const l = cur[c] - cur[c + 2] / 2, r = cur[c] + cur[c + 2] / 2
-          if (l < x0) x0 = l
-          if (r > x1) x1 = r
-          if (cur[c + 1] + cur[c + 3] / 2 > y1) y1 = cur[c + 1] + cur[c + 3] / 2
-        }
-        if (x1 < -60 || x0 > W + 60) continue
-        const x = Math.min(Math.max(x0, pad), Math.max(x0, x1 - 60))
-        // Years too close to read each other's names give way as they come together.
-        const room = clamp((x - last - 34) / 8, 0, 1)
-        if (room > 0) last = x
-        labels.push({ key: 'b' + b.key + b.from, x, x1, y: y1, text: b.label, alpha: bandA * room, kind: 'band', index: o[b.from] })
-      }
-    }
     // Years with nothing in them say so, right where they'd be.
-    const gapA = (1 - smooth(3.3, 3.8, z)) * (this.lanes ? smooth(0.6, 0.95, z) : 1)
+    const gapA = (1 - smooth(3.3, 3.8, z)) * smooth(0.6, 0.95, z)
     if (gapA > 0.01) for (let k = 1; k < this.bandStart.length; k++) {
       const a = this.bandStart[k - 1], b = this.bandStart[k]
       const gap = this.groups[this.groupOf[o[b.from]]].gap
@@ -1356,24 +1365,25 @@ export class Space {
       if (x1 < -200 || x0 > W + 200 || x1 - x0 < 40) continue
       // A raised picture may be in front of these words.
       const held = this.hover >= 0 && Math.abs(cur[this.hover * 4] - (x0 + x1) / 2) < 104 + (x1 - x0) / 2 ? 1 - this.lens.x : 1
-      labels.push({ key: 'g' + a.key, x: (x0 + x1) / 2, x1: x1 - x0, y: this.midY, text: gap.label, sub: gap.sub, alpha: gapA * held, kind: 'gap', index: o[a.to - 1] })
+      labels.push({ key: 'g' + a.key, x: (x0 + x1) / 2, x1: x1 - x0, y: this.midY + this.layouts[1].base! / 2, text: gap.label, sub: gap.sub, alpha: gapA * held, kind: 'gap', index: o[a.to - 1] })
     }
     const momA = smooth(0.6, 0.95, z) * (1 - smooth(3.3, 3.8, z))
+    const v = this.lineView()
+    const under = v.y(v.a.base ?? 0, v.b.base ?? 0) + v.size(v.a.thick ?? 0, v.b.thick ?? 0) / 2
     if (momA > 0.01) {
       this.groups.forEach((g) => {
         const c0 = g.items[0] * 4, c1 = g.items[g.items.length - 1] * 4
         if (cur[c1] + cur[c1 + 2] < -200 && cur[g.hero * 4] + cur[g.hero * 4 + 2] < -200) return
         if (cur[c0] - cur[c0 + 2] > W + 200 && cur[g.hero * 4] - cur[g.hero * 4 + 2] > W + 200) return
-        let x0 = Infinity, x1 = -Infinity, y1 = -Infinity
+        let x0 = Infinity, x1 = -Infinity
         for (const i of g.items) {
           if (this.alpha[i] < 0.02 && i !== g.hero) continue
           const c = i * 4
           x0 = Math.min(x0, cur[c] - cur[c + 2] / 2)
           x1 = Math.max(x1, cur[c] + cur[c + 2] / 2)
-          y1 = Math.max(y1, cur[c + 1] + cur[c + 3] / 2)
         }
         if (x1 < -20 || x0 > W + 20) return
-        labels.push({ key: g.key, x: Math.min(Math.max(x0, 24), Math.max(x0, x1 - 180)), x1, y: y1, text: g.label, sub: g.sub, alpha: momA * (1 - smooth(this.H - 104, this.H - 84, y1 + 32)), kind: 'moment', index: g.items[0] })
+        labels.push({ key: g.key, x: Math.min(Math.max(x0, 24), Math.max(x0, x1 - 180)), x1, y: under, text: g.label, sub: g.sub, alpha: momA, kind: 'moment', index: g.items[0] })
       })
     }
     const center = this.centerItem()
@@ -1387,7 +1397,7 @@ export class Space {
       openRect: [cur[c], cur[c + 1], cur[c + 2], cur[c + 3]],
       strip: [this.stripX0(), H - 58, this.stripW(), 36],
       lanes: this.lanes ? { ...this.lanes, off: this.offY.x, alpha: 1 - smooth(0.05, 0.5, z) } : null,
-      scrubbing: this.scrubbing, speed: this.camSpeed, raised: this.raised,
+      scrubbing: this.scrubbing, speed: this.camSpeed, raised: this.raised, line: v,
     }
   }
   private visibleRange(): [number, number] {

@@ -37,8 +37,8 @@ export interface Item {
   fs?: number
   /** The second of the video the still was taken from. */
   pt?: number
-  /** Picked by hand to stand for its year. */
-  star?: 1
+  /** Picked by eye to stand for its year, a higher number first. -1 is never shown large. */
+  star?: number
   dmg?: 1
   /** The story behind it, in Conor's words. */
   story?: string
