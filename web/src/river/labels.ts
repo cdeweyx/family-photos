@@ -40,7 +40,7 @@ export class Labels {
       }
       p.seen = this.n
       if (this.n - p.born < 10) more = true
-      const y = l.kind === 'gap' ? l.y : l.y + (space.W < 700 ? 8 : 14)
+      const y = l.kind === 'gap' ? l.y : l.y + (space.W < 700 ? 12 : 14)
       p.el.style.transform = `translate3d(${l.x.toFixed(1)}px,${y.toFixed(1)}px,0)`
       // Half a title looks broken, so a name waits until most of its picture is on the screen.
       const seen = l.kind === 'moment' && l.x1 > space.W ? clamp(((space.W - l.x) / Math.max(1, l.x1 - l.x) - 0.45) * 5, 0, 1) : 1

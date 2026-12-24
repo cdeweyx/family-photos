@@ -17,7 +17,7 @@
 **Motion principles.** The hand leads (a move starts within two frames and can be caught at any point). Things keep their identity (the one rule). The lights go down when the pictures are what you're looking at: in the air, and one at a time.
 
 **Anti-references.** The dark photo viewer (near-black, system font, pills, equal squares) and the bright toy box (primary colors, fat numbers). Both were earlier versions, and both were wrong.
-**Never.** Cream paper, sepia, fake scuffs, tape reels, loupes, glass, hairlines everywhere, tracked capitals, a bar of links across the top.
+**Never.** Cream paper, sepia, fake scuffs, tape reels, loupes, hairlines everywhere, tracked capitals, a bar of links across the top.
 
 ## Color
 
@@ -30,13 +30,44 @@
 | Dark | `#07090d` | A picture left alone, and Play |
 | `--navy` | `#152238` | Words and the main button |
 
-Ten cloths, in `web/src/core/look.ts`: claret, straw, navy, chalk, bottle green, sage, Nile blue, shell, slate blue and lawn, each with its own foil and ribbon. A year takes its cloth from its last digit, so it never changes. Books for people, places and traditions are dyed in the order they stand.
+Ten cloths, in `web/src/core/look.ts`: claret, straw, navy, chalk, bottle green, sage, Nile blue, shell, slate blue and lawn, each with its own foil and ribbon. A year takes its cloth from its last digit, so it never changes. Books for people, places and traditions are dyed in the order they stand. A pale cloth takes a dark stamp, a dark cloth a pale one.
 
 ## Type
 
 - **Goudy** (Sorts Mill Goudy) for the name, titles, covers and every choice made in words.
 - **Hanken Grotesk** for what you read or press, 15px and up.
+- **Six sizes, `--f1` to `--f6`, set once in `web/src/river/look.css`.** Nothing sets a size of its own. All six step down together on a phone and up on a very wide screen.
+
+| Token | Where | On a laptop |
+|---|---|---|
+| `--f1` | The family's name | 40 to 84px |
+| `--f2` | A page's title | 32 to 54px |
+| `--f3` | A number that matters | 28px |
+| `--f4` | Choices and titles, in Goudy | 21px |
+| `--f5` | Reading | 17px |
+| `--f6` | Small print | 15px |
+
+- **Three weights.** Goudy 400, Hanken 450 to read and 550 to press. Never a slanted Goudy: there's no real italic, so the browser fakes one.
 - Both are open fonts served from here, with their licenses beside them in `web/src/fonts/`.
+
+## Light
+
+One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is `(-0.39, -0.92)`, and every shadow falls down and a little right.
+
+- **A print lying down** has a thin line of shadow where it touches. One that's lifted has a soft one that moves away from it.
+- **Glass on a pale ground** is drawn by one dark edge, lit only where the light meets it. A second line inside the edge makes it look like molded plastic. On a dark ground it's drawn by its bright edge.
+- **The ledge** is one polished surface with no line across it. What stands on it shows in it, fainter where there are words.
+- **A picture is cut square.** Only a slide mount's window has round corners.
+
+## Lining up
+
+- The name, the first book and the count share a left edge. The bar is centered on the page.
+- The menu button is level with whatever's across from it: the name at home, the way back in a book.
+- Side arrows stay in the margin and off the book.
+- Marbles in a row rise and fall together, so a row is always level.
+- A column's large prints stay over their own book.
+- A book's list sits on even rows, opens up when there's room, and a second line is indented.
+- Words wait for the pictures they're about to land.
 
 ## Patterns
 

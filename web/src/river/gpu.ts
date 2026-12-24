@@ -137,7 +137,8 @@ void main() {
   float s = box(q - vec2(far * 0.25, far * 0.6), h, r);
   float shade = 0.17 * exp(-pow(max(s + far * 0.4, 0.0) / far, 2.0)) + 0.13 * on(d - 0.6);
   vec2 w = q - vPic.xy, wh = vPic.zw * 0.5;
-  float hole = box(w, wh, 0.022 * g);
+  // Only a slide mount's window has round corners. A print's picture is cut square.
+  float hole = box(w, wh, kind > 2.5 ? 0.0 : 0.022 * g);
   vec3 c;
   float solid = on(d);
   if (kind < 0.5) {

@@ -38,6 +38,8 @@ float box(vec2 p, vec2 b) { float r = min(b.x, b.y); r = min(r, 34.0); vec2 d = 
 // Two pieces that come close run together, like drops do.
 float melt(float a, float b) { float k = 9.0, h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
 float body(vec2 p) { float d = 1e4; for (int i = 0; i < ${PIECES}; i++) if (shape[i].w > 1.0) d = melt(d, box(p - shape[i].xy, shape[i].zw)); return d; }
+// Between two pieces there is no room for the light to land.
+float alone(vec2 p) { float a = 1e4, b = 1e4; for (int i = 0; i < ${PIECES}; i++) if (shape[i].w > 1.0) { float d = box(p - shape[i].xy, shape[i].zw); if (d < a) { b = a; a = d; } else b = min(b, d); } return smoothstep(9.0, 22.0, b); }
 vec3 see(vec2 p, float soft) {
   vec2 u = vec2(p.x / view.x, 1.0 - p.y / view.y), e = exp2(soft) * 0.9 / view;
   vec3 c = textureLod(room, u, soft).rgb * 2.0;
@@ -51,10 +53,10 @@ void main() {
   float edge = clamp(0.5 - d * dpr, 0.0, 1.0);
   // The same light as the prints and the books: high on the left. Glass gathers it, so its shadow has a bright line in it on the far side.
   float s = max(body(q - vec2(3.2, 7.5)), 0.0), s2 = max(body(q - vec2(0.7, 1.6)), 0.0);
-  float shade = (lift * exp(-s * s / 150.0) + 0.09 * exp(-s2 * s2 / 5.0)) * (1.0 - edge);
+  float shade = (lift * exp(-s * s / mix(95.0, 150.0, dark)) + mix(0.15, 0.09, dark) * exp(-s2 * s2 / 4.0)) * (1.0 - edge);
   if (edge <= 0.0) {
     vec2 og = vec2(body(q + vec2(0.7, 0.0)) - body(q - vec2(0.7, 0.0)), body(q + vec2(0.0, 0.7)) - body(q - vec2(0.0, 0.7)));
-    float gather = exp(-pow((d - 3.4) / 1.9, 2.0)) * smoothstep(0.35, 1.0, dot(og / max(length(og), 1e-4), vec2(0.39, 0.92))) * smoothstep(1.0, 1.36, length(og)) * mix(0.62, 0.22, dark);
+    float gather = exp(-pow((d - mix(6.0, 3.4, dark)) / mix(3.4, 1.9, dark), 2.0)) * alone(q) * smoothstep(0.35, 1.0, dot(og / max(length(og), 1e-4), vec2(0.39, 0.92))) * smoothstep(1.0, 1.36, length(og)) * mix(0.42, 0.22, dark);
     shade *= 1.0 - gather;
     o = vec4(vec3(0.03, 0.07, 0.13) * shade + gather * 0.34, shade + gather * 0.34); return;
   }
@@ -63,7 +65,7 @@ void main() {
   float w = 1e4, inky = 0.0, sum = 0.0;
   for (int i = 0; i < ${PIECES}; i++) if (shape[i].w > 1.0) { float k = exp(-max(box(q - shape[i].xy, shape[i].zw), -3.0) * 0.6); inky += ink[i] * k; sum += k; }
   inky /= max(sum, 1e-5);
-  float bevel = 15.0, e = clamp(-d / bevel, 0.0, 1.0), steep = pow(1.0 - e, 2.6);
+  float bevel = mix(9.0, 15.0, dark), e = clamp(-d / bevel, 0.0, 1.0), steep = pow(1.0 - e, 2.6);
   float L = lensOn > 0.0 ? box(q - lens.xy, lens.zw) : 1e4, inn = clamp(0.5 - L * dpr, 0.0, 1.0) * lensOn;
   vec2 lg = normalize(vec2(box(q - lens.xy + vec2(0.7, 0.0), lens.zw) - box(q - lens.xy - vec2(0.7, 0.0), lens.zw), box(q - lens.xy + vec2(0.0, 0.7), lens.zw) - box(q - lens.xy - vec2(0.0, 0.7), lens.zw)) + 1e-5);
   float ls = pow(1.0 - clamp(-L / 13.0, 0.0, 1.0), 2.2) * inn;
@@ -76,7 +78,7 @@ void main() {
   // Enough of its own color that words on it always read, whatever's behind.
   vec3 frost = mix(vec3(0.985, 0.992, 1.0), vec3(0.06, 0.105, 0.18), dark);
   vec3 navy = mix(vec3(0.075, 0.13, 0.225), vec3(0.95, 0.97, 1.0), dark);
-  float hold = mix(0.44, 0.60, dark);
+  float hold = mix(0.44, 0.68, dark);
   hold = mix(hold, 0.94, solid);
   c = mix(c, frost, hold * (1.0 - steep * 0.72));
   float deep = max(inky, inn);
@@ -99,9 +101,9 @@ void main() {
   vec3 film = 0.5 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + a * 2.0 + light.x * 1.6 + d * 0.22);
   float glint = pow(max(face, 0.0), 2.0) + 0.55 * pow(max(-face, 0.0), 3.0);
   // On a pale ground glass is drawn by its dark edge, and lit only where the light meets it.
-  c *= 1.0 - (1.0 - dark) * (1.0 - deep) * (0.20 * exp(-pow((d + 1.4) / 1.5, 2.0)) + 0.07 * exp(-pow((d + 6.0) / 5.0, 2.0))) * (1.0 - 0.8 * glint);
+  c *= 1.0 - (1.0 - dark) * (1.0 - deep) * (0.20 * exp(-pow((d + 1.4) / 1.5, 2.0))) * (1.0 - 0.8 * glint);
   c = mix(c, vec3(1.0), rim * clamp(mix(0.02, 0.24, max(dark, deep)) + glint, 0.0, 1.0) * mix(0.95, 0.72, dark));
-  c += in2 * glint * mix(0.16, 0.22, dark);
+  c += in2 * glint * mix(0.05, 0.22, dark);
   c = mix(c, c * (0.72 + 0.6 * film), in2 * 0.04 * (1.0 - 0.5 * deep));
   c -= (1.0 - dark) * exp(-pow((d + 0.1) / 0.7, 2.0)) * 0.10 * (1.0 - glint);
   // The lens has a lip of its own.
@@ -363,7 +365,7 @@ export class Glass {
       const goes = this.spring(m.at, m.v, [x, y, r], dt, m.on ? 120 : 300, m.on ? 16 : 34, o.still)
       going = goes || going || (m.on && !o.still)
       if (m.at[2] > 0.5) any = true
-      this.stand(m, o.still ? 0 : Math.sin(o.now * 0.9 + m.bob) * 1.8)
+      this.stand(m, o.still ? 0 : Math.sin(o.now * 0.9 + m.y * 0.012) * 1.8)
     }
     if (this.marbles.length && !going && !any && !this.marbles.some((m) => m.on)) this.marbles = []
     return { any, going }

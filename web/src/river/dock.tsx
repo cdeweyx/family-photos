@@ -70,7 +70,7 @@ function wordsOf(cat: Catalog, small: boolean): Word[] {
 }
 /** Rows that fill the middle of the wheel: people, then what everyone does every year, then where. */
 function seats(words: Word[], W: number, H: number) {
-  const small = W < 700, r = small ? Math.min(39, W * 0.1) : Math.min(68, Math.max(38, Math.min(W * 0.036, H * 0.06))), dx = r * 2 + (small ? 27 : 46), dy = r * 2 + (small ? 40 : 54)
+  const small = W < 700, r = small ? Math.min(39, W * 0.1) : Math.min(68, Math.max(38, Math.min(W * 0.036, H * 0.06))), dx = r * 2 + (small ? 27 : 60), dy = r * 2 + (small ? 40 : 54)
   const kinds = [0, 1, 2].map((k) => words.filter((w) => w.kind === k).length), rows = small ? kinds.flatMap((n) => (n > 3 ? [3, n - 3] : [n])) : kinds, out: { x: number; y: number; r: number }[] = []
   const use = rows.filter(Boolean)
   use.forEach((k, j) => { for (let i = 0; i < k; i++) out.push({ x: W / 2 + (i - (k - 1) / 2) * dx, y: H * (small ? 0.41 : 0.435) + (j - (use.length - 1) / 2) * dy - 8, r }) })

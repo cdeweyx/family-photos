@@ -4,7 +4,7 @@ const c = (base: string, foil: string, ribbon: string, light = false): Cloth => 
 /** Book cloth, dyed. A year takes its color from its last digit, so it keeps it everywhere. */
 const CLOTHS: Cloth[] = [
   c('#6d2430', '#f0dcc0', '#e8a79c'),        // 0 claret
-  c('#b98f4a', '#fffaf0', '#22395a'),        // 1 straw
+  c('#bf9750', '#16253e', '#6d2430', true),        // 1 straw
   c('#1d3251', '#eedcb8', '#dd5f35'),        // 2 navy
   c('#dfe4e4', '#1b2f4c', '#dd5f35', true),  // 3 chalk
   c('#1f4537', '#eedcb8', '#e8a79c'),        // 4 bottle green

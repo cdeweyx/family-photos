@@ -130,7 +130,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
     rest.forEach((i, j) => {
       const q = plume(j, m, sw * 0.98, tall), a = Math.sqrt(aspect(items[i])), big = lead.has(i)
       let e = each * (0.78 + 0.5 * rnd(i, 41)), px = q.x, pz = q.z
-      if (big) { e = Math.min(sw * 0.78, Math.max(each * 1.8, q.r * 1.2)); px = (l % 2 ? 0.2 : -0.2) * q.r; pz = q.r * 2.05; l++; out.lead![i] = 1 }
+      if (big) { e = Math.min(sw * 0.78, Math.max(each * 1.8, q.r * 1.2)); px = (l % 2 ? 0.2 : -0.2) * q.r; pz = q.r * 2.05; l++; out.lead![i] = 1; e = Math.min(e, (sw * 0.92) / a); const side = Math.max(0, sw * 0.54 - (e * a) / 2); px = Math.min(side, Math.max(-side, px)) }
       const half = (e * a) / 2, room2 = small || wide > room + 1 ? 0 : s.pad - 14
       // Nearer the eye is farther from the middle, so a big one near the side is kept in by what you'll see and not by where it is.
       if (big && room2) { const mid = (s.w - s.pad * 2) / 2, lim = Math.max(0, (mid + room2 - 8) * (1 - (pz + 30) / 1500) - half); px = Math.min(mid + lim - cx, Math.max(mid - lim - cx, px)) }

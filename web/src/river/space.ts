@@ -1385,7 +1385,7 @@ export class Space {
       gpu.tiles(a, gpu.count)
     }
     if (open >= 0) this.drawOpen(open, now, pts, vn)
-    if (home && this.fadeIn.x > 0.5) this.glass.reflect(W, H, this.floorY, 0.42 * (1 - smooth(0, 0.4, z)) * (1 - smooth(0.1, 0.6, this.air.x)))
+    if (home && this.fadeIn.x > 0.5) this.glass.reflect(W, H, this.floorY, (W < 981 ? 0.24 : 0.42) * (1 - smooth(0, 0.4, z)) * (1 - smooth(0.1, 0.6, this.air.x)))
     if (this.glass.frame({ W, H, dt, now, dark: this.dusk, chrome: this.chrome.to, still: this.reduced, pointer: this.pointer })) this.fading = true
 
     if (loading || this.fading || flip.length) this.dirty = Math.max(this.dirty, 2)

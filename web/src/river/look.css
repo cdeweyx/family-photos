@@ -84,8 +84,9 @@ section.people h2, .panel h2, .telling h2 { font-size: var(--f3); }
 }
 
 /* ---- Getting around ---- */
-.top .more { margin: 12px 0 0 auto; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 99px; color: var(--ink); opacity: 0.8; }
+.top .more { margin: 0 0 0 auto; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 99px; color: var(--ink); opacity: 0.8; }
 @media (hover: hover) { .top .more:hover { background: var(--press); opacity: 1; } }
+.app.home .top .more { margin-top: 22px; } @media (min-width: 701px) and (max-width: 860px) { .app.home .top .more { margin-top: 4px; } }
 .up .top .more, .opened .top .more { display: none; }
 .headline { position: fixed; z-index: 3; left: 40px; top: 24px; text-align: left; color: var(--ink); font: 400 var(--f1)/1.02 Goudy, serif; letter-spacing: -0.018em; transition: color 0.5s, translate 0.7s cubic-bezier(0.2, 0, 0, 1), opacity 0.4s; animation: come 0.6s var(--out) both; margin: 0; }
 .headline span { display: block; }
@@ -93,7 +94,7 @@ section.people h2, .panel h2, .telling h2 { font-size: var(--f3); }
 .showing :is(.headline, .dock, .ledge, .marbles, .also) { display: none; }
 
 /* The glass itself is drawn with the pictures (glass.ts). These are the words and icons on it, and where it goes. */
-.dock { position: fixed; z-index: 4; left: 50%; bottom: 26px; translate: -50% 0; display: flex; align-items: center; gap: 12px; color: var(--ink); transition: opacity 0.4s; animation: come 0.5s 0.12s var(--out) both; }
+.dock { position: fixed; z-index: 4; left: 50%; width: max-content; bottom: 26px; translate: -50% 0; display: flex; align-items: center; gap: 12px; color: var(--ink); transition: opacity 0.4s; animation: come 0.5s 0.12s var(--out) both; }
 .dock button, .dock label, .dock .bar { background: none; box-shadow: none; }
 .dock > * { height: 56px; border-radius: 99px; flex: none; }
 .dock > button, .dock label button, .dock .set button:last-child { display: grid; place-items: center; }
@@ -138,7 +139,7 @@ section.people h2, .panel h2, .telling h2 { font-size: var(--f3); }
 @media (min-width: 1280px) { .ledge { width: calc(50vw - 440px); } }
 @media (max-width: 980px) { .ledge { left: 0; right: 0; width: auto; padding: 0 24px; bottom: 88px; min-height: 0; text-align: center; align-items: center; } }
 @media (max-width: 700px) {
-  .headline { left: 18px; top: 16px; }
+  .headline { left: 18px; top: 16px; } .app.home .top .more { margin-top: -3px; }
   .dock { bottom: 18px; gap: 7px; } .dock > * { height: 52px; } .dock > button { width: 52px; }
   .dock .bar { padding: 0 4px; } .dock .bar button { height: 44px; padding: 0 11.5px; }
   .dock.asking { flex-wrap: wrap; justify-content: center; width: 100vw; row-gap: 9px; } .dock.asking .find { width: calc(100vw - 36px); }
@@ -149,7 +150,8 @@ section.people h2, .panel h2, .telling h2 { font-size: var(--f3); }
 }
 @media (prefers-reduced-motion: reduce) { .headline, .dock, .ledge, .way-back, .shut { animation: none; } }
 .strip-years span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 5px; }
-.edges button { background: rgb(255 255 255 / 0.8); backdrop-filter: blur(9px) saturate(1.3); box-shadow: inset 0 0 0 0.75px rgb(21 34 56 / 0.1), inset 0.6px 1.2px 0 #fff, 1px 2px 3px rgb(20 35 55 / 0.16), 3px 7px 16px rgb(20 35 55 / 0.18); width: 44px; height: 44px; }
+.edges button { background: rgb(255 255 255 / 0.8); backdrop-filter: blur(9px) saturate(1.3); box-shadow: inset 0 0 0 0.75px rgb(21 34 56 / 0.1), inset 0.6px 1.2px 0 #fff, 1px 2px 3px rgb(20 35 55 / 0.16), 3px 7px 16px rgb(20 35 55 / 0.18); width: 36px; height: 36px; }
+.edges button::before { content: ''; position: absolute; inset: -14px -10px; }
 /* These two pages stand in front of the room, so their way back carries its own glass. */
 .app.age .top .more, .app.people .top .more { display: none; }
 .app.age .way-back { background: rgb(255 255 255 / 0.1); backdrop-filter: blur(10px) saturate(1.5); box-shadow: inset 0 0 0 0.75px rgb(255 255 255 / 0.34), inset 0 1px 3px rgb(255 255 255 / 0.3), inset 0 -3px 5px rgb(255 255 255 / 0.12), 0 8px 22px rgb(5 12 24 / 0.3); }

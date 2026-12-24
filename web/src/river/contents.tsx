@@ -70,7 +70,8 @@ function write(s: Space, k: number): HTMLElement {
   const some = all <= room - (two ? 2 : 0) ? good : good.filter((g) => biggest.has(g))
   list.className = (two ? 'two' : '') + (all <= room * 0.8 ? ' airy' : '')
   list.style.setProperty('--line', `${(size * 1.09).toFixed(1)}px`)
-  list.style.setProperty('--row', `${(row * (all <= room * 0.8 ? 1.18 : 1)).toFixed(2)}px`)
+  const down = two ? Math.ceil(all / 2) + 1 : all, give = some.length < good.length ? 1 : Math.min(1.34, Math.max(1, ((two ? rows - 3 : rows) * 0.9) / down))
+  list.style.setProperty('--row', `${(row * give).toFixed(2)}px`)
   for (const g of some) {
     const li = document.createElement('li'), a = document.createElement('button')
     a.textContent = g.label || g.sub || ''
