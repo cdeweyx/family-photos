@@ -213,9 +213,9 @@ export class Space {
     const small = this.W < 1000
     this.side = small ? 0 : clamp(Math.round(this.W * 0.3), 372, 620)
     // An open picture has the room between the top bar and the shelf of years, beside its words.
-    const edge = small ? 0 : 34, foot = this.W < 700 ? 262 : small ? 230 : 92
+    const edge = this.W < 700 ? 0 : 34, foot = this.W < 700 ? 262 : small ? 280 : 92
     const fullH = this.H - this.top - edge - foot
-    const s = { w: this.W, h: this.stageH, pad: this.W < 700 ? 16 : 40, fullW: this.W - this.side - (small ? 36 : 130), fullH, top: this.top + edge + fullH / 2 - this.midY }
+    const s = { w: this.W, h: this.stageH, pad: this.W < 700 ? 16 : 40, fullW: this.W - this.side - (this.W < 700 ? 36 : 130), fullH, top: this.top + edge + fullH / 2 - this.midY }
     this.layouts = layAll(this.items, this.groups, s)
     this.stripL = thread(this.items, this.groups, s)
     this.lanes = null

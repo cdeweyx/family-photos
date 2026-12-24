@@ -19,7 +19,7 @@ export function Contents({ cat, handle }: { cat: Catalog; handle: { current: Con
     draw(f, faces) {
       const s = live.space!, on = smooth(0.72, 0.98, f.z) * (1 - smooth(2.9, 3.3, f.z))
       const show = new Set<number>()
-      if (on > 0.02 && s.W >= 700) faces.forEach((m, k) => { if (m.x < s.W + 10 && m.x + m.w > -10) show.add(k) })
+      if (on > 0.02) faces.forEach((m, k) => { if (m.x < s.W + 10 && m.x + m.w > -10) show.add(k) })
       for (const [k, el] of made.current) if (!show.has(k)) { el.remove(); made.current.delete(k) }
       for (const k of show) {
         const m = faces[k]
@@ -52,7 +52,7 @@ function write(s: Space, k: number): HTMLElement {
   lid.style.color = INK[coat.lidInk]
   lid.textContent = `${n.toLocaleString()} ${n === 1 ? 'picture' : 'pictures'}`
   const list = document.createElement('ul')
-  const rows = listed({ w: s.W, h: s.stageH, pad: 0 }), two = b.groups.length > rows
+  const rows = listed({ w: s.W, h: s.stageH, pad: 0 }), two = s.W >= 700 && b.groups.length > rows
   // Two columns have a taller number above them.
   const room = two ? (rows - 3) * 2 : rows
   // When everything can't fit, the fullest moments are listed.

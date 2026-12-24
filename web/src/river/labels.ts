@@ -45,7 +45,7 @@ export class Labels {
       p.el.style.opacity = (l.alpha * (space.reduced ? 1 : clamp((this.n - p.born + 1) / 10, 0, 1))).toFixed(3)
       if (l.kind === 'gap') p.el.classList.toggle('tight', l.x1 < 112)
       // In steps, since every new width means drawing the words again.
-      const wide = l.kind === 'gap' ? `${Math.max(56, Math.floor((l.x1 - 16) / 12) * 12)}px` : l.kind === 'moment' ? `${Math.max(150, Math.min(420, Math.floor((l.x1 - l.x) / 12) * 12))}px` : ''
+      const wide = l.kind === 'gap' ? `${Math.max(56, Math.floor((l.x1 - 16) / 12) * 12)}px` : l.kind === 'moment' ? `${Math.max(space.W < 700 ? 96 : 150, Math.min(420, Math.floor((l.x1 - l.x) / 12) * 12))}px` : ''
       if (wide !== p.wide) p.el.style.maxWidth = p.wide = wide
     }
     // The loop rests when nothing moves, so ask for more frames until every line is up.
@@ -103,7 +103,7 @@ export class Labels {
       p.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`
       p.el.style.opacity = f.lanes!.alpha.toFixed(3)
     }
-    for (const b of f.lanes!.boxes) place('lane' + b.key, 'lane', b.label, b.sub, pad, space.midY + f.lanes!.off + b.y + (small ? 0 : b.h / 2 - 13 - (b.sub ? 10 : 0)))
+    for (const b of f.lanes!.boxes) place('lane' + b.key, 'lane', b.label, b.sub, pad, space.midY + f.lanes!.off + b.y - (small ? 0 : 2))
     for (const m of f.lanes!.marks) {
       place(`mark${m.x | 0},${m.y | 0}`, 'band', m.label, undefined, pad + m.x, space.midY + f.lanes!.off + m.y)
     }

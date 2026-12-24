@@ -135,7 +135,7 @@ function Pair({ cat, pair, people, pick }: { cat: Catalog; pair: Side[]; people:
       const tall = W < 760
       pair.forEach((_, k) => {
         const box = tall
-          ? { x: 0, y: 96 + k * ((H - 96 - 176) / 2), w: W, h: (H - 96 - 176) / 2 - 4 }
+          ? { x: 0, y: 96 + k * ((H - 96 - 192) / 2), w: W, h: (H - 96 - 192) / 2 - 4 }
           : { x: k ? W / 2 + 1 : 0, y: 0, w: W / 2 - 1, h: H }
         const span = tall ? box.h * 0.13 : Math.min(H * 0.1, W * 0.06)
         const placed: Placed[] = piles[k].map((x, i, list) => {
@@ -187,7 +187,7 @@ function Pair({ cat, pair, people, pick }: { cat: Catalog; pair: Side[]; people:
           down.current = false
           if (Math.abs(e.clientX - start.current.x) > 6) return
           // A click opens the picture on that side.
-          const l = shown.at[innerWidth < 760 ? (e.clientY > 96 + (innerHeight - 272) / 2 ? 1 : 0) : e.clientX > innerWidth / 2 ? 1 : 0]
+          const l = shown.at[innerWidth < 760 ? (e.clientY > 96 + (innerHeight - 288) / 2 ? 1 : 0) : e.clientX > innerWidth / 2 ? 1 : 0]
           if (l) open(l)
         }} onPointerCancel={() => (down.current = false)}
         onWheel={(e) => { e.preventDefault(); grow(false); const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; age.current.to = clamp(age.current.to + (d / 1600) * (hi - lo), lo, hi) }} />
@@ -204,7 +204,7 @@ function Pair({ cat, pair, people, pick }: { cat: Catalog; pair: Side[]; people:
         })}
         <div class="age-now">
           <h2 aria-live="polite">{yearsOld(shown.age)}</h2>
-          <button class="grow" onClick={() => grow(!growing)}>{growing ? <Icon.Pause /> : <Icon.Play />}{growing ? 'Pause' : 'Watch them grow up'}</button>
+          <button class="grow" onClick={() => grow(!growing)}>{growing ? <Icon.Pause /> : <Icon.Play />}{growing ? 'Pause' : <><span class="long">Watch them grow up</span><span class="short">Watch</span></>}</button>
         </div>
         <div class="dial" ref={dial} role="slider" tabIndex={0} aria-label="Age" aria-valuemin={Math.floor(lo)} aria-valuemax={Math.ceil(hi)} aria-valuenow={both}
           onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); down.current = true; to(e) }}
