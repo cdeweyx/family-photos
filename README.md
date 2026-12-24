@@ -35,7 +35,7 @@ Only code lives here. The originals stay in their own folder and are never chang
 
 Names, dates, stories and recordings are saved in `library/edits.jsonl` and `library/stories/`. **Those two can't be made again, so back them up.**
 
-The two other timelines that were tried still open at `/flight.html` and `/projector.html`. `docs/directions.md` says why the river won.
+The two other timelines that were tried still open at `/flight.html` and `/projector.html`, in the first look. `docs/directions.md` says why the river won.
 
 ## Rebuilding the library
 

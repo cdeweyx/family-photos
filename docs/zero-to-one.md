@@ -9,13 +9,15 @@
 | Decision | Why |
 |---|---|
 | Space along the timeline follows how many pictures there are, not the calendar | Most of the archive is two years, and there are decades with nothing. True-scale time would be all empty space and one solid wall |
-| A year is a leaf of pictures, and inside it every moment is a leaf too, led by its clearest face | Critics lost the thread inside a busy year, when it was a wall of equal squares. Now each step in shows the same shape, closer, with names on it |
+| A year is a box on a shelf, and inside it every picture is in the thing it came in | The first look (near-black, a system font, a grid of squares) read as a demo. Four new ones were drawn on the real pictures and three critics ranked them blind. The shelf of boxes and the light table came first and second, so this is both |
+| Someone picked every lead picture by eye | A score finds sharp faces, not the picture you'd stop on. Of 70 changed leads, three blind critics preferred the new one for 48. The other 22 went back |
 | Every step closer makes the chosen picture bigger | It once got smaller on the way in, and people felt they'd missed |
 | A picture goes by its moment's title | Someone looked at each moment. The computer's description of one photo is kept, folded away |
 | Search shows what's in the picture first, and offers what's only said | "Snow" is said on plenty of green lawns |
 | Five whole levels of closeness, with everything in between worked out live | Each resting level can be laid out with care, and a pinch still never cuts |
 | The picture under your fingers never moves while you zoom | It's what keeps you from getting lost |
 | Every picture stays on the graphics card at 64 px, all the time | Scrubbing never shows a hole. Sharper ones arrive over the top |
+| Films play at one loudness, worked out ahead for each scene | They ranged over 15 dB, so the next one was either a whisper or a shout |
 | Originals are played and shown straight from their folder, read-only | No second copy of 28 GB of video |
 | Analysis is files in one library folder, and the app reads one catalog file | It can stop, crash and restart anywhere, and the app never depends on it running |
 | Edits are an append-only list laid over the catalog | Undo is another line. Rebuilding the catalog never loses what was typed |
@@ -33,7 +35,7 @@
 
 Three timelines were built on the real pictures. See `docs/directions.md` for how each was judged and what the winner borrowed.
 
-- **River** (`/`): the whole life as one band of pictures, thicker where more of it was photographed.
+- **River** (`/`): the whole life in one space, left to right. It began as one band of pictures and is now a shelf of boxes.
 - **Flight** (`/flight.html`): time is depth, and scrubbing is flying.
 - **Projector** (`/projector.html`): one picture in a dark room, with time under your hand.
 
