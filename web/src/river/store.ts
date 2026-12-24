@@ -9,6 +9,8 @@ export const base = signal<Catalog | null>(null)
 export const edits = signal<Edit[]>([])
 export const cat = computed(() => (base.value ? applyEdits(base.value, edits.value) : null))
 
+/** What the family calls itself, from library/settings.json. It's private, so it's never written in the code. */
+export const NAME = signal('Family Photos')
 export const tab = signal<Tab>('time')
 export const level = signal(0)
 export const center = signal(0)

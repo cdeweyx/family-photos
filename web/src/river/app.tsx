@@ -5,6 +5,8 @@ import { Space, type Frame } from './space.ts'
 import { listen } from './input.ts'
 import { timeline } from './groups.ts'
 import { Labels } from './labels.ts'
+import { Line } from './line.ts'
+import { Mark } from './mark.tsx'
 import { Strip, type StripHandle } from './strip.tsx'
 import { OpenBar, toggleMute, togglePlay, titleOf } from './openbar.tsx'
 import { Readout } from './readout.tsx'
@@ -23,10 +25,10 @@ import { People } from './people.tsx'
 import { SameAge } from './age.tsx'
 import { say } from '../core/time.ts'
 import { asking, base, before, cat as shown, center, chrome, edits, hover, intro, level, live, muted, narrowed, open, panel, playing, query, scrubbing, searching, seen, tab, tell, telling, toast, type Tab } from './store.ts'
+import { NAME } from './store.ts'
 import * as Icon from './icons.tsx'
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'time', label: 'Timeline' },
   { id: 'people', label: 'People' },
   { id: 'places', label: 'Places' },
   { id: 'traditions', label: 'Traditions' },
@@ -38,6 +40,7 @@ export function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const labels = useRef<HTMLDivElement>(null)
+  const line = useRef<HTMLCanvasElement>(null)
   const strip = useRef<StripHandle | null>(null)
   const words = useRef<Labels | null>(null)
   const tags = useRef<TagsHandle | null>(null)
@@ -53,6 +56,8 @@ export function App() {
     space.muted = muted.value
     const size = () => space.size(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, small ? 2.5 : 2))
     const lab = new Labels(labels.current!)
+    const road = new Line(line.current!)
+    space.onNumber = (x, y) => road.at(x, y)
     lab.describe = (i) => { const it = space.items[i]; if (space.z.x > 0.8 && !(narrowed.value && query.value)) return ['', '']; const title = titleOf(space.cat, it, i); return [title, (narrowed.value && query.value && why(it, query.value, title)) || say(it.d.split('T')[0], it.conf)] }
     let idle = 0
     const rest = (reach: boolean) => {
@@ -76,6 +81,7 @@ export function App() {
       if (f.center !== center.value) center.value = f.center
       if (f.hover !== hover.value) hover.value = f.hover
       scrubbing.value = f.scrubbing
+      road.draw(f, space)
       lab.draw(f, space)
       strip.current?.draw(f)
     }
@@ -145,23 +151,23 @@ export function App() {
     <div class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', panel.value && 'paneled', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && (tab.value === 'places' || tab.value === 'traditions') && 'shelves', searching.value && 'searching', tab.value].filter(Boolean).join(' ')}>
       <div class="stage" ref={stage} inert={tab.value === 'people' || tab.value === 'age'} role="application" tabIndex={0} aria-label="The timeline. Arrow keys move through time, up and down move closer and farther, Escape goes back out.">
         <canvas ref={canvas} />
+        <canvas ref={line} class="line" aria-hidden="true" />
         <div class="labels" ref={labels} aria-hidden="true" />
       </div>
       <div class="shade" aria-hidden="true" />
       <div class="top">
-        <Readout cat={cat} />
-        <nav aria-label="Ways to look">
+        <button class="home-link" onClick={() => goHome(cat)} aria-label={`${NAME.value}. Every year at once`}><Mark />{NAME.value}</button>
+        <nav class="ways" aria-label="Ways to look">
+          {narrowed.value && <button onClick={() => widen(cat)}>Show everything</button>}
           {TABS.map((t) => (
-            <button key={t.id} aria-current={tab.value === t.id ? 'page' : undefined} onClick={() => { panel.value = null; openTab(cat, t.id, t.id === 'time' ? live.space!.centerItem() : undefined) }}>{t.label}</button>
+            <button key={t.id} aria-current={tab.value === t.id ? 'page' : undefined} onClick={() => { panel.value = null; openTab(cat, t.id) }}>{t.label}</button>
           ))}
-        </nav>
-        <div class="tools">
-          {narrowed.value && <button class="textual" onClick={() => widen(cat)}><Icon.Close />Show everything</button>}
-          <button class="textual go" onClick={play}><Icon.Play />Play</button>
-          <button aria-label="Search" onClick={() => (searching.value = true)}><Icon.Search /></button>
+          <button class="go" onClick={play}>Play</button>
+          <button onClick={() => (searching.value = true)}>Search</button>
           <button aria-label="About this archive" aria-pressed={panel.value === 'about'} onClick={() => (panel.value = panel.value === 'about' ? null : 'about')}><Icon.Dots /></button>
-        </div>
+        </nav>
       </div>
+      <Readout cat={cat} />
       {tab.value === 'people' && <People cat={cat} />}
       {tab.value === 'age' && <SameAge cat={cat} />}
       <OpenBar cat={cat} />
@@ -175,13 +181,19 @@ export function App() {
       </>}
       <Tags cat={cat} handle={tags} />
       {telling.value && i && <Telling key={i.id} it={i} title={titleOf(cat, i, o)} />}
-      {!seen.value && !quiet && o < 0 && level.value < 0.5 && tab.value === 'time' && !narrowed.value && !searching.value && innerWidth >= 700 && <p class="first">Click any year to go in</p>}
       <Show />
       <Intro />
       {toast.value && <div class="toast" role="status">{toast.value.text}{toast.value.undo && <button onClick={() => { toast.value?.undo?.(); toast.value = null }}>Undo</button>}</div>}
       <div class="sr" aria-live="polite">{i ? [titleOf(cat, i, o), say(i.d, i.conf)].filter(Boolean).join(', ') : ''}</div>
     </div>
   )
+}
+
+/** The name goes back to every year at once, from anywhere. */
+function goHome(cat: Catalog) {
+  panel.value = null
+  const s = live.space!
+  if (tab.value !== 'time' || narrowed.value) { openTab(cat, 'time'); s.go(s.centerItem(), 0, { remember: false }) } else if (s.z.to > 0.5) s.go(s.centerItem(), 0, { remember: false })
 }
 
 function keys(e: KeyboardEvent): boolean {

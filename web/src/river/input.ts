@@ -157,6 +157,8 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
       if (i < 0) return void space.back()
       return space.onTapOpen()
     }
+    const year = space.onNumber(e.clientX, e.clientY)
+    if (year >= 0) return space.enter(year)
     const i = space.hover >= 0 && e.pointerType === 'mouse' ? space.hover : space.at(e.clientX, e.clientY, 24)
     if (i >= 0) space.go(i)
   }
