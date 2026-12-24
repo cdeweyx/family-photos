@@ -123,7 +123,7 @@ function Pair({ cat, pair, people, pick }: { cat: Catalog; pair: Side[]; people:
           if (was >= 0) pile.splice(was, 1)
           pile.push({ look, since: now })
           if (pile.length > 7) pile.shift()
-          busy = 40
+          busy = 4
         }
       })
       const p = (a - lo) / Math.max(0.01, hi - lo)
@@ -132,6 +132,8 @@ function Pair({ cat, pair, people, pick }: { cat: Catalog; pair: Side[]; people:
       dial.current!.setAttribute('aria-valuetext', yearsOld(a))
       const held = piles.map((x) => x[x.length - 1]?.look ?? null)
       setShown((s) => (yearsOld(s.age) === yearsOld(a) && s.at[0] === at[0] && s.at[1] === at[1] && s.held[0] === held[0] && s.held[1] === held[1] ? s : { age: a, at, held }))
+      // Keep drawing until the newest picture is all the way in. Counting frames left it half lit on a fast screen.
+      if (piles.some((x) => x.length && now - x[x.length - 1].since < 0.3)) busy = Math.max(busy, 2)
       if (busy-- <= 0) return
       gl.begin()
       const tall = W < 760, under = foot.current!.offsetHeight + (tall ? 26 : 48), room = H - 96 - under

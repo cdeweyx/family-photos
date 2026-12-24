@@ -10,6 +10,7 @@
 |---|---|
 | Space along the timeline follows how many pictures there are, not the calendar | Most of the archive is two years, and there are decades with nothing. True-scale time would be all empty space and one solid wall |
 | A year is a box on a shelf, and inside it every picture is in the thing it came in | The first look (near-black, a system font, a grid of squares) read as a demo. Four new ones were drawn on the real pictures and three critics ranked them blind. The shelf of boxes and the light table came first and second, so this is both |
+| The shelves are bright, and the lights go down when a picture opens | On the bright table, pictures lost to the old dark look in 22 of 39 blind comparisons. With the lights down and the mount gone they won 28 of 39, and the bright shelves kept their lead on everything else |
 | Someone picked every lead picture by eye | A score finds sharp faces, not the picture you'd stop on. Of 70 changed leads, three blind critics preferred the new one for 48. The other 22 went back |
 | Every step closer makes the chosen picture bigger | It once got smaller on the way in, and people felt they'd missed |
 | A picture goes by its moment's title | Someone looked at each moment. The computer's description of one photo is kept, folded away |
