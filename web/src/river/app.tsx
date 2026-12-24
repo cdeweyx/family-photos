@@ -9,6 +9,7 @@ import { Shelf } from './shelf.ts'
 import { Contents, type ContentsHandle } from './contents.tsx'
 import { Mark } from './mark.tsx'
 import { Strip, type StripHandle } from './strip.tsx'
+import { wake } from './sound.ts'
 import { OpenBar, toggleMute, togglePlay, titleOf } from './openbar.tsx'
 import { Chosen } from './readout.tsx'
 import { Intro, startIntro, skipIntro } from './intro.tsx'
@@ -107,6 +108,8 @@ export function App() {
       el.onerror = () => { if (live.space?.video === el) tell("This film won't play. Its file may have moved, or be waiting in iCloud.") }
       el.onpause = () => (playing.value = false)
     }
+    space.onPlaying = (on) => (playing.value = on)
+    for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { capture: true, passive: true })
     space.onSilenced = () => (muted.value = true)
     space.onTapOpen = () => { if (asking.value || telling.value) asking.value = telling.value = false; else if (space.video) togglePlay(); else chrome.value = !chrome.value }
     words.current = lab

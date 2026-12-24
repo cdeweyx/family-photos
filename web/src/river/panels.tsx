@@ -48,7 +48,7 @@ export function InfoPanel({ cat, it, n }: { cat: Catalog; it: Item; n: number })
         </li>
       ))}</ul></section>}
       {lines.length > 0 && <section><h3>What you can hear</h3><p class="how">Written down by a computer, so some words are wrong.</p>
-        <ol class="lines">{lines.map((l) => <li key={l[0]}><button onClick={() => { const v = live.space?.video; if (v) v.currentTime = l[0] }}><span>{clock(l[0] - it.a!)}</span>{l[2]}</button></li>)}</ol></section>}
+        <ol class="lines">{lines.map((l) => <li key={l[0]}><button onClick={() => live.space?.seekFilm(l[0])}><span>{clock(l[0] - it.a!)}</span>{l[2]}</button></li>)}</ol></section>}
       <section>
         <h3>Title</h3>
         <form onSubmit={async (e) => { e.preventDefault(); const was = it.ns === 'you' ? it.name ?? null : null; if (title.trim() && (await save({ type: 'title', item: it.id, title }))) { setTitle(''); tell('Title saved', () => void save({ type: 'title', item: it.id, title: was })) } }}>

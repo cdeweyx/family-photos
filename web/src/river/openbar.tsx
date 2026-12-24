@@ -88,8 +88,7 @@ function Player({ it }: { it: Item }) {
   }, [it.id])
   const seek = (e: PointerEvent) => {
     const r = bar.current!.getBoundingClientRect()
-    const v = live.space?.video
-    if (v) v.currentTime = it.a! + clamp((e.clientX - r.left) / r.width, 0, 0.995) * len
+    live.space?.seekFilm(it.a! + clamp((e.clientX - r.left) / r.width, 0, 0.995) * len)
   }
   const down = useRef(false)
   return (
@@ -98,7 +97,7 @@ function Player({ it }: { it: Item }) {
       <div class="track" ref={bar} role="slider" tabIndex={0} aria-label="Place in this scene" aria-valuemin={0} aria-valuemax={Math.round(len)} aria-valuenow={Math.round(t)} aria-valuetext={clock(t)}
         onPointerDown={(e) => { down.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); seek(e) }}
         onPointerMove={(e) => down.current && seek(e)} onPointerUp={() => (down.current = false)}
-        onKeyDown={(e) => { const v = live.space?.video; const d = e.key === 'ArrowRight' ? 5 : e.key === 'ArrowLeft' ? -5 : 0; if (v && d) { e.preventDefault(); e.stopPropagation(); v.currentTime = clamp(v.currentTime + d, it.a!, it.b! - 0.2) } }}><i /></div>
+        onKeyDown={(e) => { const v = live.space?.video; const d = e.key === 'ArrowRight' ? 5 : e.key === 'ArrowLeft' ? -5 : 0; if (v && d) { e.preventDefault(); e.stopPropagation(); live.space!.seekFilm(clamp(v.currentTime + d, it.a!, it.b! - 0.2)) } }}><i /></div>
       <span class="time">{clock(t)} <em>of {clock(len)}</em></span>
       {!cat_silent(it) && <button aria-label={muted.value ? 'Turn sound on' : 'Turn sound off'} onClick={toggleMute}><Icon.Sound off={muted.value} /></button>}
       {said.value && <p class="said">{said.value}</p>}
@@ -108,18 +107,13 @@ function Player({ it }: { it: Item }) {
 const cat_silent = (it: Item) => !!(it as Item & { quiet?: 1 }).quiet
 
 export function togglePlay() {
-  const v = live.space?.video
-  if (!v) return
-  if (v.paused) void v.play()
-  else v.pause()
+  const s = live.space
+  if (!s?.video) return
+  if (s.filmPaused) s.playFilm()
+  else s.pauseFilm()
 }
 export function toggleMute() {
   muted.value = !muted.value
   localStorage.setItem('muted', muted.value ? '1' : '0')
-  const s = live.space!
-  s.muted = muted.value
-  if (s.video) {
-    s.video.muted = muted.value
-    s.video.volume = 1
-  }
+  live.space!.mute(muted.value)
 }

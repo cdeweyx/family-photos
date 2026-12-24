@@ -90,7 +90,7 @@ export function pause() {
   const paused = !show.value.paused
   show.value = { ...show.value, paused }
   hold(paused)
-  if (paused) { s.video?.pause(); s.push(null) } else { void s.video?.play().catch(() => {}); s.push(1) }
+  if (paused) { s.pauseFilm(); s.push(null) } else { s.playFilm(); s.push(1) }
   // What was left of this picture is still left when it starts again. A pause in the dark takes hold once the next picture is up.
   if (paused && show.value.dark) return
   if (paused) { clearTimeout(timer); left = until - performance.now() } else run(Math.max(500, left))

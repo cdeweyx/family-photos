@@ -150,6 +150,7 @@ def scene_items():
     if not roll:
         return [], []
     dating = read_json(ANALYSIS / "dating.json", {}) or {}
+    loud = read_json(ANALYSIS / "levels.json", {}) or {}
     vids, out = [], []
     titled = {v["id"]: v for v in roll["videos"]}
     for v in roll["videos"]:
@@ -195,6 +196,11 @@ def scene_items():
             it["said"] = " ".join(x[2].strip() for x in lines)
         if v.get("silent"):
             it["quiet"] = 1
+        level = loud.get(s["id"], {})
+        if level.get("g"):
+            it["db"] = level["g"]
+        if level.get("mono"):
+            it["mono"] = 1
         if (MEDIA / "flip" / f"{s['id']}.jpg").exists():
             it["flip"] = 1
             post = posters(s["video"]).get(s["id"]) or {}

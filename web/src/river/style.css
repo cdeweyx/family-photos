@@ -30,7 +30,7 @@
   --press: rgb(255 255 255 / 0.14);
 }
 .panel, .search, .telling, .name-form, .toast, .show-keys { background: var(--paper); color: var(--ink); border-radius: 3px; box-shadow: 0 1px 2px rgb(20 40 70 / 0.22), 0 14px 34px rgb(20 40 70 / 0.2); }
-.show-keys { --ink: var(--navy); --press: rgb(23 32 74 / 0.08); }
+.show-keys, .panel, .search, .telling, .name-form { --ink: var(--navy); --ink-2: rgb(23 32 74 / 0.78); --press: rgb(23 32 74 / 0.08); color: var(--ink); }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #app { height: 100%; overflow: hidden; background: var(--ground); color: var(--ink); overscroll-behavior: none; }
 button, input { font: inherit; color: inherit; background: none; border: 0; }
