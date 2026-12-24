@@ -160,17 +160,17 @@ export function App() {
       <div class="shade" aria-hidden="true" />
       <div class="top">
         <button class="home-link" onClick={() => goHome(cat)} aria-label={`${NAME.value}. Every year at once`}><Mark />{NAME.value}</button>
- <WayBack cat={cat} />
+        <WayBack cat={cat} />
+        <Chosen cat={cat} />
         <nav class="ways" aria-label="Ways to look">
           {TABS.map((t) => (
             <button key={t.id} aria-current={tab.value === t.id ? 'page' : undefined} onClick={() => { panel.value = null; openTab(cat, t.id) }}>{t.label}</button>
           ))}
-          <button onClick={() => (searching.value = true)}><Icon.Search />Search</button>
+          <button aria-label="Search" onClick={() => (searching.value = true)}><Icon.Search /><span class="long">Search</span></button>
           <button class="go" onClick={play}><Icon.Play />Play</button>
           <button aria-label="About this archive" aria-pressed={panel.value === 'about'} onClick={() => (panel.value = panel.value === 'about' ? null : 'about')}><Icon.Dots /></button>
         </nav>
       </div>
-      <Chosen cat={cat} />
       {tab.value === 'people' && <People cat={cat} />}
       {tab.value === 'age' && <SameAge cat={cat} />}
       <OpenBar cat={cat} />
@@ -190,13 +190,14 @@ export function App() {
 
 /** One plain way back, always in the same place, that says where it goes. */
 function WayBack({ cat }: { cat: Catalog }) {
-  const z = level.value, s = live.space
-  if (!s || intro.value) return null
-  const page = tab.value === 'people' || tab.value === 'age'
-  if (page || (z < 0.5 && (tab.value !== 'time' || narrowed.value))) return <button class="way-back" onClick={() => goHome(cat)}><Icon.Left />All years</button>
+  const z = level.value, t = tab.value, early = intro.value, at = open.value >= 0 ? open.value : center.value, set = narrowed.value
+  const s = live.space
+  if (!s || early) return null
+  const page = t === 'people' || t === 'age'
+  if (page || (z < 0.5 && (t !== 'time' || set))) return <button class="way-back" onClick={() => goHome(cat)}><Icon.Left />All years</button>
   if (z < 0.5) return null
-  if (z >= 3.75) return <button class="way-back" onClick={() => s.back()}><Icon.Left />{z > 4.2 ? 'Whole picture' : `Back to ${s.yearOf(open.value >= 0 ? open.value : center.value)}`}</button>
-  return <button class="way-back" onClick={() => s.go(s.centerItem(), 0, { remember: false })}><Icon.Left />{tab.value === 'time' ? narrowed.value ? 'All of these' : 'All years' : 'All ' + tab.value}</button>
+  if (z >= 3.75) return <button class="way-back" onClick={() => s.back()}><Icon.Left />{z > 4.2 ? 'Whole picture' : `Back to ${s.yearOf(at)}`}</button>
+  return <button class="way-back" onClick={() => s.go(s.centerItem(), 0, { remember: false })}><Icon.Left />{t === 'time' ? set ? 'All of these' : 'All years' : 'All ' + t}</button>
 }
 
 /** The name goes back to every year at once, from anywhere. */

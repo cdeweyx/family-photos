@@ -48,9 +48,9 @@ export function OpenBar({ cat }: { cat: Catalog }) {
       <div class="do">
         {!!it.voices?.length && <Do icon={heard ? <Icon.Pause /> : <Icon.Play />} label="Hear the story" more={clock(lengthOf(it))} main onClick={() => (heard ? hush() : hear(it))} />}
         <Do icon={<Icon.Tell />} label={it.story && !it.voices?.length ? 'The story' : 'Tell the story'} more="Say it, or write it down" main={!it.voices?.length} on={telling.value} onClick={() => { asking.value = false; telling.value = !telling.value }} />
-        {who.length > 0 && <Do icon={<Icon.Who />} label={asking.value ? 'Done with names' : who.some((p) => !p.name) ? 'Who is this?' : 'Who’s here'} more={who.every((p) => p.name) ? who.map((p) => p.name).join(', ') : 'Put a name to a face'} on={asking.value} onClick={() => { telling.value = false; if (film) { panel.value = 'info'; later('.faces button') } else asking.value = !asking.value }} />}
-        {it.r && <Do icon={<Icon.Compare />} label={before.value ? 'See it restored' : 'See the original'} more={before.value ? 'With its color brought back' : 'As it was scanned'} on={before.value} onClick={() => { s.toggleBefore(); before.value = s.showBefore }} />}
-        <Do icon={<Icon.Heart on={!!it.loved} />} label={it.loved ? 'A favorite' : 'Favorite'} more={it.loved ? 'Press to take it off' : 'Keep it with the best'} loved={!!it.loved} onClick={() => save({ type: 'love', item: it.id, loved: !it.loved })} />
+        {who.length > 0 && <Do icon={<Icon.Who />} label={asking.value ? 'Done with names' : who.some((p) => !p.name) ? 'Who is this?' : 'Who’s here'} short={asking.value ? 'Done' : 'Who'} more={who.every((p) => p.name) ? who.map((p) => p.name).join(', ') : 'Put a name to a face'} on={asking.value} onClick={() => { telling.value = false; if (film) { panel.value = 'info'; later('.faces button') } else asking.value = !asking.value }} />}
+        {it.r && <Do icon={<Icon.Compare />} label={before.value ? 'See it restored' : 'See the original'} short={before.value ? 'Restored' : 'Original'} more={before.value ? 'With its color brought back' : 'As it was scanned'} on={before.value} onClick={() => { s.toggleBefore(); before.value = s.showBefore }} />}
+        <Do icon={<Icon.Heart on={!!it.loved} />} label={it.loved ? 'A favorite' : 'Favorite'} short="Favorite" more={it.loved ? 'Press to take it off' : 'Keep it with the best'} loved={!!it.loved} onClick={() => save({ type: 'love', item: it.id, loved: !it.loved })} />
         <Do icon={<Icon.List />} label="Details" more={known ? 'Date, people, the file' : 'How we guessed the date'} on={panel.value === 'info'} onClick={() => (panel.value = panel.value === 'info' ? null : 'info')} />
       </div>
       <div class="turns">
@@ -60,8 +60,8 @@ export function OpenBar({ cat }: { cat: Catalog }) {
     </div>
   )
 }
-function Do({ icon, label, more, main, on, loved, onClick }: { icon: ComponentChildren; label: string; more: string; main?: boolean; on?: boolean; loved?: boolean; onClick: () => void }) {
-  return <button class={[main && 'main', on && 'on', loved && 'loved'].filter(Boolean).join(' ')} aria-pressed={on ?? loved} onClick={onClick}>{icon}<b>{label}</b><small>{more}</small></button>
+function Do({ icon, label, short, more, main, on, loved, onClick }: { icon: ComponentChildren; label: string; short?: string; more: string; main?: boolean; on?: boolean; loved?: boolean; onClick: () => void }) {
+  return <button class={[main && 'main', on && 'on', loved && 'loved'].filter(Boolean).join(' ')} aria-pressed={on ?? loved} onClick={onClick}>{icon}<b>{short ? <><span class="long">{label}</span><span class="short">{short}</span></> : label}</b><small>{more}</small></button>
 }
 function Turn({ it, label, onClick }: { it: Item | null; label: string; onClick: () => void }) {
   if (!it) return <span />

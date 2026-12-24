@@ -72,9 +72,9 @@ export function AboutPanel({ cat }: { cat: Catalog }) {
     <aside class="panel" aria-label="About this archive">
       <div class="panel-head"><h2>About this archive</h2><button aria-label="Close" onClick={() => (panel.value = null)}><Icon.Close /></button></div>
       {a?.notes.map((n) => <p key={n}>{n}</p>)}
-      {!!a?.empty.length && <section><h3>Folders with nothing in them</h3><p class="how">If these pictures still exist somewhere, this is what's missing.</p><ul>{a.empty.map((e) => <li key={e}>{e}</li>)}</ul></section>}
-      {!!a?.notFound.length && <section><h3>In the spreadsheet, not found on tape</h3><ul>{a.notFound.map((e) => <li key={e}>{e}</li>)}</ul></section>}
-      {!!a?.unreadable.length && <section><h3>Too damaged or blank to show</h3><ul>{a.unreadable.map((e) => <li key={e.what}>{e.what}: {e.why}</li>)}</ul></section>}
+      {!!a?.empty.length && <details><summary>{a.empty.length} folders with nothing in them</summary><p class="how">If these pictures still exist somewhere, this is what's missing.</p><ul>{a.empty.map((e) => <li key={e}>{e}</li>)}</ul></details>}
+      {!!a?.notFound.length && <details><summary>In the spreadsheet, not found on tape</summary><ul>{a.notFound.map((e) => <li key={e}>{e}</li>)}</ul></details>}
+      {!!a?.unreadable.length && <details><summary>Too damaged or blank to show</summary><ul>{a.unreadable.map((e) => <li key={e.what}>{e.what}: {e.why}</li>)}</ul></details>}
       <section><h3>Keys</h3><dl class="keys">
         <dt>← →</dt><dd>Through time</dd><dt>↑ ↓</dt><dd>Closer, farther</dd><dt>esc</dt><dd>Back out</dd><dt>/</dt><dd>Search</dd><dt>space</dt><dd>Play or pause</dd><dt>o</dt><dd>Restored or as scanned</dd><dt>m</dt><dd>Sound</dd><dt>i</dt><dd>Details</dd><dt>p</dt><dd>Play it all</dd>
       </dl></section>

@@ -13,6 +13,7 @@ export interface StripHandle { draw(f: Frame): void; layout(): void }
 export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripHandle | null } }) {
   const root = useRef<HTMLDivElement>(null)
   const win = useRef<HTMLDivElement>(null)
+  const years = useRef<HTMLDivElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
   const [marks, setMarks] = useState<{ label: string; x: number; w: number }[]>([])
   const [at, setAt] = useState<number | null>(null)
@@ -35,6 +36,9 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         el.style.transform = `translate3d(${((a + b) / 2 - width / 2).toFixed(1)}px,0,0)`
         el.style.width = `${width.toFixed(1)}px`
         el.classList.toggle('thin', width < 9)
+        // With one picture open, its year stands a little out of the row.
+        const mid = (a + b) / 2, solo = f.z > 3.5
+        for (const c of years.current!.children as Iterable<HTMLElement>) c.classList.toggle('here', solo && mid >= +c.dataset.a! && mid < +c.dataset.b!)
         if (down.current) root.current!.setAttribute('aria-valuenow', String(Math.round(((f.window[0] + f.window[1]) / 2) * 100)))
         root.current!.setAttribute('aria-valuetext', say(cat.items[f.center].d.split('T')[0], cat.items[f.center].conf))
       },
@@ -70,7 +74,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         s.travel(s.groups[g].hero)
       }}>
       <div class="strip-window" ref={win} />
-      <div class="strip-years">{marks.map((m) => { const c = coatOf(Number(m.label) || 0); return <span key={m.label + m.x} style={{ transform: `translateX(${m.x.toFixed(1)}px)`, width: `${m.w.toFixed(1)}px`, background: INK[c.box], color: INK[c.ink] }}>{m.w > 37 ? m.label : m.w > 19 ? m.label.slice(2) : ''}</span> })}</div>
+      <div class="strip-years" ref={years}>{marks.map((m) => { const c = coatOf(Number(m.label) || 0); return <span key={m.label + m.x} data-a={m.x} data-b={m.x + m.w} style={{ transform: `translateX(${m.x.toFixed(1)}px)`, width: `${m.w.toFixed(1)}px`, background: INK[c.box], color: INK[c.ink] }}>{m.w > 37 ? m.label : m.w > 19 ? m.label.slice(2) : ''}</span> })}</div>
       <div class={'strip-bubble' + (it ? ' on' : '')} ref={bubble}>
         {it && <div><img src={mediaUrl(it, 's')} alt="" style={it.rot ? { transform: `rotate(${it.rot}deg)` } : undefined} /><b>{say(it.d.split('T')[0], it.conf)}</b></div>}
       </div>
