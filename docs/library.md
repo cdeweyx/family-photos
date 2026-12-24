@@ -26,7 +26,8 @@ Everything made from the originals lives in one folder, set by `FAMILY_LIBRARY` 
 | `analysis/restore_fit.json`, `restore_rolls.json` | Color fit per scan and per roll of film | `fp.restore` |
 | `analysis/restore_overrides.json` | Fixes by eye for single scans: dust spots to paint out, things to leave alone | by hand |
 | `analysis/dating.json`, `stamps.json`, `match.json` | Dates worked out by eye, date stamps read off tape, spreadsheet notes matched to scenes | by hand, `fp.video.*` |
-| `analysis/picks.json` | Shelf covers chosen by eye | by hand |
+| `analysis/leads.json` | Pictures chosen by eye: which one leads each year and moment, opens the site, and is in Play (`fp/leads.py` lists the fields) | by hand |
+| `analysis/loudness.json`, `levels.json` | How loud each scene is, and the change that evens them out | `fp.loudness` |
 | `analysis/video/authored/` | Scene titles, dates, better stills and extra cuts, written by whoever watched | by hand |
 | `analysis/video/<vid>/*.json` | probe, frame signatures, blanks, scenes, stamps, transcript | `fp.video.*` |
 | `analysis/videos.json` | Rolled up: every video and every scene | `fp.video.rollup` |
