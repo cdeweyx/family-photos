@@ -131,7 +131,7 @@ void main() {
     // One hole for every frame. The table shows through it.
     float lane = vPic.x - wh.x + h.x;
     float notch = box(q - vec2(-h.x + lane * 0.5, 0.0), vec2(lane * 0.27, min(lane * 0.36, h.y * 0.3)), lane * 0.09);
-    solid *= 1.0 - on(notch);
+    solid *= 1.0 - on(notch) * smoothstep(0.2, 0.6, vLook.y);
     c = mix(c, vTex.rgb, on(abs(q.x + h.x - lane * 0.93) - max(0.5, lane * 0.018)) * 0.9);
   } else if (kind < 2.5) {
     c = vec3(0.095, 0.105, 0.125) + 0.09 * smoothstep(-0.012 * g, 0.0, d) * smoothstep(0.0, -1.0, q.y / h.y);

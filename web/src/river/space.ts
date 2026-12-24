@@ -9,8 +9,8 @@ import { cover, holder, lanes, layAll, rim, thread, type Box, type Group, type L
 import { INK, coatOf, rgb } from '../core/palette.ts'
 
 export const PHOTO = 4
-// The room: a pale blue wall behind the shelves, a cool white table once a box is open, and the lights down for one picture alone.
-const WALL = rgb('#a9cddc'), TABLE = rgb('#e9f0f3'), DARK = rgb('#0a0f1d')
+// The room: a pale blue wall behind the shelves, a cool white table once a box is open. For one picture the lights go down, and all the way down when it's left alone.
+const WALL = rgb('#a9cddc'), TABLE = rgb('#e9f0f3'), ROOM = rgb('#131a3c'), DARK = rgb('#0a0f1d')
 const KIND = { slide: 0, film: 1, tape: 2, print: 3 } as const
 /** How far a box comes up when it's pointed at. */
 export const RISE = 12
@@ -258,7 +258,7 @@ export class Space {
     // An open picture has the room between the top bar and the shelf of years, beside its words.
     const edge = this.W < 700 ? -30 : 34, foot = this.W < 700 ? 262 : small ? 280 : 92
     const fullH = this.H - this.top - edge - foot
-    const s = { w: this.W, h: this.stageH, pad: this.W < 700 ? 16 : 40, fullW: this.W - this.side - (this.W < 700 ? 36 : 130), fullH, top: this.top + edge + fullH / 2 - this.midY }
+    const s = { w: this.W, h: this.stageH, pad: this.W < 700 ? 16 : 40, fullW: this.W - this.side - (this.W < 700 ? 0 : 130), fullH, top: this.top + edge + fullH / 2 - this.midY }
     this.layouts = layAll(this.items, this.groups, s)
     this.stripL = thread(this.items, this.groups, s)
     this.lanes = null
@@ -270,7 +270,7 @@ export class Space {
     this.photo = this.layouts[PHOTO].rect.slice()
     this.order = Int32Array.from(this.groups.flatMap((g) => g.items))
     this.lean = new Float32Array(this.items.length)
-    for (const i of this.order) { const r = rim(this.items[i]), w = this.layouts[PHOTO].rect[i * 4 + 2], h = this.layouts[PHOTO].rect[i * 4 + 3]; this.lean[i] = ((r[0] - r[2]) / 2) * Math.sqrt(w * h) }
+    for (const i of this.order) { const r = rim(this.items[i]), w = this.layouts[PHOTO].rect[i * 4 + 2], h = this.layouts[PHOTO].rect[i * 4 + 3]; this.lean[i] = small && this.W < 700 ? 0 : ((r[0] - r[2]) / 2) * Math.sqrt(w * h) }
     this.groupOf.fill(-1)
     this.groups.forEach((g, k) => g.items.forEach((i) => (this.groupOf[i] = k)))
     this.bandStart = []
@@ -950,6 +950,22 @@ export class Space {
     // The open box a little in from the left, and the year running on from it.
     this.sx.to = L.rect[i * 4] - clamp(L.boxes![band].x - (this.W < 700 ? 16 : 40), lo, hi)
   }
+  /** Whether there's more to see to the left and to the right, with a year's pictures laid out. */
+  get more(): [boolean, boolean] {
+    if (this.zooming || this.z.x < 0.95 || this.z.x > 3.2) return [false, false]
+    const [lo, hi] = this.bounds(clamp(Math.round(this.z.x), 1, 3))
+    return [this.cam.to > lo + 8, this.cam.to < hi - 8]
+  }
+  /** Most of a screen along, so what was at the edge ends up at the other side. */
+  page(d: number) {
+    const [lo, hi] = this.bounds(clamp(Math.round(this.z.x), 1, 3))
+    this.onInput()
+    this.glide = 0
+    this.cam.response = this.reduced ? 0.01 : 0.55
+    this.cam.soft = SOFT * 0.7
+    this.cam.to = clamp(this.cam.to + d * this.W * 0.72, lo, hi)
+    this.wake()
+  }
   /** To a year from its block along the bottom: its open box, wherever you were. */
   openYear(band: number) {
     const b = this.bandStart[band]
@@ -1135,6 +1151,8 @@ export class Space {
     moving = this.chrome.step(dt) || moving
     moving = this.wipe.step(dt) || moving
     moving = this.fadeIn.step(dt) || moving
+    this.night.to = this.laneList ? 1 : 0
+    moving = this.night.step(dt) || moving
 
     if (!moving && this.dirty <= 0 && !this.video) return void (this.wasDt = 0)
     this.dirty = moving ? 2 : this.dirty - 1
@@ -1261,7 +1279,14 @@ export class Space {
       if (!set.length) continue
       if (held > 0.003) {
         const m = gpu.count
-        for (const v of set) this.mat(v * 6, held)
+        const pile = smooth(0.6, 0.95, z) * (1 - smooth(1.08, 1.5, z))
+        for (const v of set) {
+          // A moment with more in it lies on a small stack.
+          const i = pts[v * 6], n = pile > 0.01 && this.layouts[1].alpha[i] > 0.5 ? this.groups[this.groupOf[i]]?.items.length ?? 0 : 0
+          if (n > 6) this.mat(v * 6, held * pile, 11, 0.84)
+          if (n > 2) this.mat(v * 6, held * pile, 5.5, 0.92)
+          this.mat(v * 6, held)
+        }
         gpu.mats(m, gpu.count)
       }
       const a = gpu.count
@@ -1278,19 +1303,25 @@ export class Space {
   ground: [number, number, number] = WALL
   /** 0 with the lights up, 1 when one picture has the room to itself. */
   get alone() { return smooth(PHOTO - 0.9, PHOTO, this.z.x) * (1 - this.chrome.x * this.fadeIn.x) }
+  /** How far down the lights are because one picture is open. */
+  get dusk() { return Math.max(this.night.x, smooth(PHOTO - 0.85, PHOTO - 0.1, this.z.x)) }
+  /** Loose pictures on shelves glow better in the dark, so places and traditions have the lights down too. */
+  night = new Spring(0, 0.45)
+  /** How far what a picture came in has fallen away: when it's alone, and on a phone as soon as it's open. */
+  private get bare() { return Math.max(this.alone, this.W < 700 ? smooth(PHOTO - 0.6, PHOTO, this.z.x) : 0) }
   private shade(): [number, number, number] {
     const inn = smooth(0, 0.9, this.z.x), dark = Math.max(this.alone, 1 - this.fadeIn.x)
-    const f = (k: number) => lerp(lerp(WALL[k], TABLE[k], inn), DARK[k], dark)
+    const f = (k: number) => lerp(lerp(lerp(WALL[k], TABLE[k], inn), ROOM[k], this.dusk), DARK[k], dark)
     return [f(0), f(1), f(2)]
   }
   /** The card, shell or paper a picture came in, in its year's color. */
-  private mat(p: number, held: number) {
+  private mat(p: number, held: number, off = 0, dim = 1) {
     const { gpu, vis: v } = this, i = v[p], it = this.items[i]
-    const x = v[p + 1], y = v[p + 2], w = v[p + 3], h = v[p + 4]
+    const x = v[p + 1] + off, y = v[p + 2] + off * 0.9, w = v[p + 3], h = v[p + 4]
     const g = Math.sqrt(w * h), [l, t, r, b] = rim(it).map((q) => q * g)
     const coat = coatOf(this.yearOf(i))
     gpu.mat(x + (r - l) / 2, y + (b - t) / 2, w + l + r, h + t + b, [x - (x + (r - l) / 2), y - (y + (b - t) / 2), w, h],
-      this.paint(coat.box === 'white' ? coat.lid : coat.box), this.paint(coat.lid === 'white' ? coat.band : coat.lid), KIND[holder(it)], g, v[p + 5] * held * this.fadeIn.x, 1 - 0.86 * this.alone, w >= h)
+      this.paint(coat.box === 'white' ? coat.lid : coat.box), this.paint(coat.lid === 'white' ? coat.band : coat.lid), KIND[holder(it)], g, v[p + 5] * held * this.fadeIn.x * (1 - this.bare), dim * (1 - 0.14 * this.dusk - 0.4 * this.alone), w >= h)
   }
   private paints = new Map<string, [number, number, number]>()
   private paint(k: keyof typeof INK) { let c = this.paints.get(k); if (!c) this.paints.set(k, (c = rgb(INK[k]))); return c }

@@ -48,6 +48,7 @@ export function App() {
   const strip = useRef<StripHandle | null>(null)
   const words = useRef<Labels | null>(null)
   const tags = useRef<TagsHandle | null>(null)
+  const edges = useRef<HTMLDivElement>(null)
   const written = useRef<TapeLabelHandle | null>(null)
   const asked = useRef(-1)
   const cat = shown.value!
@@ -93,6 +94,11 @@ export function App() {
       lab.draw(f, space)
       strip.current?.draw(f)
       written.current?.draw(f)
+      // The words change color as the light goes, not before or after.
+      stage.current!.parentElement!.toggleAttribute('data-dusk', space.dusk > 0.5)
+      const [left, right] = space.more
+      edges.current?.classList.toggle('left', left)
+      edges.current?.classList.toggle('right', right)
       // What's being said is written along the bottom of the picture itself.
       if (f.open >= 0) document.documentElement.style.setProperty('--said', `${Math.max(16, innerHeight - f.openRect[1] - f.openRect[3] / 2 + 14).toFixed(0)}px`)
     }
@@ -188,6 +194,10 @@ export function App() {
       {tab.value === 'people' && <People cat={cat} />}
       {tab.value === 'age' && <SameAge cat={cat} />}
       <OpenBar cat={cat} />
+      <div class="edges" ref={edges} inert={level.value < 1 || level.value > 3}>
+        <button class="earlier" aria-label="Earlier" onClick={() => live.space!.page(-1)}><Icon.Left /></button>
+        <button class="later" aria-label="Later" onClick={() => live.space!.page(1)}><Icon.Right /></button>
+      </div>
       <Strip cat={cat} handle={strip} />
       {searching.value && <SearchBox cat={cat} />}
       {panel.value === 'info' && i && <InfoPanel key={i.id} cat={cat} it={i} n={o} />}
