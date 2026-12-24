@@ -1,0 +1,31 @@
+# Family media never goes in git: originals, or anything made from them
+/library/
+/media/
+*.jpg
+*.JPG
+*.jpeg
+*.png
+*.webp
+*.avif
+*.heic
+*.mp4
+*.mov
+*.m4a
+*.wav
+*.mp3
+*.xlsx
+*.sqlite*
+*.db
+# Derived text about the family (captions, transcripts, names, dates)
+*.catalog.json
+*.vtt
+*.srt
+
+node_modules/
+dist/
+.venv/
+__pycache__/
+.build/
+.env*
+.context/
+.DS_Store
