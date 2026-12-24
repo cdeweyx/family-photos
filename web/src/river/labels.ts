@@ -42,7 +42,9 @@ export class Labels {
       if (this.n - p.born < 10) more = true
       const y = l.kind === 'gap' ? l.y : l.y + (space.W < 700 ? 8 : 14)
       p.el.style.transform = `translate3d(${l.x.toFixed(1)}px,${y.toFixed(1)}px,0)`
-      p.el.style.opacity = (l.alpha * (space.reduced ? 1 : clamp((this.n - p.born + 1) / 10, 0, 1))).toFixed(3)
+      // Half a title looks broken, so a name waits until most of its picture is on the screen.
+      const seen = l.kind === 'moment' && l.x1 > space.W ? clamp(((space.W - l.x) / Math.max(1, l.x1 - l.x) - 0.45) * 5, 0, 1) : 1
+      p.el.style.opacity = (l.alpha * seen * (space.reduced ? 1 : clamp((this.n - p.born + 1) / 10, 0, 1))).toFixed(3)
       if (l.kind === 'gap') p.el.classList.toggle('tight', l.x1 < 112)
       // In steps, since every new width means drawing the words again.
       const wide = l.kind === 'gap' ? `${Math.max(56, Math.floor((l.x1 - 16) / 12) * 12)}px` : l.kind === 'moment' ? `${Math.max(space.W < 700 ? 96 : 150, Math.min(420, Math.floor((l.x1 - l.x) / 12) * 12))}px` : ''
