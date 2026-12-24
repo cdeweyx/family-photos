@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Catalog } from '../core/types.ts'
 import { mediaUrl } from '../core/catalog.ts'
-import { say } from '../core/time.ts'
 import { clamp, smooth } from '../core/spring.ts'
+import { titleOf, when } from './groups.ts'
 import { clothOf } from '../core/look.ts'
 import type { Space, Frame } from './space.ts'
 import { live } from './store.ts'
@@ -42,7 +42,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         const mid = (a + b) / 2
         for (const c of years.current!.children as Iterable<HTMLElement>) c.classList.toggle('here', mid >= +c.dataset.a! && mid < +c.dataset.b!)
         if (down.current) root.current!.setAttribute('aria-valuenow', String(Math.round(((f.window[0] + f.window[1]) / 2) * 100)))
-        root.current!.setAttribute('aria-valuetext', say(cat.items[f.center].d.split('T')[0], cat.items[f.center].conf))
+        root.current!.setAttribute('aria-valuetext', when(titleOf(cat, cat.items[f.center], f.center), cat.items[f.center].d, cat.items[f.center].conf))
       },
     }
   }, [cat])
@@ -91,7 +91,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
       <div class="strip-window" ref={win} />
       <div class="strip-years" ref={years}>{marks.map((m) => { const c = clothOf(m.id); return <span key={m.id + m.x} class={m.w < Math.max(40, m.label.length * 7.5) ? 'slim' : ''} data-a={m.x} data-b={m.x + m.w} style={{ transform: `translateX(${m.x.toFixed(1)}px)`, width: `${m.w.toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil }}><i>{/^\d{4}$/.test(m.label) ? (m.w > 37 ? m.label : m.w > 15 ? m.label.slice(2) : '') : m.w > 44 ? m.label : ''}</i></span> })}</div>
       <div class={'strip-bubble' + (it ? ' on' : '')} ref={bubble}>
-        {it && <div><img src={mediaUrl(it, 's')} alt="" style={it.rot ? { transform: `rotate(${it.rot}deg)` } : undefined} /><b>{say(it.d.split('T')[0], it.conf)}</b></div>}
+        {it && <div><img src={mediaUrl(it, 's')} alt="" style={it.rot ? { transform: `rotate(${it.rot}deg)` } : undefined} /><b>{when(titleOf(cat, it, cat.items.indexOf(it)), it.d, it.conf)}</b></div>}
       </div>
     </div>
   )

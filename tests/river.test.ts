@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Catalog, Item, Moment } from '../web/src/core/types.ts'
 import { close, everything, moments, single, years } from '../web/src/river/layout.ts'
 import { bound } from '../web/src/river/binding.ts'
-import { ageless, filed, tellsAge, timeline } from '../web/src/river/groups.ts'
+import { ageless, filed, tellsAge, timeline, when } from '../web/src/river/groups.ts'
 import { applyEdits, spanOf } from '../shared/apply.ts'
 import { buildIndex, find } from '../web/src/river/find.ts'
 import { Spring } from '../web/src/core/spring.ts'
@@ -234,6 +234,10 @@ describe('ages', () => {
     expect(ageless('Birthday number 36')).toBe('Birthday')
     expect(ageless('Six candles on the cake')).toBe('Candles on the cake')
     expect(ageless('First day of school')).toBe('First day of school')
+  })
+  it('nor a birth date, from the day of the party', () => {
+    expect(when("Sam's birthday", '1984-05-06', 4)).toBe('1984')
+    expect(when('A walk in the woods', '1984-05-06', 4)).toBe('May 6, 1984')
   })
   it('and words that give one away are left out', () => {
     for (const w of ['She turns 4 years old', "Sam's fourth birthday", 'Today is his birthday, March the 3rd', 'a two-year-old']) expect(tellsAge(w)).toBe(true)

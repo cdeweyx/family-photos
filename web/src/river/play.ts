@@ -1,8 +1,7 @@
 // Sit back and it plays: one picture, a breath, then on through the years. Films run with their sound.
 import { signal } from '@preact/signals'
 import { clamp } from '../core/spring.ts'
-import { say } from '../core/time.ts'
-import { titleOf } from './groups.ts'
+import { titleOf, when } from './groups.ts'
 import { PHOTO, type Space } from './space.ts'
 import { cat, chrome, live, narrowed, searching } from './store.ts'
 
@@ -147,7 +146,7 @@ async function to(n: number, first = false) {
   }
   await wait(near ? 1100 : 1500)
   if (mine !== turn) return
-  set({ title: titleOf(s.cat, it, i), date: say(it.d.split('T')[0], it.conf), left: edgeOf(s) })
+  set({ title: titleOf(s.cat, it, i), date: when(titleOf(s.cat, it, i), it.d, it.conf), left: edgeOf(s) })
   s.push(1)
   window.setTimeout(() => { if (mine === turn && show.value && !show.value.paused) show.value = NOTHING }, 5200)
   await wait(it.k === 's' ? clamp(it.b! - from, 5, FILM) * 1000 : HOLD)
