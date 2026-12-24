@@ -358,7 +358,7 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .same figure img { width: 132px; height: 132px; border-radius: 50%; object-fit: cover; display: block; }
 .same figcaption { margin-top: 8px; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .same > div { margin-left: 16px; }
-.same h2 { margin-bottom: 2px !important; }
+.same h2 { margin-bottom: 2px !important; font-size: 22px !important; }
 .same p { color: var(--ink-2); font-size: 15px; }
 .same .yes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
 .same .yes button { min-height: 38px; padding: 0 14px; border-radius: 0; font-size: 15px; font-weight: 500; }
@@ -421,7 +421,7 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .label.tip span { color: rgb(255 255 255 / 0.88); }
 
 /* There's more this way. */
-.edges button { position: fixed; z-index: 2; top: calc(50% - 44px); width: 38px; height: 92px; display: grid; place-items: center; background: var(--navy); color: #fff; opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s, scale 0.12s; }
+.edges button { position: fixed; z-index: 2; top: 104px; width: 38px; height: 92px; display: grid; place-items: center; background: var(--navy); color: #fff; opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s, scale 0.12s; }
 .edges .earlier { left: 0; }
 .edges .later { right: 0; }
 .edges.left .earlier, .edges.right .later { opacity: 1; visibility: visible; transition: opacity 0.25s, scale 0.12s; }
@@ -450,8 +450,8 @@ section.age.empty h2 { color: var(--ink); font-size: 24px; letter-spacing: -0.02
 .beside.on { opacity: 1; pointer-events: auto; transition: opacity 0.45s 0.08s; }
 .quiet .beside, .inside .beside { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
 .beside .count { font-size: 17px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.beside h1 { font: 850 clamp(38px, 3.5vw, 62px)/0.98 Anybody, sans-serif; font-variation-settings: 'wdth' 82; letter-spacing: -0.02em; text-wrap: pretty; margin-top: 8px; }
-.beside h1.long-title { font-size: clamp(31px, 2.8vw, 50px); }
+.beside h1 { font: 850 clamp(29px, 2.5vw, 46px)/1.02 Anybody, sans-serif; font-variation-settings: 'wdth' 82; letter-spacing: -0.02em; text-wrap: pretty; margin-top: 8px; }
+.beside h1.long-title { font-size: clamp(26px, 2.2vw, 40px); }
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 14px; font-size: 18px; }
 /* A date somebody stamped or wrote is certain. A worked-out one is in pencil. */
 .date { font-weight: 600; font-size: 20px; text-align: left; border-bottom: 2px dashed rgb(255 255 255 / 0.55); padding-bottom: 1px; }
@@ -547,7 +547,8 @@ section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 var
 .ages b { line-height: 14px; }
 @media (max-width: 759px) {
   section.age canvas { clip-path: inset(96px 0 var(--under, 192px) 0); }
-  .age-now h2 { font-size: 26px; white-space: nowrap; }
+  .age-now h2 { font-size: 21px; white-space: nowrap; }
+  .age-now { gap: 10px; }
   .dial { margin-left: 74px; }
   .ticks b, .ages b { left: -74px; width: 66px; font-size: 13px; }
   .age-foot { bottom: 14px; row-gap: 10px; }
@@ -626,3 +627,9 @@ section.age canvas { -webkit-mask: none; mask: none; clip-path: inset(76px 0 var
 .do button:not(.main) small { display: none; }
 .do button:not(.main) > svg { grid-row: 1; }
 .do button:not(.main) b { align-self: center; }
+@media (max-width: 699px) {
+  .grow { padding: 0 13px 0 8px; font-size: 16px; gap: 4px; }
+  /* A phone has no room for the shelf of years under an open picture. It's one step back. */
+  .opened .strip { opacity: 0 !important; pointer-events: none; }
+  .beside { padding-bottom: 14px; }
+}

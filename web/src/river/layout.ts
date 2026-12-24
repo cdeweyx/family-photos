@@ -168,6 +168,8 @@ export function thread(items: Item[], groups: Group[], s: Stage): Layout & { sli
   return { ...out, unit: each / 2, width: x, slivers }
 }
 
+/** Small ones stand two high beside a large one: any smaller and you can't tell who's in them. */
+const ROWS = 2
 export interface Lane { key: string; label: string; sub?: string; groups: Group[] }
 export interface LaneBox { key: string; label: string; sub?: string; /** Top of its first row, from the middle of the stage. */ y: number; h: number }
 export interface LaneMark { label: string; x: number; y: number }
@@ -180,7 +182,7 @@ export function lanes(items: Item[], list: Lane[], s: Stage): { layout: Layout; 
   const room = s.w - s.pad * 2 - side
   const gap = small ? 8 : 16
   const full = small ? (room - gap * 2) / 3 : Math.max(96, Math.min(168, s.h / 5))
-  const cell = full / 3
+  const cell = full / ROWS
   const head = small ? 34 : 0, foot = 31, between = small ? 26 : 30
   const out = blank(items.length)
   const boxes: LaneBox[] = []
@@ -195,12 +197,12 @@ export function lanes(items: Item[], list: Lane[], s: Stage): { layout: Layout; 
     // A year or two too many: everyone makes a little room, so nobody ends up alone on a second row.
     const fits = (room - (years.length - 1) * gap) / years.length
     const lead = !small && fits < full && fits >= full * 0.62 ? fits : full
-    // Spare room on the shelf goes to the fullest years, a column of three at a time.
+    // Spare room on the shelf goes to the fullest years, a column of two at a time.
     const extra = years.map(() => 0)
     let spare = room - years.length * lead - (years.length - 1) * gap
     while (!small && spare >= cell) {
       let best = -1, need = 2
-      years.forEach((v, n) => { const left = (v.list.length - 1 - extra[n] * 3) / (extra[n] + 1); if (left >= need) { need = left; best = n } })
+      years.forEach((v, n) => { const left = (v.list.length - 1 - extra[n] * ROWS) / (extra[n] + 1); if (left >= need) { need = left; best = n } })
       if (best < 0) break
       extra[best]++
       spare -= cell
@@ -211,11 +213,11 @@ export function lanes(items: Item[], list: Lane[], s: Stage): { layout: Layout; 
       if (x > side && x + w > side + room + 1) { x = side; y += lead + foot + 6 }
       const top = v.list.reduce((a, b) => (of(b) > of(a) ? b : a))
       const rest = v.list.filter((i) => i !== top)
-      const shown = new Set(spread(rest, extra[n] * 3, of))
+      const shown = new Set(spread(rest, extra[n] * ROWS, of))
       let k = 0
       for (const i of rest) {
         if (!shown.has(i)) { put(out, i, x + lead / 2, y + lead / 2, lead * 0.5, lead * 0.5, 0); continue }
-        const col = Math.floor(k / 3), row = k % 3
+        const col = Math.floor(k / ROWS), row = k % ROWS
         put(out, i, x + lead + (col + 0.5) * cell + 1, y + (row + 0.5) * cell, cell - 2, cell - 2)
         k++
       }

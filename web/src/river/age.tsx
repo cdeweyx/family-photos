@@ -207,7 +207,7 @@ function Pair({ cat, pair, people, pick }: { cat: Catalog; pair: Side[]; people:
         })}
         <div class="age-now">
           <h2 aria-live="polite">{yearsOld(shown.age)}</h2>
-          <button class="grow" onClick={() => grow(!growing)}>{growing ? <Icon.Pause /> : <Icon.Play />}{growing ? 'Pause' : <><span class="long">Watch them grow up</span><span class="short">Grow up</span></>}</button>
+          <button class="grow" onClick={() => grow(!growing)}>{growing ? <Icon.Pause /> : <Icon.Play />}{growing ? 'Pause' : <><span class="long">Watch them grow up</span><span class="short">Watch them grow</span></>}</button>
         </div>
         <div class="dial" ref={dial} role="slider" tabIndex={0} aria-label="Age" aria-valuemin={Math.floor(lo)} aria-valuemax={Math.ceil(hi)} aria-valuenow={both}
           onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); down.current = true; to(e) }}

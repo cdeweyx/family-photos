@@ -61,7 +61,7 @@ export function Show() {
       {said.value && <p class="show-said">{said.value}</p>}
       <div class={'veil' + (now.dark ? ' on' : '')} />
       <Card year={now.year} />
-      <div class="show-keys">
+      <div class="show-keys" style={innerWidth < 700 || w.left > 330 ? undefined : { right: `${Math.max(40, w.left + 24)}px` }}>
         <button aria-label="Back one" onClick={() => next(-1)}><Icon.Back /></button>
         <button aria-label={now.paused ? 'Keep playing' : 'Pause'} onClick={pause}>{now.paused ? <Icon.Play /> : <Icon.Pause />}</button>
         <button class="flip" aria-label="Next" onClick={() => next(1)}><Icon.Back /></button>
