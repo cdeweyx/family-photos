@@ -150,11 +150,11 @@ export function thread(items: Item[], groups: Group[], s: Stage): Layout & { sli
   const small = s.w < 700
   const room = s.w - s.pad * 2
   const gaps = groups.map((g, k) => (!k ? 0 : g.band === groups[k - 1].band ? 0 : (small ? 3 : 8) + (g.gap ? (small ? 6 : 34) * g.gap.wide : 0)))
-  // Busy years are wider, but every year has room for its name.
+  // Busy years are wider, but every year has room for its name. On a phone there's only just room, so they're all alike.
   const many = new Map<string, number>()
   for (const g of groups) many.set(g.band, (many.get(g.band) ?? 0) + Math.pow(g.items.length, 0.45))
   const all = [...many.values()].reduce((a, v) => a + v, 0)
-  const size = groups.map((g) => { const b = many.get(g.band)!; return (Math.pow(g.items.length, 0.45) / b) * (0.62 / many.size + (0.38 * b) / all) })
+  const size = groups.map((g) => { const b = many.get(g.band)!; return (Math.pow(g.items.length, 0.45) / b) * (small ? 1 / many.size : 0.62 / many.size + (0.38 * b) / all) })
   const each = (room - gaps.reduce((a, g) => a + g, 0)) / Math.max(1, size.reduce((a, g) => a + g, 0))
   const slivers: { hero: number; x: number; w: number }[] = []
   let x = 0
@@ -433,15 +433,13 @@ export function single(items: Item[], groups: Group[], s: Stage & { fullW: numbe
   let band = '', x = 0
   groups.forEach((grp, n) => {
     for (const i of grp.items) {
-      // The holder runs off the edges a little, so the picture gets the room.
-      const a = items[i].w / items[i].h, r = s.w < 700 ? [0, 0, 0, 0] : rim(items[i]), g = Math.sqrt(aspect(items[i]))
-      // A deep bottom edge, like a tape's, would sit under the shelf of years.
+      const a = items[i].w / items[i].h
       // On a phone a film's controls go under its name, so the film gives up that much.
       const less = s.w < 700 && items[i].k === 's' ? 70 : 0, fullH = s.fullH - less
-      const h = Math.min(fullH, s.fullW / a, (fullH * 1.08) / (1 + (r[1] + r[3]) * g), (s.w < 700 ? s.w : s.fullW + 70) / (a + (r[0] + r[2]) * g))
+      const h = Math.min(fullH, s.fullW / a)
       if (grp.band !== band) out.boxes!.push({ text: yearOfBand(grp.band), x: x - s.w * 0.4, w: 60, lid: -s.h / 2, y: -s.h / 2 + 20, h: s.h - 20, cap: 20, pad: 8, num: 20 })
       band = grp.band
-      put(out, i, x + s.w / 2, s.top - less / 2 - ((r[3] - r[1]) / 2) * g * h, h * a, h)
+      put(out, i, x + s.w / 2, s.top - less / 2, h * a, h)
       x += step
     }
     out.words!.set([out.rect[grp.items[0] * 4] - s.w / 2, s.h / 2, s.w], n * 3)

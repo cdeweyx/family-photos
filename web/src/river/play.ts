@@ -8,8 +8,8 @@ import { asking, cat, chrome, live, narrowed, muted, panel, searching, tab, tell
 import { hear, hold, hush, lengthOf } from './voice.ts'
 import { openTab } from './views.ts'
 
-export const show = signal<{ paused: boolean; dark: boolean; title: string; date: string; story: string; year: string } | null>(null)
-const NOTHING = { paused: false, dark: false, title: '', date: '', story: '', year: '' }
+export const show = signal<{ paused: boolean; dark: boolean; title: string; date: string; story: string; year: string; left: number } | null>(null)
+const NOTHING = { paused: false, dark: false, title: '', date: '', story: '', year: '', left: 0 }
 
 const HOLD = 6200
 const FILM = 15
@@ -113,6 +113,9 @@ const wait = (ms: number) => new Promise<void>((ok) => {
 })
 const set = (x: Partial<NonNullable<typeof show.value>>) => { show.value = { ...NOTHING, ...x, paused: show.value?.paused ?? false } }
 
+/** Where the picture starts on the left, so the words sit inside it or beside it and never across its edge. */
+const edgeOf = (s: Space) => Math.round((s.W - s.widthAlone(s.pin.i)) / 2)
+
 /** Films begin at their best frame, or a little before it when there'd be nothing left to see. */
 const starts = (it: Space['items'][number]) => it.k === 's' ? Math.min(it.pt ?? it.a!, Math.max(it.a!, it.b! - FILM)) : 0
 
@@ -153,7 +156,7 @@ async function to(n: number, first = false) {
   }
   await wait(near ? 1100 : 1500)
   if (mine !== turn) return
-  set({ title: titleOf(s.cat, it, i), date: say(it.d.split('T')[0], it.conf), story: it.story ?? '' })
+  set({ title: titleOf(s.cat, it, i), date: say(it.d.split('T')[0], it.conf), story: it.story ?? '', left: edgeOf(s) })
   s.push(1)
   if (it.voices?.length && !muted.value) {
     // Someone told this one out loud, so let them finish.
@@ -164,7 +167,7 @@ async function to(n: number, first = false) {
     if (mine !== turn) return
     return void to(at + 1)
   }
-  if (it.k === 's' && !it.story) window.setTimeout(() => { if (mine === turn && show.value && !show.value.paused) show.value = NOTHING }, 5200)
+  if (!it.story) window.setTimeout(() => { if (mine === turn && show.value && !show.value.paused) show.value = NOTHING }, 5200)
   await wait(it.k === 's' ? clamp(it.b! - from, 5, FILM) * 1000 : HOLD + Math.min(9000, (it.story?.length ?? 0) * 55))
   if (mine !== turn) return
   void to(at + 1)

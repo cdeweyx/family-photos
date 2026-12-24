@@ -207,14 +207,14 @@ function Pair({ cat, pair, people, pick }: { cat: Catalog; pair: Side[]; people:
         })}
         <div class="age-now">
           <h2 aria-live="polite">{yearsOld(shown.age)}</h2>
-          <button class="grow" onClick={() => grow(!growing)}>{growing ? <Icon.Pause /> : <Icon.Play />}{growing ? 'Pause' : <><span class="long">Watch them grow up</span><span class="short">Watch</span></>}</button>
+          <button class="grow" onClick={() => grow(!growing)}>{growing ? <Icon.Pause /> : <Icon.Play />}{growing ? 'Pause' : <><span class="long">Watch them grow up</span><span class="short">Grow up</span></>}</button>
         </div>
         <div class="dial" ref={dial} role="slider" tabIndex={0} aria-label="Age" aria-valuemin={Math.floor(lo)} aria-valuemax={Math.ceil(hi)} aria-valuenow={both}
           onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); down.current = true; to(e) }}
           onPointerMove={(e) => down.current && to(e)} onPointerUp={() => (down.current = false)} onPointerCancel={() => (down.current = false)}>
-          {pair.map((s, k) => <div class={'ticks row' + k} key={k}>{s.all.filter((x) => x.age >= lo && x.age <= hi).map((x) => <i key={x.face.id} style={{ left: `${((x.age - lo) / Math.max(0.01, hi - lo)) * 100}%`, background: '#' + x.item.c }} />)}</div>)}
+          {pair.map((s, k) => <div class={'ticks row' + k} key={k}><b aria-hidden="true">{nameOf(s.p)}</b>{s.all.filter((x) => x.age >= lo && x.age <= hi).map((x) => <i key={x.face.id} style={{ left: `${((x.age - lo) / Math.max(0.01, hi - lo)) * 100}%`, background: '#' + x.item.c }} />)}</div>)}
           <div class="knob" ref={knob} />
-          <div class="ages">{Array.from({ length: Math.floor(hi) - Math.ceil(lo) + 1 }, (_, i) => Math.ceil(lo) + i).map((n) => <span key={n} style={{ left: `${((n - lo) / Math.max(0.01, hi - lo)) * 100}%` }}>{n}</span>)}</div>
+          <div class="ages"><b aria-hidden="true">Age</b>{Array.from({ length: Math.floor(hi) - Math.ceil(lo) + 1 }, (_, i) => Math.ceil(lo) + i).map((n) => <span key={n} style={{ left: `${((n - lo) / Math.max(0.01, hi - lo)) * 100}%` }}>{n}</span>)}</div>
         </div>
         {pair.some((s) => !s.p.born) && <p class="age-note">Ages are a best guess until you add birthdays.</p>}
       </div>

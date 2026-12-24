@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { Catalog, Item } from '../core/types.ts'
 import { readDate } from '../core/read-date.ts'
-import { clock, say } from '../core/time.ts'
+import { clock, say, tapeName } from '../core/time.ts'
 import { live, panel, said, save, tell } from './store.ts'
 import { linesFor, type Line } from './said.ts'
 import { titleOf } from './openbar.tsx'
@@ -59,7 +59,7 @@ export function InfoPanel({ cat, it, n }: { cat: Catalog; it: Item; n: number })
       <details>
         <summary>Where the file is</summary>
         <p class="path">{it.src}</p>
-        {it.k === 's' && <p class="how">{clock(it.a!)} to {clock(it.b!)} on the tape</p>}
+        {it.k === 's' && <p class="how">{clock(it.a!)} to {clock(it.b!)} on {tapeName(it.src) ? `the tape marked “${tapeName(it.src)}”` : 'the tape'}</p>}
         <button class="textual" onClick={async () => { if (await save({ type: 'hide', item: it.id, hidden: true })) tell('Hidden. The original file is untouched.', () => void save({ type: 'hide', item: it.id, hidden: false })) }}>Hide this from the timeline</button>
       </details>
     </aside>

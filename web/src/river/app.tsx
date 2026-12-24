@@ -21,7 +21,6 @@ import { why } from './find.ts'
 import { Telling } from './tell.tsx'
 import { hush } from './voice.ts'
 import { Tags, type TagsHandle } from './tags.tsx'
-import { TapeLabel, type TapeLabelHandle } from './tapelabel.tsx'
 import { next, pause, play, show, stop as stopShow } from './play.ts'
 import { listenIn } from './said.ts'
 import { People } from './people.tsx'
@@ -49,7 +48,6 @@ export function App() {
   const words = useRef<Labels | null>(null)
   const tags = useRef<TagsHandle | null>(null)
   const edges = useRef<HTMLDivElement>(null)
-  const written = useRef<TapeLabelHandle | null>(null)
   const asked = useRef(-1)
   const cat = shown.value!
 
@@ -93,7 +91,6 @@ export function App() {
       contents.current?.draw(f, shelf.hits)
       lab.draw(f, space)
       strip.current?.draw(f)
-      written.current?.draw(f)
       // The words change color as the light goes, not before or after.
       stage.current!.parentElement!.toggleAttribute('data-dusk', space.dusk > 0.5)
       const [left, right] = space.more
@@ -169,12 +166,11 @@ export function App() {
   const i = o >= 0 ? cat.items[o] : null
   const quiet = !chrome.value || intro.value
   return (
-    <div class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', panel.value && 'paneled', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && (tab.value === 'places' || tab.value === 'traditions') && 'shelves', searching.value && 'searching', tab.value].filter(Boolean).join(' ')}>
+    <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', panel.value && 'paneled', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && (tab.value === 'places' || tab.value === 'traditions') && 'shelves', searching.value && 'searching', tab.value].filter(Boolean).join(' ')}>
       <div class="stage" ref={stage} inert={tab.value === 'people' || tab.value === 'age'} role="application" tabIndex={0} aria-label="The timeline. Arrow keys move through time, up and down move closer and farther, Escape goes back out.">
         <canvas ref={canvas} />
         <canvas ref={front} class="front" aria-hidden="true" />
         <div class="labels" ref={labels} aria-hidden="true" />
-        <TapeLabel cat={cat} handle={written} />
       </div>
       <Contents cat={cat} handle={contents} />
       <div class="shade" aria-hidden="true" />
@@ -208,7 +204,7 @@ export function App() {
       <Intro />
       {toast.value && <div class="toast" role="status">{toast.value.text}{toast.value.undo && <button onClick={() => { toast.value?.undo?.(); toast.value = null }}>Undo</button>}</div>}
       <div class="sr" aria-live="polite">{i ? [titleOf(cat, i, o), say(i.d, i.conf)].filter(Boolean).join(', ') : ''}</div>
-    </div>
+    </main>
   )
 }
 

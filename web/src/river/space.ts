@@ -10,7 +10,7 @@ import { INK, coatOf, rgb } from '../core/palette.ts'
 
 export const PHOTO = 4
 // The room: a pale blue wall behind the shelves, a cool white table once a box is open. For one picture the lights go down, and all the way down when it's left alone.
-const WALL = rgb('#a9cddc'), TABLE = rgb('#e9f0f3'), ROOM = rgb('#131a3c'), DARK = rgb('#0a0f1d')
+const WALL = rgb('#a9cddc'), TABLE = rgb('#e9f0f3'), ROOM = rgb('#131a3c'), OPEN = rgb('#0c101f'), DARK = rgb('#08090d')
 const KIND = { slide: 0, film: 1, tape: 2, print: 3 } as const
 /** How far a box comes up when it's pointed at. */
 export const RISE = 12
@@ -269,8 +269,6 @@ export class Space {
     }
     this.photo = this.layouts[PHOTO].rect.slice()
     this.order = Int32Array.from(this.groups.flatMap((g) => g.items))
-    this.lean = new Float32Array(this.items.length)
-    for (const i of this.order) { const r = rim(this.items[i]), w = this.layouts[PHOTO].rect[i * 4 + 2], h = this.layouts[PHOTO].rect[i * 4 + 3]; this.lean[i] = small && this.W < 700 ? 0 : ((r[0] - r[2]) / 2) * Math.sqrt(w * h) }
     this.groupOf.fill(-1)
     this.groups.forEach((g, k) => g.items.forEach((i) => (this.groupOf[i] = k)))
     this.bandStart = []
@@ -435,10 +433,13 @@ export class Space {
       photo[o + 3] = h * f
     }
   }
+  /** How wide a picture is once it has the whole room. */
+  widthAlone(i: number) {
+    const b = this.layouts[PHOTO].rect, w = b[i * 4 + 2], h = b[i * 4 + 3], pad = this.W < 700 ? 0 : 22
+    return w * Math.max(1, Math.min((this.H - pad * 2) / h, (this.W - pad * 2) / w))
+  }
   /** How far an open picture sits left of the middle, to leave room for its words. */
   private sh = 0
-  /** How far each picture sits off the middle of what it came in, so it's the whole thing that's centered. */
-  private lean = new Float32Array(0)
   /** Works out every tile's place for this instant. */
   place() {
     const z = this.z.x
@@ -460,7 +461,7 @@ export class Space {
       const i = this.pin.i
       const px = r[i * 4] + this.pin.lx * r[i * 4 + 2], py = r[i * 4 + 1] + this.pin.ly * r[i * 4 + 3]
       for (const j of this.order) {
-        cur[j * 4] = this.sx.x + this.sh + this.lean[i] * this.chrome.x + (r[j * 4] - px) * s
+        cur[j * 4] = this.sx.x + this.sh + (r[j * 4] - px) * s
         cur[j * 4 + 1] = midY + py + offY + (r[j * 4 + 1] - py) * s
         cur[j * 4 + 2] = r[j * 4 + 2] * s
         cur[j * 4 + 3] = r[j * 4 + 3] * s
@@ -483,11 +484,10 @@ export class Space {
     const sx = this.zooming ? clamp(this.sx.x, -W, W * 2) : W / 2
     const pa = ca + sx, pb = cb + sx
     const sh = (this.sh = -aside * smooth(PHOTO - 1, PHOTO, z))
-    const lean = this.chrome.x * smooth(PHOTO - 1, PHOTO, z)
     this.see = { sx, pa, pb, fa, fb }
     for (const j of this.order) {
       const o = j * 4
-      cur[o] = sx + sh + this.lean[j] * lean + (ra[o] - pa) * fa + (u > 0 ? (rb[o] - pb) * fb : 0)
+      cur[o] = sx + sh + (ra[o] - pa) * fa + (u > 0 ? (rb[o] - pb) * fb : 0)
       cur[o + 1] = midY + offY + ra[o + 1] * fa + rb[o + 1] * fb
       cur[o + 2] = ra[o + 2] * fa + rb[o + 2] * fb
       cur[o + 3] = ra[o + 3] * fa + rb[o + 3] * fb
@@ -1307,11 +1307,11 @@ export class Space {
   get dusk() { return Math.max(this.night.x, smooth(PHOTO - 0.85, PHOTO - 0.1, this.z.x)) }
   /** Loose pictures on shelves glow better in the dark, so places and traditions have the lights down too. */
   night = new Spring(0, 0.45)
-  /** How far what a picture came in has fallen away: when it's alone, and on a phone as soon as it's open. */
-  private get bare() { return Math.max(this.alone, this.W < 700 ? smooth(PHOTO - 0.6, PHOTO, this.z.x) : 0) }
+  /** How far a picture is out of what it came in. Opening one takes it out of its mount, so nothing shares the light with it. */
+  private get bare() { return smooth(PHOTO - 0.75, PHOTO - 0.12, this.z.x) }
   private shade(): [number, number, number] {
     const inn = smooth(0, 0.9, this.z.x), dark = Math.max(this.alone, 1 - this.fadeIn.x)
-    const f = (k: number) => lerp(lerp(lerp(WALL[k], TABLE[k], inn), ROOM[k], this.dusk), DARK[k], dark)
+    const f = (k: number) => lerp(lerp(lerp(WALL[k], TABLE[k], inn), lerp(ROOM[k], OPEN[k], smooth(PHOTO - 0.85, PHOTO - 0.1, this.z.x)), this.dusk), DARK[k], dark)
     return [f(0), f(1), f(2)]
   }
   /** The card, shell or paper a picture came in, in its year's color. */
@@ -1538,7 +1538,7 @@ export class Space {
   /** How round the corners of its window are. */
   private corner(i: number, w: number, h: number) {
     const k = holder(this.items[i])
-    return Math.sqrt(w * h) * (k === 'slide' ? 0.022 : k === 'film' ? 0.026 : k === 'tape' ? 0.01 : 0)
+    return Math.sqrt(w * h) * (k === 'slide' ? 0.022 : k === 'film' ? 0.026 : k === 'tape' ? 0.01 : 0) * (1 - 0.6 * this.bare)
   }
   private drawOpen(i: number, now: number, pts: Float32Array, vn: number) {
     const { gpu, full } = this
