@@ -1,5 +1,5 @@
-// The words on the ledge, and every open cover once you're inside. The shut books are real things in the room (books.ts); this is a flat canvas over the pictures.
-import { INKED, album, type Body } from './material.ts'
+// Every open cover once you're inside. The shut books are real things in the room (books.ts); this is a flat canvas over the pictures.
+import { album, type Body } from './material.ts'
 import { smooth } from '../core/spring.ts'
 import type { Frame, Space } from './space.ts'
 
@@ -9,7 +9,6 @@ export class Shelf {
   private c: CanvasRenderingContext2D
   private el: HTMLCanvasElement
   private clean = true
-  private ledge = 0
   /** Where each book is on screen, front and all, for pointing at. */
   hits: Face[] = []
   constructor(el: HTMLCanvasElement) {
@@ -23,8 +22,8 @@ export class Shelf {
     if (el.width !== Math.round(W * dpr) || el.height !== Math.round(H * dpr)) { el.width = Math.round(W * dpr); el.height = Math.round(H * dpr) }
     this.hits = []
     // Once one picture is open its cover is out of the way.
-    const on = v.on * (1 - smooth(3.05, 3.7, f.z)) * space.lit, air = space.air.x
-    if (on < 0.01 || (f.z < 0.9 && air > 0.8)) {
+    const on = v.on * (1 - smooth(3.05, 3.7, f.z)) * space.lit
+    if (on < 0.01 || (f.z < 0.9 && space.air.x > 0.8)) {
       if (!this.clean) c.clearRect(0, 0, el.width, el.height)
       this.clean = true
       return
@@ -32,18 +31,6 @@ export class Shelf {
     this.clean = false
     c.setTransform(dpr, 0, 0, dpr, 0, 0)
     c.clearRect(0, 0, W, H)
-    const words = v.k === 0 ? on * (1 - smooth(0.02, 0.3, v.u)) * (1 - smooth(0.05, 0.35, air)) : 0
-    if (words > 0.01) {
-      const small = W < 700, size = small ? 12.5 : 14.5, dark = space.night.x > 0.5
-      c.globalAlpha = words * 0.86
-      c.font = `450 ${size}px Hanken, sans-serif`
-      c.fillStyle = dark ? '#fff' : INKED
-      c.textBaseline = 'middle'
-      c.textAlign = 'center'
-      const y = v.y(v.a.floor ?? 0, v.a.floor ?? 0) + (small ? 38 : 45)
-      if (Math.abs(y - this.ledge) > 0.5) document.documentElement.style.setProperty('--ledge', `${(this.ledge = y).toFixed(1)}px`)
-      for (const b of v.a.boards ?? []) if (b.say && !small) c.fillText(`Nothing from ${b.say} yet`, v.x(b.x!, b.x!), y)
-    }
     c.globalAlpha = on * (v.k === 0 ? smooth(0.95, 1, v.u) : 1)
     for (const { a, b, rise } of v.boxes) {
       const m: Face = { x: v.x(a.x, b.x), w: v.size(a.w, b.w), top: v.y(a.lid, b.lid) - 8 * rise, y: v.y(a.y, b.y) - 8 * rise, h: v.size(a.h, b.h), cap: v.size(a.cap, b.cap), pad: v.size(a.pad, b.pad), num: v.size(a.num, b.num), text: a.text }

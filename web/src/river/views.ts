@@ -47,11 +47,11 @@ export function light(cat: Catalog, keep: Keep | null): number {
   s.wake()
   return n
 }
-/** Only these, bound this way: everything's in the air already, so they come down and the rest stay up. */
+/** Only these, bound this way: everything's in the air already, so they come down and the rest stay up. When most of them have no book that way, they come down by year, which has a place for every one. */
 export function bindOnly(cat: Catalog, way: Way, label: string, keep: Keep | null) {
   only = keep ? new Set(cat.items.filter((it, i) => showable(it) && keep(it, i)).map((it) => it.id)) : null
   let w = way, groups = books(cat, w)
-  if (!groups.length) groups = books(cat, (w = 'year'))
+  if (only && new Set(groups.flatMap((g) => g.items)).size < only.size * 0.6) groups = books(cat, (w = 'year'))
   live.space!.bind(groups, () => { by.value = w; narrowed.value = only ? { label, count: only.size } : null; live.space!.flock.lit = null })
 }
 

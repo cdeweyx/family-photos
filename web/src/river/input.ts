@@ -144,6 +144,7 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
       if (z > PHOTO + 0.1) return void space.back()
       if (i >= 0 && i !== space.open) return space.travel(i)
       const mouse = e.pointerType === 'mouse' && i >= 0 && space.items[i].k === 'p'
+      if (mouse && !space.wide) { lastTap = now; return space.onTapOpen() }
       if (mouse || now - lastTap < 320) {
         lastTap = 0
         space.pinchStart(e.clientX, e.clientY)

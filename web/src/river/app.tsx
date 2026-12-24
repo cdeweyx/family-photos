@@ -14,8 +14,8 @@ import { OpenBar, toggleMute, togglePlay, titleOf } from './openbar.tsx'
 import { Intro, startIntro, skipIntro } from './intro.tsx'
 import { SearchBox } from './search.tsx'
 import { InfoPanel, AboutPanel } from './panels.tsx'
-import { WAYS, current, openTab, widen } from './views.ts'
-import { HEAD, NAV, Nav, seek, up } from './nav.tsx'
+import { WAYS, current, openTab, everythingBack, widen } from './views.ts'
+import { Dock, choosing, seek, up, useGlass } from './dock.tsx'
 import { Show } from './show.tsx'
 import { why } from './find.ts'
 import { Telling } from './tell.tsx'
@@ -26,7 +26,7 @@ import { listenIn } from './said.ts'
 import { People } from './people.tsx'
 import { SameAge } from './age.tsx'
 import { say } from '../core/time.ts'
-import { asking, base, by, before, cat as shown, center, chrome, edits, hover, intro, level, live, muted, narrowed, open, panel, playing, query, scrubbing, searching, seen, tab, tell, telling, toast } from './store.ts'
+import { asking, base, by, before, cat as shown, center, chrome, edits, hover, full, intro, level, live, muted, narrowed, open, panel, playing, query, scrubbing, searching, seen, tab, tell, telling, toast } from './store.ts'
 import { NAME } from './store.ts'
 import * as Icon from './icons.tsx'
 
@@ -48,7 +48,7 @@ export function App() {
     const small = Math.min(innerWidth, innerHeight) < 700
     const space = new Space(canvas.current!, cat, { small, reduced: reduced.matches })
     live.space = space
-    space.head = HEAD
+    space.head = 22
     reduced.addEventListener('change', () => (space.reduced = reduced.matches))
     space.muted = muted.value
     const size = () => space.size(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, small ? 2.5 : 2))
@@ -67,7 +67,7 @@ export function App() {
         if (open.value >= 0 && (innerWidth >= 700 || level.value > 4.2) && !before.value && !show.value && !asking.value && !telling.value && !panel.value && !searching.value && !document.activeElement?.closest('.beside, .strip, .top') && !(HOVERS && document.querySelector('.beside:hover, .strip:hover, .top > :hover'))) chrome.value = false
       }, level.value > 4.2 ? 1300 : 5200)
     }
-    space.onAir = (on) => (up.value = on)
+    space.onAir = (on, ask) => { up.value = on; choosing.value = on && ask }
     space.onLayout = () => { strip.current?.layout(); contents.current?.layout() }
     space.onFrame = (f: Frame) => {
       const was = level.value
@@ -99,6 +99,7 @@ export function App() {
       // The search did its job once you've opened something it found.
       if (i >= 0) searching.value = false
       if (i !== asked.current) { asking.value = telling.value = false; if (!show.value) hush() }
+      if (i < 0) full.value = false
       asked.current = i
       if (i < 0 && panel.value === 'info') panel.value = null
       // The address follows the open picture, so a reload or a bookmark comes back to it.
@@ -117,7 +118,7 @@ export function App() {
     space.onPlaying = (on) => (playing.value = on)
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { capture: true, passive: true })
     space.onSilenced = () => (muted.value = true)
-    space.onTapOpen = () => { if (asking.value || telling.value) asking.value = telling.value = false; else if (space.video) togglePlay(); else chrome.value = !chrome.value }
+    space.onTapOpen = () => { if (asking.value || telling.value) asking.value = telling.value = false; else if (space.video) togglePlay(); else full.value = !full.value }
     words.current = lab
     space.onInput = () => {
       if (intro.value) skipIntro()
@@ -134,8 +135,8 @@ export function App() {
     size()
     space.show(timeline(cat), { z: 0, instant: true })
     listen(stage.current!, space, { onKey: keys })
-    const named = effect(() => { if (asking.value || telling.value || before.value) chrome.value = true })
-    const stop = effect(() => { space.chrome.to = chrome.value && !intro.value ? 1 : 0; space.wake() })
+    const named = effect(() => { if (asking.value || telling.value || panel.value) { chrome.value = true; full.value = false } })
+    const stop = effect(() => { space.chrome.to = chrome.value && !full.value && !intro.value ? 1 : 0; space.glass.alone = full.value; space.wake() })
     const rests = effect(() => { space.paused = tab.value === 'people' || tab.value === 'age'; space.wake() })
     void space.gpu.tex.microReady.then(() => {
       startIntro(space, shown.value!)
@@ -158,9 +159,10 @@ export function App() {
 
   const o = open.value
   const i = o >= 0 ? cat.items[o] : null
-  const quiet = !chrome.value || intro.value
+  const quiet = !chrome.value || full.value || intro.value
+  const more = useGlass('more')
   return (
-    <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', panel.value && 'paneled', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', `nav-${NAV}`, searching.value && 'searching', tab.value].filter(Boolean).join(' ')}>
+    <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', panel.value && 'paneled', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full', searching.value && 'searching', tab.value].filter(Boolean).join(' ')}>
       <div class="stage" ref={stage} inert={tab.value === 'people' || tab.value === 'age'} role="application" tabIndex={0} aria-label="The timeline. Arrow keys move through time, up and down move closer and farther, Escape goes back out.">
         <canvas ref={canvas} />
         <canvas ref={front} class="front" aria-hidden="true" />
@@ -171,9 +173,10 @@ export function App() {
       <div class="top">
         {(level.value >= 0.5 || tab.value !== 'time') && <button class="home-link" onClick={() => goHome(cat)} aria-label={`${NAME.value}. Every year at once`}><Mark />{NAME.value}</button>}
         <WayBack cat={cat} />
-        <button class="more" aria-label="About this archive" aria-pressed={panel.value === 'about'} onClick={() => (panel.value = panel.value === 'about' ? null : 'about')}><Icon.Dots /></button>
+        <button class="more" ref={more as never} aria-label="About this archive" aria-pressed={panel.value === 'about'} onClick={() => (panel.value = panel.value === 'about' ? null : 'about')}><Icon.Dots /></button>
       </div>
-      <Nav cat={cat} />
+      <Dock cat={cat} />
+      {full.value && o >= 0 && <Shut />}
       {tab.value === 'people' && <People cat={cat} />}
       {tab.value === 'age' && <SameAge cat={cat} />}
       <OpenBar cat={cat} />
@@ -195,16 +198,22 @@ export function App() {
   )
 }
 
+/** The way out of a picture that has the whole screen. It's always there. */
+function Shut() {
+  const ref = useGlass('main'), deep = level.value > 4.2
+  return <button class="shut" ref={ref as never} aria-label={deep ? 'Back to the whole picture' : 'Close'} onClick={() => { if (deep) live.space!.back(); else { full.value = false; chrome.value = true } }}><Icon.Close /></button>
+}
+
 /** One plain way back, always in the same place, that says where it goes. */
 function WayBack({ cat }: { cat: Catalog }) {
-  const z = level.value, t = tab.value, early = intro.value, at = open.value >= 0 ? open.value : center.value, set = narrowed.value
+  const ref = useGlass('main'), z = level.value, t = tab.value, early = intro.value, at = open.value >= 0 ? open.value : center.value, set = narrowed.value
   const s = live.space
-  if (!s || early) return null
+  if (!s || early || full.value) return null
   const page = t !== 'time', all = set ? 'All of these' : WAYS.find((w) => w.id === by.value)!.all
-  if (page) return <button class="way-back" onClick={() => goHome(cat)}><Icon.Left />All years</button>
+  if (page) return <button class="way-back" ref={ref as never} onClick={() => goHome(cat)}><Icon.Left />All years</button>
   if (z < 0.5) return null
-  if (z >= 3.75) return <button class="way-back" onClick={() => s.back()}><Icon.Left />{z > 4.2 ? 'Whole picture' : s.backTo() > 0.5 ? `Back to ${s.bookOf(at)}` : all}</button>
-  return <button class="way-back" onClick={() => s.go(s.centerItem(), 0, { remember: false })}><Icon.Left />{all}</button>
+  if (z >= 3.75) return <button class="way-back" ref={ref as never} onClick={() => s.back()}><Icon.Left />{z > 4.2 ? 'Whole picture' : s.backTo() > 0.5 ? (/\?$/.test(s.bookOf(at)) ? 'Back to the book' : `Back to ${s.bookOf(at)}`) : all}</button>
+  return <button class="way-back" ref={ref as never} onClick={() => s.go(s.centerItem(), 0, { remember: false })}><Icon.Left />{all}</button>
 }
 
 /** The name goes back to every year at once, from anywhere. */
@@ -212,6 +221,7 @@ function goHome(cat: Catalog) {
   panel.value = null
   const s = live.space!
   if (tab.value !== 'time') openTab(cat, 'time')
+  if (by.value !== 'year' || narrowed.value) everythingBack(cat)
   else if (s.z.to > 0.5) s.go(s.centerItem(), 0, { remember: false })
 }
 
@@ -236,6 +246,7 @@ function keys(e: KeyboardEvent): boolean {
     return true
   }
   if (e.key === 'Escape' && (asking.value || telling.value)) { asking.value = telling.value = false; return true }
+  if (e.key === 'Escape' && full.value && s.z.to < 4.2) { full.value = false; chrome.value = true; return true }
   if (e.key === 'Escape' && panel.value) { panel.value = null; return true }
   if (e.key === 'Escape' && up.value) { s.settle(); return true }
   if (e.key === 'Escape' && s.z.to < 0.5 && narrowed.value) { widen(shown.value!); return true }

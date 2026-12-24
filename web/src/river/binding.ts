@@ -21,15 +21,20 @@ function peoplesBooks(cat: Catalog) {
     .sort((a, b) => Number(!!b.name) - Number(!!a.name) || mine.get(b.id)!.length - mine.get(a.id)!.length)
     .slice(0, 14).map((p) => ({ key: p.id, label: nameOf(p), items: mine.get(p.id)!, ...portrait(cat, p, new Set(mine.get(p.id))) }))
 }
+/** A film's own picture is one moment of it. A face found at that moment is really in it. */
+const still = (f: Person['faces'][0], it: Item) => f.t !== undefined && it.pt !== undefined && Math.abs(f.t - it.pt) < 0.1
 /** The clearest look at someone, and how much to leave out around it so the window of their book is about them. */
-function portrait(cat: Catalog, p: Person, mine: Set<string>): { front?: string; crop?: Group['crop'] } {
-  const of = (f: Person['faces'][0]) => { const it = byId(cat, f.item); return !it || !mine.has(it.id) || it.dmg || it.k === 's' ? -1 : (f.q ?? 0) + Math.min(0.5, f.box[3] * 1.6) + (f.id === p.hero ? 0.35 : 0) + Math.max(0, it.star ?? 0) * 0.05 }
+export function portrait(cat: Catalog, p: Person, mine: Set<string>): { front?: string; crop?: Group['crop']; round?: Group['crop'] } {
+  const of = (f: Person['faces'][0]) => { const it = byId(cat, f.item); return !it || !mine.has(it.id) || it.dmg || (it.k === 's' && !still(f, it)) ? -1 : (it.k === 's' ? -0.9 : 0) + 1 + (f.q ?? 0) + Math.min(0.5, f.box[3] * 1.6) + (f.id === p.hero ? 0.35 : 0) + Math.max(0, it.star ?? 0) * 0.05 }
   const f = [...p.faces].sort((a, b) => of(b) - of(a))[0], it = f && byId(cat, f.item)
   if (!f || !it || of(f) < 0) return {}
   // A window about three faces tall, never past the edge of the picture.
   const [x, y, w, h] = f.box, tall = Math.min(1, Math.max(h * 2.7, 0.34)), wide = Math.min(1, (tall * it.h) / it.w), cx = x + w / 2, cy = y + h * 0.62
   const l = Math.min(1 - wide, Math.max(0, cx - wide / 2)), t = Math.min(1 - tall, Math.max(0, cy - tall / 2))
-  return { front: it.id, crop: [l, t, 1 - l - wide, 1 - t - tall] }
+  // For a marble: a square with the face in the middle of it, as wide as the picture allows.
+  const wideOf = it.w / it.h, side = Math.max(h * 1.45, Math.min(Math.max(h * 2.3, 0.3), 2 * Math.min(cx, 1 - cx) * wideOf, 2 * Math.min(y + h * 0.5, 1 - y - h * 0.5))), sw = Math.min(1, side / wideOf), sh = Math.min(1, side)
+  const rl = Math.min(1 - sw, Math.max(0, cx - sw / 2)), rt = Math.min(1 - sh, Math.max(0, y + h * 0.5 - sh / 2))
+  return { round: [rl, rt, 1 - rl - sw, 1 - rt - sh], front: it.id, crop: [l, t, 1 - l - wide, 1 - t - tall] }
 }
 const ids = new WeakMap<Item[], Map<string, Item>>()
 const byId = (cat: Catalog, id: string) => { let m = ids.get(cat.items); if (!m) ids.set(cat.items, (m = new Map(cat.items.map((it) => [it.id, it])))); return m.get(id) }

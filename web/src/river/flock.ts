@@ -154,7 +154,7 @@ export class Flock {
       }
       // On the way down to the page they come past you a little.
       if (home && u > 0 && u < 1 && calm) { const by = Math.sin(Math.PI * u) * (1 - up); d += by * (s.front[i] ? 150 : 30 + 210 * rnd(i, 17)); rz += by * (rnd(i, 18) - 0.5) * 0.5; ry += by * (rnd(i, 19) - 0.5) * 0.8 }
-      if (leave > 0.004 && !s.front[i]) {
+      if (leave > 0.004 && (!s.front[i] || up > 0.3)) {
         const z = Math.max(0.05, 1 - d / EYE), X = ex + (x - ex) / z - R[0], Y = ey + (y - ey) / z - R[1], a = Math.abs(X) / (R[2] + w / z / 2), b = Math.abs(Y) / (R[3] + hh / z / 2), far = Math.cbrt(a * a * a + b * b * b)
         if (far < 1.25) { const k = lerp(1, (1 + 0.2 * far) / Math.max(0.05, far), leave * (home || up > 0.3 ? 1 : 0)); x = ex + (X * k + R[0] - ex) * z; y = ey + (Y * k + R[1] - ey) * z }
       }

@@ -6,6 +6,7 @@ import { mediaUrl, videoUrl } from '../core/catalog.ts'
 import { Spring, Zoom, clamp, lerp, rubber, smooth } from '../core/spring.ts'
 import { Gpu, type Solo } from './gpu.ts'
 import { frontOf, layAll, rim, thread, type Box, type Group, type Layout } from './layout.ts'
+import { Glass } from './glass.ts'
 import { ROOM as TONE, rgb } from '../core/look.ts'
 import { Books, type Standing } from './books.ts'
 import { EXTRA, Flock } from './flock.ts'
@@ -121,6 +122,8 @@ export class Space {
   onNumber: (x: number, y: number) => number = () => -1
   /** A single tap on the picture that's already open. */
   onTapOpen: () => void = () => {}
+  /** The open picture has the whole screen already. */
+  get wide() { return this.glass.alone }
   onVideo: (el: HTMLVideoElement | null) => void = () => {}
   paused = false
   dirty = 2
@@ -222,6 +225,8 @@ export class Space {
   /** What the pictures do while the books are shut. */
   flock: Flock
   private shelf: Books
+  /** What you steer with. */
+  glass: Glass
   /** Where each book stands on its ledge right now, by its name: one that has to make room slides, and a new one comes up. */
   private stand = new Map<string, { x: number; w: number; top: number; h: number; gone: number }>()
   /** Every book as it stands right now, on the screen. */
@@ -235,7 +240,8 @@ export class Space {
   head = 10
   eye: [number, number] = [0, 0]
   private next: (() => void) | null = null
-  onAir: (up: boolean) => void = () => {}
+  /** Everything went up or is coming down, and whether someone's there to choose what comes down. */
+  onAir: (up: boolean, choosing: boolean) => void = () => {}
 
   constructor(canvas: HTMLCanvasElement, cat: Catalog, opts: { small: boolean; reduced: boolean }) {
     this.cat = cat
@@ -256,6 +262,7 @@ export class Space {
     this.lift = new Float32Array(this.n)
     this.flock = new Flock(this.n)
     this.shelf = new Books(this.gpu.gl)
+    this.glass = new Glass(this.gpu)
     this.shown = Uint8Array.from(cat.items, (it) => Number(showable(it)))
     this.front = new Uint8Array(this.n)
     this.air.near = 0.002
@@ -348,14 +355,14 @@ export class Space {
     else if (this.z.x < 0.5) { this.morph = 1; this.flock.shuffle() }
     this.wake()
   }
-  /** Everything goes up, and stays there until it's told where to come down. */
   /** How many times the books have changed. It's a show the first time or two, and quicker after that. */
   private rounds = 0
-  throwUp() {
+  /** Everything goes up, and stays there until it's told where to come down. */
+  throwUp(choosing = true) {
     if (this.z.to > 0.5) this.go(this.centerItem(), 0, { remember: false })
     this.air.response = this.reduced ? 0.01 : this.rounds > 1 ? 1 : 1.5
     this.air.to = 1
-    this.onAir(true)
+    this.onAir(true, choosing && !this.next)
     this.flock.stir()
     this.wake()
   }
@@ -364,7 +371,7 @@ export class Space {
     this.next = null
     this.air.response = this.reduced ? 0.01 : this.rounds > 1 ? 1.25 : 1.7
     this.air.to = 0
-    this.onAir(false)
+    this.onAir(false, false)
     this.flock.stir()
     this.wake()
   }
@@ -384,7 +391,8 @@ export class Space {
       then()
       this.settle()
     }
-    if (this.air.x < 0.96) this.throwUp()
+    if (this.air.to < 0.5) this.throwUp()
+    else this.onAir(true, false)
     this.wake()
   }
   /** Same screen, new catalog. When nothing moved, nothing on screen moves either, and a film keeps playing. */
@@ -1201,7 +1209,7 @@ export class Space {
     moving = this.air.step(dt) || moving
     if (this.next && this.air.x > 0.965) { const f = this.next; this.next = null; f() }
     // Once a page is open there's nobody left in the air to come back to.
-    if (this.air.x > 0 && this.z.x > 0.97 && !this.next && this.z.to < PHOTO) { this.air.set(0); this.onAir(false) }
+    if (this.air.x > 0 && this.z.x > 0.97 && !this.next && this.z.to < PHOTO) { this.air.set(0); this.onAir(false, false) }
     this.night.to = (this.air.to > 0.5 && this.z.to < 0.5) || (NIGHT && this.z.to < 0.5) ? 1 : 0
     moving = this.night.step(dt) || moving
 
@@ -1316,6 +1324,7 @@ export class Space {
         if (j !== undefined && !large.includes(j)) large.push(j)
       }
     }
+    for (const m of this.glass.marbles) if (!mid.includes(m.item)) mid.unshift(m.item)
     let loading = tex.mid.want(mid, now)
     loading = tex.large.want(large, now) || loading
     loading = tex.flip.want(flip, now) || loading
@@ -1366,6 +1375,8 @@ export class Space {
       gpu.tiles(a, gpu.count)
     }
     if (open >= 0) this.drawOpen(open, now, pts, vn)
+    if (home && this.fadeIn.x > 0.5) this.glass.reflect(W, H, this.floorY, 0.42 * (1 - smooth(0, 0.4, z)) * (1 - smooth(0.1, 0.6, this.air.x)))
+    if (this.glass.frame({ W, H, dt, now, dark: this.dusk, chrome: this.chrome.to, still: this.reduced, pointer: this.pointer })) this.fading = true
 
     if (loading || this.fading || flip.length) this.dirty = Math.max(this.dirty, 2)
     this.fading = false
@@ -1393,10 +1404,11 @@ export class Space {
     })
   }
   private settledOnce = false
+  private floorY = 0
   private drawBooks() {
     this.settledOnce = true
     const { layouts: l, gpu, W, H } = this, u = clamp(this.z.x, 0, 1), dusk = this.night.x
-    const floor = this.midY + this.offY.x * (1 - u) + (l[0].floor ?? 0) * (1 + u * 2)
+    const floor = (this.floorY = this.midY + this.offY.x * (1 - u) + (l[0].floor ?? 0) * (1 + u * 2))
     this.shelf.begin()
     this.shelf.wall(this.ground, (1 - smooth(0.2, 0.95, u)) * this.fadeIn.x, dusk, 1 - floor / H, W / H)
     this.shelf.draw(this.books, [W, H], this.eye, floor, dusk, smooth(0.25, 0.7, this.air.x))

@@ -8,15 +8,9 @@
 .top { height: 76px; gap: 22px; }
 .home-link { font: 400 27px/1 var(--serif), serif; letter-spacing: -0.005em; }
 .home-link .mark { display: none; }
-.ways { gap: 4px; }
-.ways button { font-size: 16.5px; font-weight: 500; padding: 0 13px; border-radius: 99px; height: 40px; }
-.ways button[aria-current] { box-shadow: none; background: var(--press); }
-@media (hover: hover) { .ways button:not(.go):hover { box-shadow: none; background: var(--press); } }
 .ways .go, .way-back { background: var(--navy); color: #fff; border-radius: 99px; font-size: 16.5px; font-weight: 550; height: 40px; padding: 0 18px 0 12px; }
-.ways .go:hover { background: var(--go-over); }
 .way-back { background: var(--press); color: var(--ink); }
 .way-back:hover { background: var(--line); }
-[data-dusk] .ways .go, .app.age .ways .go { background: rgb(255 255 255 / 0.14); box-shadow: none; }
 .edges button { border-radius: 99px; width: 36px; height: 36px; background: #fff; color: var(--navy); box-shadow: 0 1px 2px rgb(20 35 55 / 0.2), 0 6px 18px rgb(20 35 55 / 0.16); top: calc(50% - 40px); }
 .edges .earlier { left: 2px; } .edges .later { right: 2px; } .edges svg { width: 20px; height: 20px; }
 @media (hover: hover) { .edges button:hover { background: #fff; scale: 1.06; } }
@@ -77,9 +71,6 @@ section.people h2, .panel h2, .telling h2 { font-size: 30px; }
 
 @media (max-width: 860px) {
   .top { height: auto; gap: 0 12px; }
-  .ways button { padding: 0 1px; height: 42px; font-size: 16px; border-radius: 0; }
-  .ways button[aria-current] { background: none; box-shadow: inset 0 -2px 0 currentColor; }
-  .ways .go { height: 40px; padding: 0 15px 0 9px; border-radius: 99px; }
   .top { column-gap: 15px; }
 }
 @media (max-width: 999px) {
@@ -93,79 +84,76 @@ section.people h2, .panel h2, .telling h2 { font-size: 30px; }
 }
 
 /* ---- Getting around ---- */
-.top .more { margin-left: auto; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 99px; color: var(--ink); opacity: 0.8; }
+.top .more { margin: 12px 0 0 auto; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 99px; color: var(--ink); opacity: 0.8; }
 @media (hover: hover) { .top .more:hover { background: var(--press); opacity: 1; } }
-.up .top .more, .app.nav-air.home .top .more { display: none; }
+.up .top .more, .opened .top .more { display: none; }
 .headline { position: fixed; z-index: 3; left: 40px; top: 24px; text-align: left; color: var(--ink); font: 400 clamp(38px, 4.5vw, 84px)/1.02 Goudy, serif; letter-spacing: -0.018em; transition: color 0.5s, translate 0.7s cubic-bezier(0.2, 0, 0, 1), opacity 0.4s; animation: come 0.6s var(--out) both; margin: 0; }
 .headline span { display: block; }
-.headline .how { font-size: 0.56em; line-height: 1.25; letter-spacing: -0.008em; opacity: 0.72; padding-left: 0.08em; transition: opacity 0.2s; width: fit-content; }
-.headline .how i { display: inline-block; width: 0.42em; height: 0.42em; margin-left: 0.3em; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; translate: 0 -0.2em; transition: rotate 0.5s cubic-bezier(0.2, 0, 0, 1), translate 0.5s; opacity: 0.8; }
-.headline[data-up] .how i { rotate: 225deg; translate: 0 0.08em; }
-@media (hover: hover) { button.headline:hover .how { opacity: 1; } }
-.headline-all { position: fixed; z-index: 3; left: 44px; top: calc(24px + clamp(38px, 4.5vw, 84px) * 1.9); font-size: 16.5px; height: 40px; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-.quiet :is(.headline, .headline-all, .say, .ribbons) { opacity: 0; pointer-events: none; }
-.showing :is(.headline, .headline-all, .say, .ribbons, .eye) { display: none; }
+.quiet :is(.headline, .dock, .ledge, .marbles, .also) { opacity: 0; pointer-events: none; }
+.showing :is(.headline, .dock, .ledge, .marbles, .also) { display: none; }
 
-/* The eye of the wheel. */
-.eye { position: fixed; z-index: 3; left: 50%; top: 52%; translate: -50% -50%; display: grid; justify-items: center; color: #fff; pointer-events: none; }
-.eye > * { opacity: 0; translate: 0 18px; filter: blur(6px); transition: opacity 0.22s, translate 0.22s, filter 0.22s; }
-.eye .put { font: 400 clamp(21px, 1.9vw, 34px)/1.2 Goudy, serif; margin: 0 0 10px; pointer-events: auto; text-shadow: 0 1px 14px rgb(10 20 36 / 0.9); }
-.eye .slot, .say .slot { position: relative; display: inline-block; }
-.eye .slot { border-bottom: 1.5px solid rgb(255 255 255 / 0.55); transition: border-color 0.2s; } .eye .slot:is(:hover, :focus-within) { border-color: #fff; }
-.eye .ghost { visibility: hidden; white-space: pre; padding: 0 3px 0 1px; }
-.eye input { position: absolute; inset: 0; width: 100%; font: inherit; color: inherit; background: none; border: 0; padding: 0 0 0 1px; outline: 0; }
-.eye input::placeholder { color: #fff; opacity: 1; } .eye input:focus::placeholder { opacity: 0.4; }
-.eye .way-list { display: grid; justify-items: center; margin: 0; }
-.eye .try { position: absolute; top: 3.4em; width: min(620px, 92vw); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 22px; font: 400 21px/1.5 Goudy, serif; text-shadow: 0 1px 12px rgb(10 20 36 / 0.9); }
-.eye .try button { color: #fff; font: inherit; } @media (hover: hover) { .eye .try button:hover { text-decoration: underline; text-underline-offset: 4px; } }
-.eye.on.tips .way-list { opacity: 0.0; pointer-events: none; transition: opacity 0.2s; }
-.eye .count { font-size: 16.5px; min-height: 1.4em; margin: 6px 0 0; text-shadow: 0 1px 12px rgb(10 20 36 / 0.9); }
-.eye .big { font: 400 clamp(38px, 4.3vw, 78px)/1.06 Goudy, serif; letter-spacing: -0.015em; padding: 0 0.5em 0.06em; color: #fff; text-shadow: 0 2px 26px rgb(10 20 36 / 0.75), 0 0 3px rgb(10 20 36 / 0.4); }
-.eye .small { display: flex; gap: 4px; margin-top: 4px; }
-.eye .small button { font-size: 16.5px; font-weight: 480; height: 40px; padding: 0 13px; border-radius: 99px; color: #fff; text-shadow: 0 1px 12px rgb(10 20 36 / 0.9); }
-.eye.on > * { opacity: 1; translate: 0 0; filter: none; transition: opacity 0.6s, translate 0.8s cubic-bezier(0.2, 0, 0, 1), filter 0.6s; transition-delay: calc(0.4s + var(--n, 0) * 70ms); }
-.eye.on { pointer-events: auto; }
-.eye.on:has(.big:hover) .big:not(:hover), .eye.on:has(.big:focus-visible) .big:not(:focus-visible) { opacity: 0.42; transition: opacity 0.18s; transition-delay: 0s; }
-@media (hover: hover) { .eye .small button:hover { background: rgb(255 255 255 / 0.14); } }
+/* The glass itself is drawn with the pictures (glass.ts). These are the words and icons on it, and where it goes. */
+.dock { position: fixed; z-index: 4; left: 50%; bottom: 26px; translate: -50% 0; display: flex; align-items: center; gap: 12px; color: var(--ink); transition: opacity 0.4s; animation: come 0.5s 0.12s var(--out) both; }
+.dock button, .dock label, .dock .bar { background: none; box-shadow: none; }
+.dock > * { height: 56px; border-radius: 99px; flex: none; }
+.dock > button, .dock label button, .dock .set button:last-child { display: grid; place-items: center; }
+.dock > button { width: 56px; }
+.dock button:active { scale: 1; }
+.dock .play { color: #fff; } [data-dusk] .dock .play { color: var(--navy); }
+[data-dusk] .dock { color: #fff; }
+.dock .bar { display: flex; align-items: center; gap: 0; padding: 0 5px 0 24px; touch-action: none; cursor: grab; user-select: none; } .dock .bar:active { cursor: grabbing; }
+.dock .bar > * { font: 400 22px/1 Goudy, serif; letter-spacing: 0; color: transparent; }
+.dock .bar .by { padding-right: 14px; }
+.dock .bar button { height: 46px; padding: 0 20px; border-radius: 99px; cursor: inherit; box-shadow: none; }
+.dock label { display: flex; align-items: center; gap: 10px; width: min(300px, 78vw); padding: 0 6px 0 18px; cursor: text; }
+.dock .find svg { flex: none; }
+.dock input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: inherit; font: 450 18px/1 Hanken, sans-serif; padding: 0; }
+.dock input::placeholder { color: inherit; opacity: 0.74; }
+.dock label button, .dock .set button:last-child { width: 44px; height: 44px; border-radius: 99px; opacity: 0.8; }
+.dock .set { display: flex; align-items: center; padding: 0 6px 0 0; }
+.dock .what { display: flex; align-items: center; gap: 10px; height: 100%; padding: 0 2px 0 18px; border-radius: 99px; font: 400 21px/1 Goudy, serif; max-width: 250px; }
+.dock .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 0; }
+@media (hover: hover) { .dock label button:hover, .dock .set button:last-child:hover { opacity: 1; } }
 
-/* The sentence. */
-.say { position: fixed; z-index: 4; left: 40px; right: 40px; top: 24px; color: var(--ink); transition: color 0.5s, opacity 0.4s; animation: come 0.6s var(--out) both; pointer-events: none; }
-.say .line { margin: 0; font: 400 clamp(30px, 3.7vw, 68px)/1.2 Goudy, serif; letter-spacing: -0.015em; white-space: pre-wrap; }
-.say .line > * { pointer-events: auto; }
-.say .slot { position: relative; display: inline-block; font: inherit; letter-spacing: inherit; color: inherit; border-bottom: 1.5px solid color-mix(in srgb, currentColor 45%, transparent); line-height: 1.06; transition: border-color 0.2s; }
-.say .slot:is(:hover, :focus-within, [aria-expanded=true]) { border-color: currentColor; }
-.say .ghost { visibility: hidden; white-space: pre; padding-right: 2px; }
-.say input { position: absolute; inset: 0; width: 100%; font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; outline: 0; }
-.say input::placeholder { color: inherit; opacity: 1; }
-.say.on input:focus::placeholder { opacity: 0.35; }
-.say .then { display: inline-grid; place-items: center; width: 0.86em; height: 0.86em; margin-left: 0.36em; border-radius: 99px; background: var(--navy); color: #fff; vertical-align: -0.08em; }
-.say .then svg { width: 0.46em; height: 0.46em; }
-[data-dusk] .say .then { background: rgb(255 255 255 / 0.16); }
-.say .offer { display: flex; flex-wrap: wrap; gap: 0 26px; max-width: 1080px; margin: 10px 0 0; font: 400 clamp(19px, 1.7vw, 30px)/1.5 Goudy, serif; }
-.say .offer > * { pointer-events: auto; font: inherit; color: inherit; opacity: 0.72; animation: come 0.35s var(--out) backwards; }
-@media (hover: hover) { .say .offer button:hover { opacity: 1; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; } }
-.say .offer span { opacity: 0.5; }
+.way-back, .shut, .top .more { background: none; box-shadow: none; }
+@media (hover: hover) { .way-back:hover, .top .more:hover { background: none; } }
+.way-back { height: 46px; padding: 0 20px 0 14px; color: var(--ink); font: 400 20px/1 Goudy, serif; } [data-dusk] .way-back { color: #fff; }
+.way-back, .shut { animation: seep 0.3s 0.22s both; } @keyframes seep { from { opacity: 0; } }
+.shut { position: fixed; z-index: 5; right: 28px; top: 24px; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 99px; color: #fff; }
 
-/* The ribbons. */
-.ribbons { position: fixed; z-index: 4; right: 92px; top: 0; display: flex; gap: 10px; transition: opacity 0.4s; pointer-events: none; }
-.ribbon { position: relative; height: 200px; touch-action: none; cursor: grab; pointer-events: auto; animation: hang 0.9s cubic-bezier(0.2, 0, 0, 1) both; }
-.ribbon:active { cursor: grabbing; scale: 1; }
-.ribbon svg { position: absolute; left: 0; top: 0; overflow: visible; filter: drop-shadow(0 6px 10px rgb(20 35 55 / 0.22)); pointer-events: none; }
-.ribbon span { position: absolute; left: 0; top: 0; height: 100%; transform-origin: 0 0; font: 400 21px/1 Goudy, serif; white-space: nowrap; pointer-events: none; height: 0; line-height: 0; padding-left: 0; margin-left: 50%; }
-@keyframes hang { from { translate: 0 -120px; } }
+.marbles { position: fixed; inset: 0; z-index: 3; pointer-events: none; color: #fff; }
+.marbles button { position: absolute; left: calc(-1 * var(--r)); top: calc(-1 * var(--r)); width: calc(2 * var(--r)); height: calc(2 * var(--r)); border-radius: 50%; opacity: 0; will-change: transform; }
+.marbles.on button { pointer-events: auto; }
+.marbles button:active { scale: 1; }
+.marbles span { position: absolute; left: 50%; top: calc(100% + 9px); translate: -50% 0; width: max-content; max-width: calc(2 * var(--r) + 30px); font: 400 19px/1.05 Goudy, serif; text-wrap: balance; text-shadow: 0 1px 10px rgb(10 20 36 / 0.9); }
+.also { position: fixed; z-index: 4; left: 50%; top: var(--also); translate: -50% 0; display: grid; justify-items: center; color: #fff; text-shadow: 0 1px 12px rgb(10 20 36 / 0.95); text-align: center; }
+.also button { animation: seep 0.4s 1s both; }
+.also p { margin: 0; font: 400 22px/1.2 Goudy, serif; } .also b { font-weight: 400; font-size: 34px; }
+.also button { white-space: nowrap; height: 44px; padding: 0 16px; border-radius: 99px; font: 400 19px/1 Goudy, serif; color: #fff; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.ledge { position: fixed; z-index: 3; left: 42px; bottom: 26px; min-height: 56px; margin: 0; width: calc(50vw - 420px); display: flex; flex-direction: column; justify-content: center; font-size: 15px; line-height: 1.35; color: var(--ink); transition: opacity 0.4s; animation: come 0.5s 0.2s var(--out) both; }
+.ledge span { opacity: 0.78; }
 
+@media (max-width: 1180px) { .dock .bar .by { display: none; } .dock .bar { padding-left: 5px; } .ledge { width: calc(50vw - 330px); } }
+@media (max-width: 980px) { .ledge { left: 0; right: 0; width: auto; bottom: 88px; min-height: 0; text-align: center; align-items: center; } }
 @media (max-width: 700px) {
   .headline { left: 18px; top: 16px; }
-  .headline-all { left: 20px; top: 92px; }
-  .eye .small { flex-wrap: wrap; justify-content: center; width: 92vw; }
-  .eye .big { font-size: 46px; }
-  .say { left: 18px; right: 18px; top: 14px; }
-  .say .offer { gap: 0 18px; font-size: 20px; }
-  .ribbons { right: 14px; gap: 5px; }
-  .ribbon { zoom: 0.86; }
-  .nav-ribbons .headline { top: auto; left: 18px; bottom: 7px; font-size: 0; }
-  .say { right: 52px; } .say .line { font-size: 31px; }
-  .eye .small button { padding: 0 9px; font-size: 15.5px; }
+  .dock { bottom: 18px; gap: 7px; } .dock > * { height: 52px; } .dock > button { width: 52px; }
+  .dock .bar { padding: 0 4px; } .dock .bar button { height: 44px; padding: 0 8px; font-size: 17.5px; }
+  .dock.asking { flex-wrap: wrap; justify-content: center; width: 100vw; row-gap: 9px; } .dock.asking .find { width: calc(100vw - 36px); }
+  .dock:has(.set) { flex-wrap: wrap; justify-content: center; width: 100vw; row-gap: 9px; }
+  .ledge { bottom: 78px; font-size: 14px; } .ledge span, .dock:has(.set) ~ .ledge { display: none; }
+  .up .headline { opacity: 0; } .app:not(.home) .top .more { display: none; }
+  .marbles span { font-size: 16px; }
+  .shut { right: 14px; top: 14px; }
 }
-@media (prefers-reduced-motion: reduce) { .eye > *, .headline, .say, .ribbon { animation: none; translate: 0 0; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .headline, .dock, .ledge, .way-back, .shut { animation: none; } }
 .strip-years span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 7px; }
+.edges button { background: rgb(255 255 255 / 0.62); backdrop-filter: blur(9px) saturate(1.5); box-shadow: inset 0 0 0 0.75px rgb(255 255 255 / 0.9), inset 0 1px 3px rgb(255 255 255 / 0.8), inset 0 -3px 4px rgb(255 255 255 / 0.7), 0 1px 2px rgb(20 35 55 / 0.16), 0 8px 22px rgb(20 35 55 / 0.2); width: 44px; height: 44px; }
+/* These two pages stand in front of the room, so their way back carries its own glass. */
+.app.age .top .more, .app.people .top .more { display: none; }
+.app.age .way-back, .app.people .way-back { background: rgb(255 255 255 / 0.1); backdrop-filter: blur(10px) saturate(1.5); box-shadow: inset 0 0 0 0.75px rgb(255 255 255 / 0.34), inset 0 1px 3px rgb(255 255 255 / 0.3), inset 0 -3px 5px rgb(255 255 255 / 0.12), 0 8px 22px rgb(5 12 24 / 0.3); }
+/* The keys while it plays: the same glass, over the picture that's playing. */
+.show-keys { padding: 4px; gap: 0; border-radius: 99px; background: rgb(12 22 40 / 0.58); backdrop-filter: blur(14px) saturate(1.6); box-shadow: inset 0 0 0 0.75px rgb(255 255 255 / 0.32), inset 0 1px 3px rgb(255 255 255 / 0.32), inset 0 -3px 5px rgb(255 255 255 / 0.12), 0 10px 28px rgb(5 12 24 / 0.35); }
+.show-keys button { width: 46px; height: 46px; border-radius: 99px; } .show-keys .stop { padding: 0 20px 0 12px; font: 400 20px/1 Goudy, serif; }
+.show-keys button:focus-visible { outline-color: #fff; outline-offset: -3px; }
+@media (prefers-reduced-transparency: reduce) { .show-keys, .app.age .way-back { background: var(--navy); backdrop-filter: none; } }

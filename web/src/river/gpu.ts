@@ -189,7 +189,8 @@ export function program(gl: WebGL2RenderingContext, vs: string, fs: string) {
   }
   gl.linkProgram(p)
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'link')
-  const u = (name: string) => gl.getUniformLocation(p, name)
+  const at = new Map<string, WebGLUniformLocation | null>()
+  const u = (name: string) => { let l = at.get(name); if (l === undefined) at.set(name, (l = gl.getUniformLocation(p, name))); return l }
   return { p, u }
 }
 
@@ -242,7 +243,7 @@ export class Gpu {
   readonly gl: WebGL2RenderingContext
   readonly tex: Textures
   private canvas: HTMLCanvasElement
-  private cat: Catalog
+  cat: Catalog
   private tile
   private matte
   private solo
@@ -299,6 +300,8 @@ export class Gpu {
   }
   /** was[i] is where item i used to be. The pictures already on the card stay, only their numbers change. */
   private cell: Float32Array | null = null
+  /** Where a picture's smallest copy is. */
+  cellOf(n: number) { return this.cell ? this.cell[n] : n }
   reorder(cat: Catalog, was: number[]) {
     const old = this.cell
     this.cell = Float32Array.from(was, (j) => (old ? old[j] : j))

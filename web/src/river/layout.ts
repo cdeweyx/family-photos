@@ -106,7 +106,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
   const sw = Math.min(small ? 98 : Math.min(230, s.h * 0.27), Math.max(small ? 98 : 62, (room - spare) / Math.max(1, bands.length)))
   const wide = sw * bands.length + spare
   // The stage ends above the shelf of years, which isn't out yet, so the ledge can sit lower.
-  const floor = s.h / 2 + (small ? 26 : 34), w = Math.min(sw * (small ? 0.84 : 0.82), small ? 84 : 132), h = w * 1.34
+  const floor = s.h / 2 - (small ? 46 : 22), w = Math.min(sw * (small ? 0.84 : 0.82), small ? 84 : 132), h = w * 1.34
   const top = -s.h / 2 + (s.head ?? 10), air = floor - h - 10 - top
   const most = Math.max(1, ...bands.map((b) => b.items.length))
   let x = small || wide > room ? 0 : (room - wide) / 2, n = 0
