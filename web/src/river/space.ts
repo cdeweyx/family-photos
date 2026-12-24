@@ -292,7 +292,7 @@ export class Space {
     const small = this.W < 1000
     this.side = small ? 0 : clamp(Math.round(this.W * 0.3), 372, 620)
     // An open picture has the room between the top bar and the shelf of years, beside its words.
-    const edge = this.W < 700 ? -30 : 34, foot = this.W < 700 ? 206 : small ? 280 : 92
+    const edge = this.W < 700 ? -30 : 34, foot = this.W < 700 ? 238 : small ? 280 : 92
     const fullH = this.H - this.top - edge - foot
     const s = { head: this.head, w: this.W, h: this.stageH, pad: this.W < 700 ? 16 : 40, fullW: this.W - this.side - (this.W < 700 ? 0 : 130), fullH, top: this.top + edge + fullH / 2 - this.midY }
     this.layouts = layAll(this.items, this.groups, s)
@@ -332,6 +332,7 @@ export class Space {
   /** How far each box is off its shelf, 0 to 1, and the one being pointed at. */
   private rise = new Float32Array(0)
   hoverBox = -1
+  private heldFrom = [0, 0]
   private stripBounds() { return [(this.stripL.width - this.W) / 2] }
 
   /** Show a different set of pictures, or the same ones arranged another way. Everything flows to its new place. */
@@ -968,9 +969,12 @@ export class Space {
   /** How close going back would leave you. */
   backTo(): number {
     if (this.z.to > PHOTO + 0.02) return PHOTO
+    this.forget()
     const b = this.backs[this.backs.length - 1]
     return b && b.z < this.z.to ? b.z : Math.max(0, Math.round(this.z.to) - 1)
   }
+  /** Going closer and out again leaves steps that aren't back from here. */
+  private forget() { while (this.backs.length && this.backs[this.backs.length - 1].z >= Math.round(this.z.to)) this.backs.pop() }
   back(): boolean {
     if (this.z.to > PHOTO + 0.02) {
       this.z.response = this.offY.response = 0.45
@@ -981,6 +985,7 @@ export class Space {
       return true
     }
     const i = this.centerItem()
+    this.forget()
     const b = this.backs.pop()
     if (b && b.z < this.z.to) {
       this.go(i, b.z, { remember: false })
@@ -1140,10 +1145,11 @@ export class Space {
   }
 
   setPointer(x: number, y: number, inside: boolean) {
+    // Pressing where you already are isn't a move: a quick tap opens the picture that's up.
+    if (Math.hypot(x - this.pointer.x, y - this.pointer.y) > 2 || inside !== this.pointer.inside) this.moved = true
     this.pointer.x = x
     this.pointer.y = y
     this.pointer.inside = inside
-    this.moved = true
     this.flock.stir()
     this.wake()
   }
@@ -1302,6 +1308,10 @@ export class Space {
       const size = Math.max(ww, hh, w, h) * dpr
       if (size > 40) visible.push({ i: j, d: home ? -size : Math.abs(x - W / 2) - size * 0.4 })
     }
+    // The columns turn, but a picture you've stopped on stays until your hand moves. So a click opens the one you're looking at.
+    const { x: hx, y: hy } = this.pointer
+    if (hover === this.held) this.heldFrom = [hx, hy]
+    else if (home && this.held >= 0 && lens > 0.2 && this.pointer.inside && this.hoverBox < 0 && alpha[this.held] > 0.2 && Math.hypot(hx - this.heldFrom[0], hy - this.heldFrom[1]) < 4) hover = this.held
     this.hover = hover
     this.moved = false
     visible.sort((a, b) => a.d - b.d)

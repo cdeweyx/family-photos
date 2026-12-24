@@ -176,3 +176,4 @@ section.people h2, .panel h2, .telling h2 { font-size: 30px; }
 /* A tab too narrow for its name stays plain cloth. */
 .strip-years span { display: block; line-height: 32px; text-align: center; } .strip-years .slim { font-size: 0; }
 @media (max-width: 700px) { .label.moment b { font-size: 18.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+.inside-lid ul { top: calc(var(--head) + var(--more, 0px)); }

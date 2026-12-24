@@ -57,7 +57,9 @@ function wordsOf(cat: Catalog, small: boolean): Word[] {
   /** The best picture nobody else's marble has. A place shows the place, when there's a good one without a face in it. */
   const best = (list: number[], place = false) => { const free = list.filter((i) => !used.has(i)), bare = free.filter((i) => !cat.items[i].face && cat.items[i].k === 'p' && !cat.items[i].dmg); const i = place && bare.length > 2 ? cover(cat.items, bare) : free.length ? cover(cat.items, free) : -1; if (i >= 0) used.add(i); return i }
   const seen = (l: Iterable<string>) => [...l].map((id) => index.get(id)).filter((i): i is number => i !== undefined && showable(cat.items[i]))
-  const book = (l: { label: string; items: string[] }[] | undefined, n: number, kind: number): Word[] => [...(l ?? [])].sort((a, b) => b.items.length - a.items.length).slice(0, n).map((x) => ({ text: (kind === 2 ? placeName(cat, x.label) : x.label).replace(/ National Park$/, ''), ids: new Set(x.items), item: best(seen(x.items), kind === 2), crop: none, kind }))
+  /** A tradition's picture shows what it is, when one does: a bat for baseball, not whoever was there. */
+  const shows = (list: number[], label: string, kind: number) => { const word = label.toLowerCase().replace(/^(the|on) /, '').replace(/s$/, ''), of = list.filter((i) => cat.items[i].k === 'p' && (cat.items[i].cap ?? '').toLowerCase().replace(/baseball (cap|hat)/g, '').includes(word)); return kind === 1 && of.length > 2 ? of : list }
+  const book = (l: { label: string; items: string[] }[] | undefined, n: number, kind: number): Word[] => [...(l ?? [])].sort((a, b) => b.items.length - a.items.length).slice(0, n).map((x) => ({ text: (kind === 2 ? placeName(cat, x.label) : x.label).replace(/ National Park$/, ''), ids: new Set(x.items), item: best(shows(seen(x.items), x.label, kind), kind === 2), crop: none, kind }))
   const people = [...cat.people].sort((a, b) => Number(!!b.name) - Number(!!a.name) || b.faces.length - a.faces.length)
   const named = people.filter((p) => p.name).length, who = people.slice(0, small ? 3 : Math.max(4, Math.min(6, named))).map((p): Word => {
     const mine = new Set(p.faces.map((f) => f.item)), at = portrait(cat, p, mine), i = at.front ? index.get(at.front)! : best(seen(mine))
@@ -211,11 +213,11 @@ function Ledge({ cat }: { cat: Catalog }) {
   const here = Array.from(live.space!.order), all = cat.items.filter((it) => showable(it))
   let n = 0, sec = 0, films = 0
   for (const i of here) { const it = cat.items[i]; if (it.k === 's') { sec += it.b! - it.a!; films++ } else n++ }
-  const hours = Math.round(sec / 3600), rest = all.length - here.length
+  const hours = Math.round(sec / 3600), rest = all.filter((it) => it.k !== 's').length - n, more = `The other ${rest.toLocaleString()} float behind`
   const what = [n && `${n.toLocaleString()} ${n === 1 ? 'picture' : 'pictures'}`, films && (hours > 1 ? `${hours} hours of home movies` : `${films} home ${films === 1 ? 'movie' : 'movies'}`)].filter(Boolean).join(' and ')
   const gap = way === 'year' && !set ? live.space!.groups.filter((g) => g.gap?.wide === 1).map((g) => g.gap!.label) : []
   const lost = set ? set.count - here.length : 0
   const no = { year: '', person: 'nobody found in them', place: 'no place', tradition: 'no tradition' }
-  const why = set ? (instead.value ? `In years, since most have ${no[instead.value]} yet.` : lost > 0 ? `${lost.toLocaleString()} more match, with ${no[way]} yet.` : 'The rest float behind.') : { year: '', person: `${rest.toLocaleString()} more float behind, with nobody found in them yet.`, place: `${rest.toLocaleString()} more float behind, with no place yet.`, tradition: `${rest.toLocaleString()} more float behind, outside any tradition.` }[way]
+  const why = set ? (instead.value ? 'Shown by year, so you see every one.' : lost > 0 ? `${lost.toLocaleString()} more match, with ${no[way]} yet.` : 'The rest float behind.') : { year: '', person: `${more}, with nobody found in them yet.`, place: `${more}, with no place yet.`, tradition: `${more}, outside any tradition.` }[way]
   return <p class="ledge">{what}{rest > 0 && why && <span>{why}</span>}{gap.length > 0 && <span>Nothing from {gap.join(' or ')} yet.</span>}</p>
 }

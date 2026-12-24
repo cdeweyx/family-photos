@@ -210,9 +210,9 @@ function WayBack({ cat }: { cat: Catalog }) {
   const s = live.space
   if (!s || early || full.value) return null
   const page = t !== 'time', all = set ? 'All of these' : WAYS.find((w) => w.id === by.value)!.all
-  if (page) return <button class="way-back" ref={ref as never} onClick={() => goHome(cat)}><Icon.Left />All years</button>
+  if (page) return <button class="way-back" ref={ref as never} onClick={() => openTab(cat, 'time')}><Icon.Left />{all}</button>
   if (z < 0.5) return null
-  if (z >= 3.75) return <button class="way-back" ref={ref as never} onClick={() => s.back()}><Icon.Left />{z > 4.2 ? 'Whole picture' : s.backTo() > 0.5 ? (/\?$/.test(s.bookOf(at)) ? 'Back to the book' : `Back to ${s.bookOf(at)}`) : all}</button>
+  if (z >= 3.75) return <button class="way-back" ref={ref as never} onClick={() => s.back()}><Icon.Left />{z > 4.2 ? 'Whole picture' : s.backTo() > 0.5 ? (/\?$/.test(s.bookOf(at)) || (innerWidth < 700 && s.bookOf(at).length > 12) ? 'Back to the book' : `Back to ${s.bookOf(at)}`) : all}</button>
   return <button class="way-back" ref={ref as never} onClick={() => s.go(s.centerItem(), 0, { remember: false })}><Icon.Left />{all}</button>
 }
 
