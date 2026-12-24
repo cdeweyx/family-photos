@@ -8,6 +8,8 @@ export interface Group {
   front?: number
   crop?: [number, number, number, number]
   key: string
+  /** The ones that plainly show what the book is about, or what was looked for. They're the large ones. */
+  about?: Set<number>
   /** Item numbers, in time order. */
   items: number[]
   hero: number
@@ -98,6 +100,8 @@ function bandsOf(groups: Group[]) {
 /** The picture on the front of a year's box. */
 export const cover = (items: Item[], list: number[]) => best(items, list)
 
+/** How far in from the side the ledge starts when it's wider than the page, so its first book lines up with the name. */
+export const ledgeEdge = (w: number) => (w < 700 ? 10 : 32)
 /** The whole life at once: a book for every year (or person, or place) along one ledge, and its pictures in the air over it. */
 export function everything(items: Item[], groups: Group[], s: Stage): Layout {
   const bands = bandsOf(groups), small = s.w < 700
@@ -125,19 +129,28 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
     const rest = b.items.filter((i) => i !== front), m = rest.length
     const tall = air * Math.min(1, (upright ? 0.76 : 0.36) + (upright ? 0.24 : 0.48) * Math.pow(b.items.length / most, 0.5))
     const each = Math.min(small ? 22 : 34, Math.max(small ? 9 : 11, Math.sqrt((sw * tall) / Math.max(1, m)) * 0.84))
-    const lead = new Set([...rest].sort((p, q) => worth(items[q]) - worth(items[p])).slice(0, Math.min(7, Math.round(1.4 + tall / (sw * 0.95)))))
+    const about = b.groups[0].about, first = (i: number) => (about?.has(i) ? 20 : 0) + worth(items[i])
+    // Never two of the same minute of film.
+    const again = (i: number, l: number[]) => items[i].k === 's' && l.some((j) => items[j].v === items[i].v && Math.abs(items[j].a! - items[i].a!) < 90)
+    const lead = new Set([...rest].sort((p, q) => first(q) - first(p)).reduce<number[]>((l, i) => (l.length < Math.min(7, Math.round(1.4 + tall / (sw * 0.95))) && !again(i, l) ? [...l, i] : l), []))
     let l = 0
     const large: { i: number; y: number; w: number; h: number; near: number }[] = []
     rest.forEach((i, j) => {
       const q = plume(j, m, sw * 0.98, tall), a = Math.sqrt(aspect(items[i])), big = lead.has(i)
       let e = each * (0.78 + 0.5 * rnd(i, 41)), px = q.x, pz = q.z
-      if (big) { e = Math.min(sw * (m < 8 ? 0.6 : 0.78), Math.max(each * 1.8, q.r * 1.2)); px = (l % 2 ? 0.2 : -0.2) * q.r; pz = q.r * 2.05; l++; out.lead![i] = 1; e = Math.min(e, (sw * 0.92) / a); const side = Math.max(0, sw * 0.54 - (e * a) / 2); px = Math.min(side, Math.max(-side, px)) }
+      if (big) { e = Math.min(sw * (m < 8 ? 0.6 : 0.78), Math.max(each * 1.8, q.r * 1.2)); px = (l % 2 ? 0.2 : -0.2) * q.r; pz = Math.max(q.r * 2.05, sw * 0.8); l++; out.lead![i] = 1; e = Math.min(e, (sw * 0.92) / a); const side = Math.max(0, sw * 0.54 - (e * a) / 2); px = Math.min(side, Math.max(-side, px)) }
       // Nearer the eye is larger and farther from the middle. So a big one is placed by what you'll see: over its own book, and never across the one beside it.
       if (big && !small && wide <= room + 1) {
         const near = 1 - (pz + 30) / 1500, mid = (s.w - s.pad * 2) / 2
         e = Math.min(e, (sw * 1.04 * near) / a)
         const side = Math.max(0, (sw * 1.06 - (e * a) / near) / 2)
         px = mid + (cx + Math.min(side, Math.max(-side, px)) - mid) * near - cx
+      }
+      // Nobody at either end is cut off by the edge of the page.
+      if (big && (!k || k === bands.length - 1)) {
+        const near = 1 - (pz + 30) / 1500, edge = small || wide > room + 1 ? ledgeEdge(s.w) : s.pad, mid = s.w / 2 - edge, half = (e * a) / near / 2 + 14 - edge, there = mid + (cx + px - mid) / near
+        if (!k) px = mid + (Math.max(there, half) - mid) * near - cx
+        else if (!small && wide <= room + 1) px = mid + (Math.min(there, s.w - edge * 2 - half) - mid) * near - cx
       }
       put(out, i, cx + px, big ? Math.min(at - 24 - e / a / 2, at - 8 + q.y) : at - 8 + q.y, e * a, e / a)
       if (big) large.push({ i, y: out.rect[i * 4 + 1], w: e * a, h: e / a, near: 1 - (pz + 30) / 1500 })
@@ -196,7 +209,7 @@ const scale = (s: Stage) => (s.w < 700 ? 0.8 : low(s) ? 0.6 : Math.min(1.6, Math
 const openBox = (s: Stage) => Math.round(s.w < 700 ? s.w * 0.15 : Math.min(s.w * 0.24, 218 * scale(s)))
 function lay(items: Item[], groups: Group[], s: Stage, between: number, year: (b: ReturnType<typeof bandsOf>[0], x: number, first: number, words: Float32Array, out: Layout) => number): Layout {
   const out: Layout = { ...blank(items.length), unit: 1, width: 0, boxes: [], words: new Float32Array(groups.length * 3) }
-  const k = scale(s), top = -s.h / 2 + 4, h = s.h - (s.w < 700 ? 8 : 12)
+  const k = scale(s), top = -s.h / 2 + 4, h = s.h - (s.w < 700 ? 8 : low(s) ? 30 : 12)
   let x = 0, first = 0
   for (const b of bandsOf(groups)) {
     if (first) x += between + (b.gap ? Math.min(330, s.w * 0.42) * b.gap.wide : 0)

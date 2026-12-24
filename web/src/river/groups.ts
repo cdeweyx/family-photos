@@ -38,10 +38,8 @@ export function filed(ms: Moment[]): Map<string, number> {
 }
 /** Years between two headings, when nothing in the whole archive falls in them. */
 export function gapBetween(cat: Catalog, a: number, b: number): Group['gap'] {
-  if (b - a < 2) return
+  if (b - a < 5) return
   for (const y of filed(cat.moments).values()) if (y > a && y < b) return
-  const known = cat.gaps.filter((g) => g.year > a && g.year < b)
-  if (!known.some((g) => g.folders) && b - a < 5) return
   return { label: a + 1 === b - 1 ? String(a + 1) : `${a + 1} to ${b - 1}`, sub: 'No pictures yet', wide: b - a > 5 ? 1 : 0.5 }
 }
 

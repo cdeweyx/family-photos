@@ -70,7 +70,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - Marbles in a row rise and fall together, so a row is always level. People's names always take two lines, first over last.
 - On a short phone, the last row of names still clears the search glass.
 - A column's large prints stay over their own book, worked out from where you see them and not from where they are.
-- Large prints never cover each other. From the book up, each one clears the last, so nobody loses a face. One with no room goes back in with the small ones.
+- Large prints never cover each other. From the book up, each one clears the last, so nobody loses a face. One with no room goes back in with the small ones. They're the ones that show what the book is about, never two from the same minute of film, and none is cut off by the side of the page.
 - An open cover leaves most of the width to pictures, and the next one always shows at the edge.
 - On a phone held sideways there's one row of pictures, as tall as the room allows, and an open picture runs nearly to the bottom.
 - The tabs along the bottom always say their year. Where four numbers don't fit, all of them use the last two, the one you're at says the whole year, and the others move over to make room.
@@ -86,7 +86,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
   - *In the air* the round one stretches into a field. People, occasions and places wait in glass marbles, each with its own picture. Choose one and it comes to the middle, its pictures light up, and only those come down. A chip keeps its name, with an × that brings everything back.
   - *In a book* the bar flies up and becomes the way back. With a picture filling the screen it's the way out.
   *Typing* gathers what matches in the middle, large enough to look at, around one button that says how many and brings them down. The rest fade. With hundreds of matches they stay in the wheel and light up there.
-- **One search.** `/` works the same everywhere: from inside an album everything comes out and goes up.
+- **One search.** `/` works the same everywhere: from inside an album everything comes out and goes up. A finished word means that word ("car" isn't a card), a half-typed one finds what it could become. What's said in a film, and a tape's notes, count only when no picture shows the word.
 - **Words on glass** stay at 4.5:1 or better over the busiest pictures. The glass takes on more navy or more white as it needs to. With reduced transparency it's nearly solid.
 - **Nothing gets lost on the way down.** When most of what matched has no book that way, it lands by year instead.
 - **Loose prints.** A picture with no book in this set (nobody's face in it, or a search left it out) isn't hidden. It drifts far behind the rest, almost the color of the wall and out of focus, so it reads as depth.

@@ -209,7 +209,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 @media (max-width: 385px) { .dock .bar button { padding: 0 8.5px; } .spine { --k: 0.88; } }
 /* A phone on its side. */
 @media (min-width: 700px) and (max-height: 499px) {
-  .top { height: 56px; padding: 0 24px; } .spine { --k: 0.8; } .way-back { height: 40px; margin-left: 0; }
+  .top { height: 56px; padding: 0 40px; } .spine { --k: 0.8; } .way-back { height: 40px; margin-left: 0; }
   .dock { bottom: 10px; } .dock > * { height: 46px; } .dock > button { width: 46px; } .dock .bar button { height: 38px; }
   .edges { display: none; } .player { bottom: 10px; } .shut { top: 12px; }
 }

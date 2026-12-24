@@ -32,7 +32,7 @@ describe('years', () => {
   it('says which years are empty, and never for years a filter hid', () => {
     const c = made([['1973-07', 2], ['1998-08', 2], ['2003-01', 2], ['2006-01', 2]])
     c.gaps = [{ year: 2005, folders: 3 }]
-    expect(timeline(c).map((g) => g.gap && [g.gap.label, g.gap.sub])).toEqual([undefined, ['1974 to 1997', 'No pictures yet'], ['1999 to 2002', 'No pictures yet'], ['2004 to 2005', 'No pictures yet']])
+    expect(timeline(c).map((g) => g.gap && [g.gap.label, g.gap.sub])).toEqual([undefined, ['1974 to 1997', 'No pictures yet'], ['1999 to 2002', 'No pictures yet'], undefined])
     expect(timeline(c, (_, i) => i < 2 || i > 5)[1].gap).toBeUndefined()
   })
 })
@@ -184,6 +184,13 @@ describe('search', () => {
     const it = item(1, '1969-07', { name: 'Cake on the porch', cap: 'Three children at the beaches' })
     expect(says(it, 'the beach')).toBe(true)
     expect(says(it, 'snow')).toBe(false)
+  })
+  it('stops guessing at the rest of a word once it is one', () => {
+    const c = made([['1969-07-04', 4]])
+    ;['A red car', 'Playing cards', 'A carousel', 'Birthday cards'].forEach((cap, i) => (c.items[i].cap = cap))
+    expect([...find(buildIndex(c), 'car')]).toEqual([0])
+    expect([...find(buildIndex(c), 'caro')]).toEqual([2])
+    expect([...find(buildIndex(c), 'card')]).toEqual([1, 3])
   })
   it('understands years, decades and months', () => {
     expect([...find(ix, '1969')]).toEqual([0, 1])

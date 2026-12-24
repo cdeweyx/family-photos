@@ -13,7 +13,7 @@ interface Mark { id: string; label: string; x: number; w: number }
 const YEAR = /^\d{4}$/
 const brief = (m: Mark, tight: boolean) => (YEAR.test(m.label) ? (!tight ? m.label : m.w > 15 ? m.label.slice(2) : '') : m.w >= m.label.length * 7.5 + 6 ? m.label : '')
 /** The tab you're at says its whole name, and the others move over to make room for it. */
-const wide = (m: Mark, tight: boolean) => (brief(m, tight) === m.label ? m.w : YEAR.test(m.label) ? 38 : Math.min(innerWidth * 0.5, m.label.length * 8 + 16))
+const wide = (m: Mark, tight: boolean) => (brief(m, tight) === m.label ? m.w : Math.max(m.w, YEAR.test(m.label) ? 38 : Math.min(innerWidth * 0.5, m.label.length * 8 + 16)))
 
 export interface StripHandle { draw(f: Frame): void; layout(): void }
 

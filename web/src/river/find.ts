@@ -31,7 +31,8 @@ export function buildIndex(cat: Catalog): Index {
       if (it.k === 's') add(it.quiet ? 'films' : 'tapes videos', i)
       add(it.said, i, said)
       it.tags?.forEach((t) => add(t, i))
-      it.notes?.forEach((t) => add(t, i))
+      // A tape's notes are about the whole scene, like what's said in it.
+      it.notes?.forEach((t) => add(t, i, said))
       names.get(it.id)?.forEach((t) => add(t, i))
       lanes.get(it.id)?.forEach((t) => add(t, i))
       for (let y = yearOf(it.t); y <= yearOf(it.t2); y++) { let s = years.get(y); if (!s) years.set(y, (s = new Set())); s.add(i) }
@@ -46,7 +47,7 @@ export const says = (it: Item, q: string) => { const has = new Set(words(`${it.n
 
 const SKIP = new Set(['the', 'a', 'an', 'of', 'in', 'on', 'at', 'and', 'with', 'to', 'from', 'my', 'our'])
 
-/** Every word has to match somewhere. The last one can be half typed. Without `spoken`, only what a picture shows counts,
+/** Every word has to match somewhere. The last one can be half typed, until it's a word of its own: "car" isn't a card. Without `spoken`, only what a picture shows counts,
  *  not what someone says in it: "snow" is said on plenty of green lawns. */
 export function find(ix: Index, q: string, spoken = true): Set<number> {
   const list = words(q).filter((w) => !SKIP.has(w))
@@ -63,7 +64,7 @@ export function find(ix: Index, q: string, spoken = true): Set<number> {
     else {
       for (const map of spoken ? [ix.text, ix.said] : [ix.text]) {
         map.get(stem(w))?.forEach((i) => hits.add(i))
-        if (w.length > 1 && n === list.length - 1) for (const [t, at] of map) if (t.startsWith(w)) at.forEach((i) => hits.add(i))
+        if (w.length > 1 && n === list.length - 1 && !(w.length > 2 && map.get(stem(w))?.size)) for (const [t, at] of map) if (t.startsWith(w)) at.forEach((i) => hits.add(i))
       }
     }
     out = out ? new Set([...out].filter((i) => hits.has(i))) : hits
