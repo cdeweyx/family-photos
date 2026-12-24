@@ -12,6 +12,8 @@ export const cat = computed(() => (base.value ? applyEdits(base.value, edits.val
 
 /** What the family calls itself, from library/settings.json. It's private, so it's never written in the code. */
 export const NAME = signal('Family Photos')
+/** The library has the family's own drawing of their name (docs/library.md). Without one, the name is set in type. */
+export const ART = signal(false)
 export const by = signal<Way>('year')
 export const level = signal(0)
 export const center = signal(0)

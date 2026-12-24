@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { computed, signal } from '@preact/signals'
 import type { Catalog, Item } from '../core/types.ts'
 import { held, type Marble, type Slot } from './glass.ts'
-import { NAME, by, level, live, narrowed, open, ready, searching } from './store.ts'
+import { ART, NAME, by, level, live, narrowed, open, ready, searching } from './store.ts'
 import { WAYS, bindBy, bindOnly, light, widen } from './views.ts'
 import { named, placeName, portrait } from './binding.ts'
 import { buildIndex, find } from './find.ts'
@@ -34,7 +34,7 @@ export function useGlass(slot: Slot) {
 
 let typed = false
 /** The family's name is never behind a picture. */
-const clear = (): [number, number, number, number] | null => { const r = document.querySelector('.headline .family')?.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2 - 20, r.width / 2 + 6, r.height / 2 + 16] : null }
+const clear = (): [number, number, number, number] | null => { const r = document.querySelector('.headline .family, .spine')?.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2 - 20, r.width / 2 + 6, r.height / 2 + 16] : null }
 /** Looking for something, from the keyboard or anywhere else. */
 export function seek() {
   const s = live.space!
@@ -45,7 +45,7 @@ export function seek() {
 
 export function Dock({ cat }: { cat: Catalog }) {
   if (!atHome.value) return null
-  return <><h1 class="headline"><span class="family">{NAME.value}</span></h1><Bar cat={cat} /></>
+  return <>{!ART.value && <h1 class="headline"><span class="family">{NAME.value}</span></h1>}<Bar cat={cat} /></>
 }
 
 interface Word { text: string; ids: Set<string>; item: number; crop: number[]; kind: number }

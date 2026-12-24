@@ -42,9 +42,11 @@ Everything made from the originals lives in one folder, set by `FAMILY_LIBRARY` 
 | `said/<scene>.json` | What was said, with times, for captions | `fp.catalog` |
 | `models/` | Face models, open weights | downloaded once |
 | `catalog.json` | What the app loads | `fp.catalog` |
+| `settings.json` | The family's name, as `{"name": "…"}` | by hand |
+| `name.svg`, `name-phone.svg`, `name-icon.svg` | The family's name as they've had it drawn: for a laptop, a phone and the browser tab. All three or none. The first two have 14 units of clear space around a 208 by 47 (phone: 175 by 40.2) drawing, for its shadow. Without them the name is set in type | by hand |
 | `edits.jsonl` | Names, dates, stories and everything else the family has told it, append-only | the app's server |
 | `stories/<id>.webm` or `.m4a` | Stories told out loud | an earlier version of the app |
 
-**The last two can't be made again.** Everything else can be rebuilt from the originals, so back those two up.
+**The hand-made ones and the last two can't be made again.** Everything else can be rebuilt from the originals, so back those up.
 
 Every step skips finished work, writes to a temporary name and renames, and can be killed at any point.

@@ -13,7 +13,7 @@
 **Borrowed from.** Cloth-bound albums: dyed book cloth, gilt page edges, a window in the cover, a stamped title, a silk ribbon.
 **The loud thing.** The pictures. Nothing the interface draws competes with them.
 
-**Mark.** A navy album with its ribbon.
+**Mark.** The spine of an album: navy cloth, two gilt bands, the family's name stamped in gold. The family's own drawing lives in the library (`docs/library.md`), never in the repo. Without one, the name is set in Goudy.
 **Voice.** Warm, short, and rare. Sentence case. "By year", "All years". Never "assets", "media", "content", "library" or "archive" on a button.
 
 **Motion principles.** The hand leads (a move starts within two frames and can be caught at any point). Things keep their identity (the one rule). The room stays put: pictures move, and the wall behind them doesn't change.
@@ -64,7 +64,8 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 
 ## Lining up
 
-- The name and the first book share a left edge. The bar is centered on the page.
+- The spine is the same thing in the same place at every depth, 47px tall on a laptop and 40 on a phone, level with the way back. It's an object, not a button: it does nothing under the mouse, and has a plain ring for the keyboard. It leaves with the other controls when a picture fills the screen, and in Play. On a phone it also steps aside while everything's in the air.
+- The spine and the first book share a left edge. The bar is centered on the page.
 - The arrows sit just over the two ends of the tabs, never on a picture or the book. Around an open picture they sit in the space beside it, or under it on a phone.
 - Marbles in a row rise and fall together, so a row is always level. People's names always take two lines, first over last.
 - On a short phone, the last row of names still clears the search glass.
@@ -93,7 +94,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **An open book.** The cover swings open and becomes the panel on the left, with what's in it as a list. The pictures land beside it, the cover print first and largest.
 - **A click on the open picture fills the screen with it,** with a way out always showing, however far in you are.
 - **One picture.** As large as the room allows, with the way back, the one before, the one after, and a film's own controls. No words.
-- **The way back** is one piece of glass beside the name (at the top right on a phone), and says where it goes: "All years", "Back to Christmas".
+- **The way back** is one piece of glass beside the name (at the top right on a phone), and says where it goes: "All years", "Back to Christmas". On a phone it's just the album's name.
 
 ## Motion
 
