@@ -51,6 +51,10 @@ export interface Item {
   /** What people say in this scene, for search. */
   said?: string
   quiet?: 1
+  /** Decibels that bring this scene to the same loudness as the rest. */
+  db?: number
+  /** Only one side of the tape has sound. */
+  mono?: 1
   hidden?: boolean
   loved?: boolean
   /** 1 when the footage is interlaced tape. */

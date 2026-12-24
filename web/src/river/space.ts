@@ -1,5 +1,6 @@
 // The one continuous space. Left to right is time, in and out is closeness.
 // z: 0 everything, 1 years, 2 moments, 3 close, 4 one picture, past 4 inside the picture.
+import { FilmSound } from './sound.ts'
 import type { Catalog, Item } from '../core/types.ts'
 import { mediaUrl, videoUrl } from '../core/catalog.ts'
 import { Spring, Zoom, clamp, lerp, rubber, smooth } from '../core/spring.ts'
@@ -136,16 +137,58 @@ export class Space {
   private pushed = 0
   push(on: 0 | 1 | null) { this.pushing = this.reduced && on ? null : on; this.wake() }
   /** Fade the sound out before leaving a film. */
-  hush(ms: number) {
-    const el = this.video, from = el?.volume ?? 0, t0 = performance.now()
-    const down = () => { if (!el || this.video !== el) return; el.volume = from * clamp(1 - (performance.now() - t0) / ms, 0, 1); if (el.volume > 0) requestAnimationFrame(down) }
-    down()
-  }
+  hush(ms: number) { this.hushed = true; void this.sound?.to(0, ms) }
   /** And brings it back up. */
-  unhush(ms = 700) {
-    const el = this.video, from = el?.volume ?? 1, t0 = performance.now()
-    const up = () => { if (!el || this.video !== el) return; el.volume = from + (1 - from) * clamp((performance.now() - t0) / ms, 0, 1); if (el.volume < 1) requestAnimationFrame(up) }
-    up()
+  unhush(ms = 700) { this.hushed = false; if (this.video && !this.video.paused) void this.sound?.to(1, ms) }
+  private hushed = false
+  private sound: FilmSound | null = null
+  /** The film stops at once for the eye, and over an eighth of a second for the ear. */
+  pauseFilm() {
+    const { video, sound } = this
+    if (!video || video.paused) return
+    this.stopping = true
+    void sound?.to(0, 120).then(() => { if (this.stopping) video.pause() })
+    this.onPlaying(false)
+  }
+  playFilm() {
+    const { video } = this
+    if (!video) return
+    this.stopping = false
+    this.onPlaying(true)
+    if (video.paused) void video.play().catch(() => {})
+    if (!this.hushed) void this.sound?.to(1, 220)
+  }
+  /** To another place in the film. The sound dips for the jump, so a scrub doesn't crackle. */
+  seekFilm(t: number) {
+    const { video, sound } = this, first = this.seekTo < 0
+    if (!video || !sound) return
+    this.seekTo = t
+    if (!first) return
+    void (video.paused || sound.target === 0 ? Promise.resolve() : sound.to(0, 28)).then(() => {
+      if (this.video !== video) return
+      const at = this.seekTo
+      this.seekTo = -1
+      this.landFilm(at)
+    })
+  }
+  /** Lands somewhere in the film, and brings the sound up once it's really there. */
+  private landFilm(t: number) {
+    const { video, sound } = this
+    if (!video || !sound) return
+    video.currentTime = t
+    video.addEventListener('seeked', () => setTimeout(() => { if (this.video === video && this.seekTo < 0 && !this.hushed && !this.filmPaused && !this.muted) void sound.to(1, 250) }, 70), { once: true })
+  }
+  private seekTo = -1
+  get filmPaused() { return !this.video || this.video.paused || this.stopping }
+  private stopping = false
+  onPlaying: (on: boolean) => void = () => {}
+  /** Sound off or on, without a click. */
+  mute(on: boolean) {
+    this.muted = on
+    const { video, sound } = this
+    if (!video || !sound) return
+    if (on) void sound.to(0, 100).then(() => { if (this.muted) video.muted = true })
+    else { video.muted = false; if (!this.hushed && !this.filmPaused) void sound.to(1, 220) }
   }
   /** The year or shelf a picture is under. */
   bandOf(i: number) { return this.groups[this.groupOf[i]]?.band }
@@ -1364,21 +1407,20 @@ export class Space {
     const tick = () => {
       if (this.video !== el) return
       this.videoFresh = true
-      if (el.currentTime >= it.b! - 0.04) el.currentTime = it.a!
+      // Round again: down before the end, back up from the start.
+      const left = it.b! - el.currentTime
+      if (left < 0.3 && this.sound && this.sound.target > 0) void this.sound.to(0, Math.max(80, left * 1000 - 40))
+      if (left <= 0.04 && !el.seeking) this.landFilm(it.a!)
       this.wake()
       el.requestVideoFrameCallback(tick)
     }
     el.addEventListener('loadedmetadata', () => { if (Math.abs(el.currentTime - from) > 0.5) el.currentTime = from })
     el.requestVideoFrameCallback(tick)
-    // Sound comes up gently instead of all at once.
-    el.volume = 0
-    const t0 = performance.now()
-    const rise = () => {
-      if (this.video !== el) return
-      el.volume = clamp((performance.now() - t0 - 150) / 700, 0, 1)
-      if (el.volume < 1) requestAnimationFrame(rise)
-    }
-    requestAnimationFrame(rise)
+    // Sound comes up gently instead of all at once, from when the film is really going.
+    const sound = this.sound = new FilmSound(el, it.db, !!it.mono)
+    this.stopping = this.hushed = false
+    this.seekTo = -1
+    el.addEventListener('playing', () => { if (this.video === el && !this.hushed && !this.stopping && !this.muted) void sound.to(1, 600) }, { once: true })
     void el.play().catch((e: Error) => {
       // Left before it started is no reason to go quiet. Only a browser that insists on a click first is.
       if (this.video !== el || e.name !== 'NotAllowedError') return
@@ -1397,10 +1439,11 @@ export class Space {
   }
   private stopVideo() {
     if (!this.video) return
-    this.video.pause()
-    this.video.removeAttribute('src')
-    this.video.load()
-    this.video = null
+    // The picture is gone at once. The sound takes a quarter of a second to follow.
+    const el = this.video, sound = this.sound
+    el.onpause = el.onplay = el.onerror = null
+    void (el.paused ? Promise.resolve() : sound!.to(0, 250)).then(() => { el.pause(); el.removeAttribute('src'); el.load(); sound!.close() })
+    this.video = this.sound = null
     this.videoFor = -1
     this.gpu.drop(this.videoTex)
     this.videoTex = null

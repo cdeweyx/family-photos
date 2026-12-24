@@ -38,7 +38,7 @@ export function Telling({ it, title }: { it: Item; title: string }) {
     starting.current = true
     setNo('')
     hush()
-    live.space?.video?.pause()
+    live.space?.pauseFilm()
     try {
       const t = await record()
       // Allowed only after the card was closed: let go of the microphone.
