@@ -33,7 +33,7 @@
 | Only people the family has named appear as people | Matching faces is guessing, and a stranger's face with a made-up description isn't family |
 | Birthdays are saved and never shown | They're there to work out dates with, not to read |
 | Play goes year by year on its own, starting with the season it is now | It's how a family would actually watch: sit down, press one button. In December it opens on Christmas |
-| Restoration only changes color, contrast and dust, and the original scan is kept (`O` shows it) | Anything invented would make it a different picture |
+| Restoration only changes color, contrast and dust, and the original scan is kept (press and hold the picture to see it) | Anything invented would make it a different picture |
 | Cloth albums, picked from three live looks (a green room and bare white were the others) | The bright toy-box brand was wrong for a family. Fun belongs in the motion |
 | Every picture is one loose print, and the first version's swarm is prints between albums | It joins the two things that worked, and turns moving between years, people, places and occasions into the same move |
 | No menu. The pictures go up and come down in other books | A bar of links is a website. Being asked "which books?" is the album itself |
@@ -46,15 +46,17 @@
 
 ## The three directions
 
-Three timelines were built on the real pictures. See `docs/directions.md` for how each was judged and what the winner borrowed.
+Three timelines were built on the real pictures and scored blind by three critics.
 
-- **River** (`/`): the whole life in one space, left to right. It began as one band of pictures and is now a ledge of albums.
-- **Flight** (`/flight.html`): time is depth, and scrubbing is flying.
-- **Projector** (`/projector.html`): one picture in a dark room, with time under your hand.
+- **River** (8.0, 7.6, 8.0) won, and is this site. It's the only one that shows a whole life and a single afternoon in the same space. It began as one band of pictures and is now a ledge of albums.
+- **Flight** (7.5 from all three): time was depth, and scrubbing was flying. You couldn't see where you were in a life.
+- **Projector** (4.6, 4.4, 4.6): one picture in a dark room. Handsome, with little to explore. Play came from it.
+
+The two that lost are deleted. They're in git at `f52b1c1`.
 
 ## Where it stands
 
-The simplified site is running from the main checkout: albums, the glass, one room, one picture at a time..
+The simplified site is running from the main checkout: albums, the glass, one room, one picture at a time.
 
 ## Known soft spots
 

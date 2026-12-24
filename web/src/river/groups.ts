@@ -56,11 +56,10 @@ export function timeline(cat: Catalog, only?: (it: Item, i: number) => boolean):
     if (!list.length) return
     let hero = list.find((i) => cat.items[i].id === m.hero) ?? -1
     if (hero < 0) hero = list.reduce((a, b) => (cat.items[b].q > cat.items[a].q ? b : a))
-    const it = cat.items[m.from]
     const y = years.get(m.id)!
     const gap = last && y !== last ? gapBetween(cat, last, y) : undefined
     last = y
-    out.push({ key: m.id, items: list, hero, label: ageless(m.title ?? cat.items[hero].name ?? ''), sub: when(m.title ?? cat.items[hero].name ?? '', it.d, m.conf), band: String(y), ...(gap && { gap }) })
+    out.push({ key: m.id, items: list, hero, label: ageless(m.title ?? cat.items[hero].name ?? ''), band: String(y), ...(gap && { gap }) })
   })
   return out
 }

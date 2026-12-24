@@ -62,6 +62,19 @@ describe('layouts', () => {
       if (dx < -0.6 && dy < -0.6) throw new Error(`${a} and ${b} overlap in ${k}`)
     }
   })
+  it('lays an open year in one row on a phone held sideways, as tall as the room allows', () => {
+    const s = { ...stage, w: 844, h: 276 }, l = years(cat.items, groups, s), shown = cat.items.map((_, i) => i).filter((i) => l.alpha[i])
+    expect(shown.length).toBeGreaterThan(5)
+    for (const i of shown) { expect(Math.abs(l.rect[i * 4 + 1]) + l.rect[i * 4 + 3] / 2).toBeLessThan(s.h / 2); expect(l.rect[i * 4 + 3]).toBeGreaterThan(s.h * 0.5) }
+    const xs = shown.map((i) => [l.rect[i * 4] - l.rect[i * 4 + 2] / 2, l.rect[i * 4] + l.rect[i * 4 + 2] / 2]).sort((p, q) => p[0] - q[0])
+    for (let k = 1; k < xs.length; k++) expect(xs[k][0]).toBeGreaterThan(xs[k - 1][1])
+  })
+  it('gives a film room for its controls when they would be over it', () => {
+    const c = made([['2002', 2]]); c.items[1].k = 's'
+    const l = single(c.items, timeline(c), { ...stage, film: 60 })
+    expect(l.rect[3]).toBeGreaterThan(l.rect[7])
+    expect(l.rect[5] + l.rect[7] / 2).toBeLessThanOrEqual(stage.fullH / 2 - 59)
+  })
   it('keeps years in order from left to right', () => {
     const x = (i: number) => all.years.rect[i * 4]
     expect(x(0)).toBeLessThan(x(10))

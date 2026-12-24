@@ -15,8 +15,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, 'web/index.html'),
-        flight: resolve(import.meta.dirname, 'web/flight.html'),
-        projector: resolve(import.meta.dirname, 'web/projector.html'),
       },
     },
   },

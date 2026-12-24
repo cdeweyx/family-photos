@@ -18,8 +18,6 @@ const WALL = rgb(TONE.wall), DEEP = rgb(TONE.deep), DARK = rgb(TONE.dark)
 /** The one kind of holder left: a print with a white border. */
 const KIND_PRINT = 3
 const CARD = rgb('#f7f9f8')
-/** How far a box comes up when it's pointed at. */
-export const RISE = 12
 /** How gently a move begins, in seconds. */
 const SOFT = 0.045
 const DEEPEST = 5.6
@@ -41,7 +39,6 @@ export interface Frame {
   strip: [number, number, number, number]
   scrubbing: boolean
   speed: number
-  raised: [number, number, number, number, number]
   /** Turns a place in the space into a place on screen, for the boxes and shelves. */
   line: LineView
 }
@@ -114,8 +111,8 @@ export class Space {
   /** 1 with the lights off, while it plays. */
   dim = new Spring(0, 0.9)
   stripOn = new Spring(0, 0.45)
-  wipe = new Spring(0, 0.5)
-  showBefore = false
+  /** 1 with the scan as it was over the restored picture. */
+  private bare = new Spring(0, 0.22)
   onFrame: (f: Frame) => void = () => {}
   onOpen: (i: number) => void = () => {}
   /** The browser wouldn't let a film start with its sound on. */
@@ -132,7 +129,7 @@ export class Space {
   speed = 0
   private last = 0
   private backs: { z: number; i: number; sx: number }[] = []
-  private full: { i: number; now: Solo | null; before: Solo | null; since: number; job: number } = { i: -1, now: null, before: null, since: 0, job: 0 }
+  private full: { i: number; now: Solo | null; before: Solo | null; since: number; job: number; asked: boolean } = { i: -1, now: null, before: null, since: 0, job: 0, asked: false }
   video: HTMLVideoElement | null = null
   private videoFor = -1
   private videoTex: Solo | null = null
@@ -278,8 +275,8 @@ export class Space {
     const i = this.centerItem()
     this.W = w
     this.H = h
-    this.top = w < 700 ? 112 : 84
-    this.bottom = w < 700 ? 92 : 104
+    this.top = w < 700 ? 112 : h < 500 ? 62 : 84
+    this.bottom = w < 700 ? 92 : h < 500 ? 52 : 104
     this.gpu.resize(w, h, dpr)
     if (this.groups.length) {
       this.layout()
@@ -292,9 +289,9 @@ export class Space {
 
   private layout() {
     // An open picture hangs in the middle, clear of what's over it, under it and at its sides.
-    const phone = this.W < 700, over = phone ? 78 : 96, under = phone ? 96 : 100, side = phone ? 18 : this.W < 1000 ? 84 : 112
+    const phone = this.W < 700, low = !phone && this.H < 500, over = phone ? 78 : low ? 60 : 96, under = phone ? 96 : low ? 14 : 100, side = phone ? 18 : this.W < 1000 ? 84 : 112
     const fullH = this.H - over - under
-    const s = { head: this.head, w: this.W, h: this.stageH, pad: phone ? 16 : 40, fullW: this.W - side * 2, fullH, top: over + fullH / 2 - this.midY }
+    const s = { head: this.head, w: this.W, h: this.stageH, pad: phone ? 16 : 40, film: low ? 62 : 0, fullW: this.W - side * 2, fullH, top: over + fullH / 2 - this.midY }
     this.layouts = layAll(this.items, this.groups, s)
     this.stripL = thread(this.items, this.groups, s)
     this.photo = this.layouts[PHOTO].rect.slice()
@@ -417,7 +414,7 @@ export class Space {
     this.fromA.set(this.alpha)
     this.delay.fill(0)
     this.stopVideo()
-    this.full = { i: -1, now: null, before: null, since: 0, job: 0 }
+    this.full = { i: -1, now: null, before: null, since: 0, job: 0, asked: false }
     const z = Math.round(this.z.to)
     this.groups = groups
     this.layout()
@@ -1188,7 +1185,7 @@ export class Space {
     this.stripOn.to = this.z.x > 0.3 ? 1 : 0
     moving = this.stripOn.step(dt) || moving
     moving = this.chrome.step(dt) || moving
-    moving = this.wipe.step(dt) || moving
+    moving = this.bare.step(dt) || moving
     this.fill.to = this.glass.alone || this.touring ? 1 : 0
     moving = this.fill.step(dt) || moving
     this.dim.to = this.touring ? 1 : 0
@@ -1343,8 +1340,6 @@ export class Space {
       else main.push(v)
     }
     heads.sort((x, y) => lift[pts[x * 6]] - lift[pts[y * 6]])
-    this.raised[4] = 0
-    for (const v of heads) if (pts[v * 6] === hover) this.raised = [pts[v * 6 + 1], pts[v * 6 + 2], pts[v * 6 + 3], pts[v * 6 + 4], lift[hover]]
     // What each picture came in shows once its box is open. A few at a time so that a picture never slides under another's holder.
     const held = z < 1 ? 0 : 1
     for (const set of [back, main, lead, heads]) {
@@ -1433,8 +1428,6 @@ export class Space {
   private heldAt = 0
   private lift = new Float32Array(0)
   private woke = new Float32Array(0)
-  /** The raised picture as it was last drawn: center, size, how far up. */
-  private raised: [number, number, number, number, number] = [0, 0, 0, 0, 0]
   private everyone: Int32Array | null = null
   private all() { return (this.everyone ??= Int32Array.from({ length: this.n }, (_, i) => i)) }
 
@@ -1510,9 +1503,8 @@ export class Space {
       if (full.job) gpu.tex.dec.cancel(full.job)
       gpu.drop(full.now)
       gpu.drop(full.before)
-      this.full = { i, now: null, before: null, since: 0, job: 0 }
-      this.wipe.set(0)
-      this.showBefore = false
+      this.full = { i, now: null, before: null, since: 0, job: 0, asked: false }
+      this.bare.set(0)
       if (i >= 0 && this.items[i].k === 'p') {
         const it = this.items[i]
         const mine = this.full
@@ -1592,29 +1584,25 @@ export class Space {
     this.videoSince = 0
     this.onVideo(null)
   }
-  /** Compare with the scan as it is today. */
-  toggleBefore() {
-    const { full, gpu } = this
-    const it = this.items[full.i]
-    if (!it?.r) return
-    this.showBefore = !this.showBefore
-    const move = () => {
-      this.wipe.response = 0.7
-      this.wipe.to = this.showBefore ? 1 : 0
-      this.wake()
-    }
-    if (full.before) return move()
+  /** The scan before it was restored, fetched once it might be asked for. */
+  private scan() {
+    const { full, gpu } = this, it = this.items[full.i]
+    if (!it?.r || full.asked) return
+    full.asked = true
     gpu.tex.dec.get({ url: mediaUrl(it, 'm', false), w: 0, h: 0, mips: 1, rot: it.rot ?? 0, fit: 'none' }, (b) => {
-      if (b && this.full === full) {
-        full.before = gpu.picture(b[0])
-        move()
-      }
+      // It fades in from wherever the hand already is.
+      if (b && this.full === full) { full.before = gpu.picture(b[0]); const to = this.bare.to; this.bare.set(0); this.bare.to = to } else full.asked = false
       b?.forEach((x) => x.close())
+      this.wake()
     })
   }
-  setWipe(p: number) {
-    this.wipe.set(clamp(p, 0, 1))
-    this.showBefore = p > 0.5
+  /** Whether the open picture is a restored one. A press on it might become a hold, so the scan starts on its way. */
+  restored(i: number) { const yes = i >= 0 && i === this.open && !!this.items[i].r; if (yes) this.scan(); return yes }
+  /** The picture as it was scanned, for as long as someone holds it. */
+  original(on: boolean) {
+    if (on) this.scan()
+    this.bare.response = this.reduced ? 0.01 : on ? 0.22 : 0.3
+    this.bare.to = on ? 1 : 0
     this.wake()
   }
   private drawOpen(i: number, now: number, pts: Float32Array, vn: number) {
@@ -1631,13 +1619,13 @@ export class Space {
       const m = clamp((now - this.videoSince) / 0.14, 0, 1)
       const at = push()
       gpu.data.set(this.items[i].trim ?? [0, 0, 0, 0], at * 32 + 20)
-      gpu.one(at, this.videoTex, m, null, 0, 0, this.items[i].comb ? this.videoTex.h : 0)
+      gpu.one(at, this.videoTex, m, null, 0, this.items[i].comb ? this.videoTex.h : 0)
       if (m < 1) this.fading = true
     } else if (full.i === i && full.now) {
       const m = clamp((now - full.since) / 0.25, 0, 1)
-      gpu.one(push(), full.now, m, full.before, 1, this.wipe.x)
+      gpu.one(push(), full.now, m, full.before, this.bare.x)
       if (m < 1) this.fading = true
-    } else if (full.i === i && full.before) gpu.one(push(), full.before, 0, full.before, 1, this.wipe.x)
+    } else if (full.i === i && full.before) gpu.one(push(), full.before, 0, full.before, this.bare.x)
   }
 
   // ---- what the interface needs to know ----
@@ -1669,8 +1657,8 @@ export class Space {
       const wa = v.a.words ?? v.b.words!, wb = v.b.words ?? wa
       this.groups.forEach((g, n) => {
         const x = v.x(wa[n * 3], wb[n * 3]), w = v.size(wa[n * 3 + 2], wb[n * 3 + 2])
-        if (w < 20 || x + w < -40 || x > W + 40) return
-        labels.push({ key: g.key, x, x1: x + w, y: v.y(wa[n * 3 + 1], wb[n * 3 + 1]), text: g.label, sub: g.sub, alpha: momA, kind: 'moment', index: g.items[0] })
+        if (!g.label || w < 20 || x + w < -40 || x > W + 40) return
+        labels.push({ key: g.key, x, x1: x + w, y: v.y(wa[n * 3 + 1], wb[n * 3 + 1]), text: g.label, alpha: momA, kind: 'moment', index: g.items[0] })
       })
     }
     const center = this.centerItem()
@@ -1683,7 +1671,7 @@ export class Space {
       window: [toStrip(vis[0]), toStrip(vis[1])] as [number, number],
       openRect: [cur[c], cur[c + 1], cur[c + 2], cur[c + 3]],
       strip: [this.stripX0(), H - 58, this.stripW(), 36],
-      scrubbing: this.scrubbing, speed: this.camSpeed, raised: this.raised, line: v,
+      scrubbing: this.scrubbing, speed: this.camSpeed, line: v,
     }
   }
   private visibleRange(whole: boolean): [number, number] {

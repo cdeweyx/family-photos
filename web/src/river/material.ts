@@ -2,7 +2,6 @@
 import { clamp, lerp } from '../core/spring.ts'
 import { clothOf } from '../core/look.ts'
 
-export const INKED = '#152238'
 type C = CanvasRenderingContext2D
 export interface Body { w: number; h: number; id: string; text: string; /** The picture's window, from the top left. */ hole: [number, number, number, number]; /** 1 on the shelf, 0 opened. */ far: number; rise: number; turned: number; num: number; pad: number; cap: number }
 
@@ -121,7 +120,7 @@ function stamp(c: C, b: Body, foil: string, light: boolean, mid: number, under: 
 
 /** A name takes as many lines as it needs, as large as it can be. */
 /** How big a name can be on its cover, and where its lines break. */
-export function fitName(c: C, text: string, room: number, start: number, most: number, high = 200) {
+function fitName(c: C, text: string, room: number, start: number, most: number, high = 200) {
   const words = text.split(' ')
   let size = start, lines: string[] = []
   for (; size > 6; size *= 0.94) {
@@ -131,12 +130,6 @@ export function fitName(c: C, text: string, room: number, start: number, most: n
     if (lines.length <= most && lines.every((l) => c.measureText(l).width <= room) && lines.length * size * 1.02 <= high) break
   }
   return { size, lines }
-}
-const hinge = (w: number) => clamp(w * 0.055, 7, 15)
-/** Where the name on an open cover ends, from the top of the cover. */
-export function nameEnds(c: C, f: { w: number; pad: number; num: number; cap: number }, text: string) {
-  const { size, lines } = fitName(c, text, f.w - f.pad * 2 - hinge(f.w), Math.min(f.num * 0.92, 60), 3)
-  return f.cap + f.pad + size * 0.8 + (lines.length - 1) * size * 1.02 + size * 0.3
 }
 function named(c: C, b: Body, foil: string, light: boolean, mid: number, under: number, g: number) {
   const { far, h } = b, shut = far > 0.5

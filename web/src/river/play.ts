@@ -1,12 +1,11 @@
 // Sit back and it plays: one picture, a breath, then on through the years. Films run with their sound.
 import { signal } from '@preact/signals'
 import { clamp } from '../core/spring.ts'
-import { titleOf, when } from './groups.ts'
 import { PHOTO, type Space } from './space.ts'
 import { cat, chrome, live, narrowed, searching } from './store.ts'
 
-export const show = signal<{ paused: boolean; dark: boolean; title: string; date: string; year: string; left: number } | null>(null)
-const NOTHING = { paused: false, dark: false, title: '', date: '', year: '', left: 0 }
+export const show = signal<{ paused: boolean; dark: boolean; year: string } | null>(null)
+const NOTHING = { paused: false, dark: false, year: '' }
 
 const HOLD = 6200
 const FILM = 15
@@ -104,9 +103,6 @@ const wait = (ms: number) => new Promise<void>((ok) => {
 })
 const set = (x: Partial<NonNullable<typeof show.value>>) => { show.value = { ...NOTHING, ...x, paused: show.value?.paused ?? false } }
 
-/** Where the picture starts on the left, so the words sit inside it or beside it and never across its edge. */
-const edgeOf = (s: Space) => Math.round((s.W - s.widthAlone(s.pin.i)) / 2)
-
 /** Films begin at their best frame, or a little before it when there'd be nothing left to see. */
 const starts = (it: Space['items'][number]) => it.k === 's' ? Math.min(it.pt ?? it.a!, Math.max(it.a!, it.b! - FILM)) : 0
 
@@ -146,9 +142,7 @@ async function to(n: number, first = false) {
   }
   await wait(near ? 1100 : 1500)
   if (mine !== turn) return
-  set({ title: titleOf(s.cat, it, i), date: when(titleOf(s.cat, it, i), it.d, it.conf), left: edgeOf(s) })
   s.push(1)
-  window.setTimeout(() => { if (mine === turn && show.value && !show.value.paused) show.value = NOTHING }, 5200)
   await wait(it.k === 's' ? clamp(it.b! - from, 5, FILM) * 1000 : HOLD)
   if (mine !== turn) return
   void to(at + 1)

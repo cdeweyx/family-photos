@@ -1,4 +1,4 @@
-// What you see while it plays by itself: a few words, and controls when you reach for them.
+// What you see while it plays by itself: what's being said in a film, the cover of each new year, and controls when you reach for them.
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { next, pause, show, stop } from './play.ts'
 import { toggleMute } from './one.tsx'
@@ -31,7 +31,6 @@ function Card({ year }: { year: string }) {
 export function Show() {
   const now = show.value
   const [near, setNear] = useState(false)
-  const last = useRef({ title: '', date: '', left: 0 })
   const on = !!now
   useEffect(() => {
     if (!on) return
@@ -48,18 +47,12 @@ export function Show() {
     return () => { clearTimeout(t); removeEventListener('pointermove', move); removeEventListener('keydown', move); void lock?.release() }
   }, [on])
   if (!now) return null
-  if (now.date) last.current = now
-  const w = last.current
   return (
     <div class={'show' + (near || now.paused ? ' near' : '')}>
-      <div class={'show-words' + (now.date ? ' on' : '')} aria-live="polite" style={innerWidth < 700 ? undefined : w.left > 330 ? { paddingRight: `calc(100% - ${w.left - 36}px)` } : { paddingLeft: `${Math.max(48, w.left + 38)}px` }}>
-        <h2>{w.title || w.date}</h2>
-        {w.title && <p>{w.date}</p>}
-      </div>
       {said.value && <p class="show-said">{said.value}</p>}
       <div class={'veil' + (now.dark ? ' on' : '')} />
       <Card year={now.year} />
-      <div class="show-keys" style={innerWidth < 700 || w.left > 330 ? undefined : { right: `${Math.max(40, w.left + 24)}px` }}>
+      <div class="show-keys">
         <button aria-label="Back one" onClick={() => next(-1)}><Icon.Back /></button>
         <button aria-label={now.paused ? 'Keep playing' : 'Pause'} onClick={pause}>{now.paused ? <Icon.Play /> : <Icon.Pause />}</button>
         <button class="flip" aria-label="Next" onClick={() => next(1)}><Icon.Back /></button>
