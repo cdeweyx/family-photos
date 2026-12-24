@@ -4,7 +4,7 @@ import { clamp } from '../core/spring.ts'
 import { say } from '../core/time.ts'
 import { titleOf } from './openbar.tsx'
 import { PHOTO, type Space } from './space.ts'
-import { cat, chrome, live, narrowed, muted, panel, searching, tab, telling } from './store.ts'
+import { asking, cat, chrome, live, narrowed, muted, panel, searching, tab, telling } from './store.ts'
 import { hear, hold, hush, lengthOf } from './voice.ts'
 import { openTab } from './views.ts'
 
@@ -63,7 +63,7 @@ export function play() {
   list = picks(s)
   if (!list.length) return
   panel.value = null
-  searching.value = telling.value = false
+  searching.value = telling.value = asking.value = false
   chrome.value = false
   // From where you are. With the whole life in view, from the start.
   const here = s.order.indexOf(s.centerItem())
@@ -135,10 +135,10 @@ async function to(n: number, first = false) {
   else if (s.bandOf(was) === s.bandOf(i)) {
     // The same year: the room goes dark for a breath, and it's another day.
     set({ dark: true })
-    await wait(560)
+    await wait(430)
     if (mine !== turn) return
     s.cut(i)
-    await wait(260)
+    await wait(140)
     if (mine !== turn) return
     set({})
   } else {

@@ -6,7 +6,7 @@ import { applyEdits, spanOf } from '../shared/apply.ts'
 import { buildIndex, find } from '../web/src/river/find.ts'
 import { readDate } from '../web/src/core/read-date.ts'
 import { Spring } from '../web/src/core/spring.ts'
-import { say } from '../web/src/core/time.ts'
+import { say, tapeName } from '../web/src/core/time.ts'
 
 const item = (n: number, d: string, extra: Partial<Item> = {}): Item => {
   const [t, t2] = spanOf(d)
@@ -204,4 +204,11 @@ describe('people', () => {
     expect(applyEdits(withPeople(), [{ type: 'apart', group: 'gb', other: 'ga', apart: true }]).people[0].maybe).toEqual(['gc'])
     expect(applyEdits(withPeople(), [{ type: 'apart', group: 'gb', other: 'ga', apart: true }, { type: 'apart', group: 'ga', other: 'gb', apart: false }]).people[0].maybe).toEqual(['gb', 'gc'])
   })
+})
+
+it('a tape is called what its label says', () => {
+  expect(tapeName('a/Dec1990_Jan1991.mp4')).toBe('Dec 1990 / Jan 1991')
+  expect(tapeName('a/1992 Summer.mp4')).toBe('1992 Summer')
+  expect(tapeName('b/555-12000.mp4')).toBe('Tape 12')
+  expect(tapeName('b/555-31.mp4')).toBe('')
 })

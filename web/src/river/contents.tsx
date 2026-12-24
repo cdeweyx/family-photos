@@ -40,6 +40,9 @@ export function Contents({ cat, handle }: { cat: Catalog; handle: { current: Con
   return <nav class="contents" ref={root} aria-label="What's in each year" />
 }
 
+const pen = document.createElement('canvas').getContext('2d')!
+const measure = (text: string, size: number) => { pen.font = `600 ${size}px Familjen, sans-serif`; return pen.measureText(text).width }
+
 function write(s: Space, k: number): HTMLElement {
   const b = bandsOf(s.groups)[k], coat = coatOf(Number(b.band.split('|').pop()) || 0)
   const el = document.createElement('div')
@@ -60,9 +63,17 @@ function write(s: Space, k: number): HTMLElement {
   const biggest = new Set([...good].sort((x, y) => y.items.length - x.items.length).slice(0, room - 1))
   const some = good.length <= room ? good : good.filter((g) => biggest.has(g))
   list.className = (two ? 'two' : '') + (some.length <= room * 0.8 ? ' airy' : '')
+  const face = s.layouts[1].boxes![k], airy = some.length <= room * 0.8 && s.H >= 700 && s.W < 1800
+  el.dataset.size = airy ? '18' : '16.5'
+  const room1 = (face.w - face.pad * 2 - (two ? 12 : 0)) / (two ? 2 : 1) - 2
   for (const g of some) {
     const li = document.createElement('li'), a = document.createElement('button')
     a.textContent = g.label || g.sub || ''
+    // A long name gets a little smaller before it gets cut.
+    const size = el.dataset.size ? Number(el.dataset.size) : 16.5
+    const over = measure(a.textContent, size) / room1
+    if (over > 1 && size / over >= 13.5) a.style.fontSize = `${(size / over).toFixed(1)}px`
+    a.title = over * 13.5 > size ? a.textContent : ''
     a.onclick = () => { s.onInput(); s.go(g.hero, 2) }
     li.append(a)
     list.append(li)

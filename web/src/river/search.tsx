@@ -23,13 +23,15 @@ export function SearchBox({ cat }: { cat: Catalog }) {
       if (!q.trim()) { setCount(null); setHeard(0); return }
       const shown = (spoken: boolean) => new Set([...find(index, q, spoken)].filter((i) => showable(cat.items[i])))
       const all = shown(true), seen = shown(false)
-      const hits = listen || !seen.size ? all : seen
-      setHeard(all.size - hits.size)
+      const told = new Set([...all].filter((i) => !seen.has(i)))
+      const hits = !seen.size ? all : listen && told.size ? told : seen
+      setHeard(seen.size ? all.size - hits.size : 0)
       setCount(hits.size)
       if (!hits.size) return
       did.current = true
       tab.value = 'time'
       narrow(cat, q.trim(), (_, i) => hits.has(i))
+      void cue()
     }, 160)
     return () => clearTimeout(t)
   }, [q, index, listen])
@@ -48,7 +50,6 @@ export function SearchBox({ cat }: { cat: Catalog }) {
     searching.value = false
     if ((!q.trim() || !count) && did.current) widen(cat)
     live.space!.wake()
-    if (q.trim() && count) void cue()
     document.querySelector<HTMLElement>('.stage')?.focus()
   }
   const chips = useMemo(() => {
@@ -64,7 +65,7 @@ export function SearchBox({ cat }: { cat: Catalog }) {
           if (e.key === 'Enter') close()
         }} />
       {!q && <div class="chips">{chips.map((c) => <button key={c} onClick={() => { setQ(c); input.current?.focus() }}>{c}</button>)}</div>}
-      <p role="status">{count === null ? 'Search what happened, where, a year, or something someone said' : count ? `${count.toLocaleString()} found` : 'Nothing matches that yet'}{heard > 0 && <button class="textual" onClick={() => setListen(true)}>{heard} more where someone says it</button>}</p>
+      <p role="status">{count === null ? 'Search what happened, where, a year, or something someone said' : count ? `${count.toLocaleString()} ${listen ? (count === 1 ? 'film where someone says it' : 'films where someone says it') : 'found'}` : 'Nothing matches that yet'}{heard > 0 && <button class="textual" onClick={() => setListen(!listen)}>{listen ? `Back to the ${heard} you can see it in` : `${heard} more where someone says it`}</button>}</p>
       <button class="textual" onClick={close}>Done</button>
     </div>
   )
