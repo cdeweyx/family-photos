@@ -1,5 +1,5 @@
 // Search over titles, descriptions, places, dates, notes and what people said on tape.
-import type { Catalog } from '../core/types.ts'
+import type { Catalog, Item } from '../core/types.ts'
 import { dayToDate, yearOf } from '../core/time.ts'
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
@@ -40,6 +40,9 @@ export function buildIndex(cat: Catalog): Index {
   })
   return { text, said, years }
 }
+
+/** Whether its own words say so: a cake on the porch isn't a beach, though it was a day there. */
+export const says = (it: Item, q: string) => { const has = new Set(words(`${it.name ?? ''} ${it.cap ?? ''}`).map(stem)); return words(q).every((w) => SKIP.has(w) || has.has(stem(w))) }
 
 const SKIP = new Set(['the', 'a', 'an', 'of', 'in', 'on', 'at', 'and', 'with', 'to', 'from', 'my', 'our'])
 

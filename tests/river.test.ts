@@ -4,7 +4,7 @@ import { close, everything, moments, single, years } from '../web/src/river/layo
 import { bound } from '../web/src/river/binding.ts'
 import { ageless, filed, tellsAge, timeline, when } from '../web/src/river/groups.ts'
 import { applyEdits, spanOf } from '../shared/apply.ts'
-import { buildIndex, find } from '../web/src/river/find.ts'
+import { buildIndex, find, says } from '../web/src/river/find.ts'
 import { Spring } from '../web/src/core/spring.ts'
 import { say, tapeName } from '../web/src/core/time.ts'
 
@@ -117,6 +117,10 @@ describe('binding the same pictures into other books', () => {
     expect(books('place').get('The lake')).toEqual([0, 1, 2, 9])
     expect(bound(c, 'place', (_, i) => i > 8).flatMap((g) => g.items)).toEqual([9, 10, 40])
   })
+  it('puts the picture somebody chose on the front, when it is in the book', () => {
+    const chosen = { ...c, places: [{ ...c.places![0], front: c.places![0].items[1] }] }
+    expect(new Set(bound(chosen, 'place').map((g) => g.front))).toEqual(new Set([c.items.findIndex((it) => it.id === c.places![0].items[1])]))
+  })
   it('never invents a cover: it is one of the pictures in the book', () => { for (const g of bound(c, 'person')) if (g.front !== undefined) expect(books('person').get(g.band.split('|').pop()!)).toContain(g.front) })
 })
 
@@ -175,6 +179,11 @@ describe('search', () => {
     expect([...find(ix, 'birthday')].sort()).toEqual([0, 3])
     expect([...find(ix, 'porch birthdays')]).toEqual([0])
     expect([...find(ix, 'pres')]).toEqual([2])
+  })
+  it('knows what a picture says it shows from what it was only near', () => {
+    const it = item(1, '1969-07', { name: 'Cake on the porch', cap: 'Three children at the beaches' })
+    expect(says(it, 'the beach')).toBe(true)
+    expect(says(it, 'snow')).toBe(false)
   })
   it('understands years, decades and months', () => {
     expect([...find(ix, '1969')]).toEqual([0, 1])

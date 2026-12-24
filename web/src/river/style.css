@@ -156,10 +156,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 .showing .strip { visibility: hidden; }
 .strip-years { position: absolute; left: 0; right: 0; bottom: 14px; height: 32px; pointer-events: none; }
 .strip-years span { position: absolute; left: 0; bottom: 0; width: var(--w); height: 32px; transform: translateX(var(--x)); overflow: hidden; white-space: nowrap; text-align: center; font: 400 var(--f6)/32px var(--serif); background: linear-gradient(90deg, rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.16) 5px, transparent 12px, transparent calc(100% - 8px), rgb(0 0 0 / 0.16)), var(--cloth); color: var(--foil); border-radius: 2px; box-shadow: 0 1px 2px rgb(20 35 55 / 0.25); transition: translate 0.18s var(--out), box-shadow 0.18s, width 0.18s var(--out), transform 0.18s var(--out); }
-.strip-years i, .strip-years b { font-style: normal; font-weight: 400; }
-.strip-years b { display: none; }
-.strip-years .here { translate: 0 -4px; height: 36px; width: var(--hw, var(--w)); transform: translateX(var(--hx, var(--x))); box-shadow: 0 4px 10px rgb(20 35 55 / 0.3); z-index: 1; }
-.strip-years .here i { display: none; } .strip-years .here b { display: inline; }
+.strip-years .here { translate: 0 -4px; height: 36px; box-shadow: 0 4px 10px rgb(20 35 55 / 0.3); z-index: 1; }
 .strip-window { position: absolute; left: 0; bottom: 10px; height: 40px; pointer-events: none; }
 .strip-bubble { position: absolute; z-index: 2; left: 0; bottom: 66px; width: 0; opacity: 0; pointer-events: none; transition: opacity 0.15s; }
 .strip-bubble.on { opacity: 1; }

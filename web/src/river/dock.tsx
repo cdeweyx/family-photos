@@ -7,7 +7,7 @@ import { held, type Marble, type Slot } from './glass.ts'
 import { ART, NAME, by, level, live, narrowed, open, ready } from './store.ts'
 import { WAYS, bindBy, bindOnly, light, widen } from './views.ts'
 import { named, placeName, portrait } from './binding.ts'
-import { buildIndex, find } from './find.ts'
+import { buildIndex, find, says } from './find.ts'
 import { showable } from './groups.ts'
 import { cover } from './layout.ts'
 import { play } from './play.ts'
@@ -48,7 +48,7 @@ export function Dock({ cat }: { cat: Catalog }) {
   return <>{!ART.value && <h1 class="headline"><span class="family">{NAME.value}</span></h1>}<Bar cat={cat} /></>
 }
 
-interface Word { text: string; ids: Set<string>; item: number; crop: number[]; kind: number }
+interface Word { text: string; ids: Set<string>; /** The ones that plainly show it. */ first?: Set<string>; item: number; crop: number[]; kind: number }
 /** The people, occasions and places worth offering, each with the picture that goes in its marble. */
 function wordsOf(cat: Catalog, small: boolean, low: boolean): Word[] {
   const index = new Map(cat.items.map((it, i) => [it.id, i]))
@@ -58,12 +58,13 @@ function wordsOf(cat: Catalog, small: boolean, low: boolean): Word[] {
   const seen = (l: Iterable<string>) => [...l].map((id) => index.get(id)).filter((i): i is number => i !== undefined && showable(cat.items[i]))
   /** An occasion's picture shows what it is, when one does: a bat for baseball, not whoever was there. */
   const shows = (list: number[], label: string, kind: number) => { const word = label.toLowerCase().replace(/^(the|on) /, '').replace(/s$/, ''), of = list.filter((i) => cat.items[i].k === 'p' && (cat.items[i].cap ?? '').toLowerCase().replace(/baseball (cap|hat)/g, '').includes(word)); return kind === 1 && of.length > 2 ? of : list }
-  const book = (l: { label: string; items: string[] }[] | undefined, n: number, kind: number): Word[] => [...(l ?? [])].sort((a, b) => b.items.length - a.items.length).slice(0, n).map((x) => ({ text: (kind === 2 ? placeName(cat, x.label) : x.label).replace(/ National Park$/, ''), ids: new Set(x.items), item: best(shows(seen(x.items), x.label, kind), kind === 2), crop: none, kind }))
+  const front = (id?: string) => { const i = id === undefined ? undefined : index.get(id); if (i === undefined || used.has(i)) return; used.add(i); return i }
+  const book = (l: { label: string; items: string[]; front?: string }[] | undefined, n: number, kind: number): Word[] => [...(l ?? [])].sort((a, b) => b.items.length - a.items.length).slice(0, n).map((x) => ({ text: (kind === 2 ? placeName(cat, x.label) : x.label).replace(/ National Park$/, ''), ids: new Set(x.items), first: kind === 1 ? new Set(shows(seen(x.items), x.label, kind).map((i) => cat.items[i].id)) : undefined, item: front(x.front) ?? best(shows(seen(x.items), x.label, kind), kind === 2), crop: none, kind }))
   const people = named(cat).sort((a, b) => b.faces.length - a.faces.length)
   const who = people.slice(0, 8).map((p): Word => {
     const mine = new Set(p.faces.map((f) => f.item)), at = portrait(cat, p, mine), i = at.front ? index.get(at.front)! : best(seen(mine))
     if (at.front) used.add(i)
-    return { text: p.name, ids: mine, item: i, crop: at.round ?? none, kind: 0 }
+    return { text: p.name, ids: mine, first: new Set(p.faces.filter((f) => f.box[3] > 0.14).map((f) => f.item)), item: i, crop: at.round ?? none, kind: 0 }
   })
   return [...who, ...book(cat.places, low ? 0 : 4, 2), ...book(cat.traditions, small ? 4 : 6, 1)].filter((w) => w.item >= 0).sort((a, b) => a.kind - b.kind)
 }
@@ -139,7 +140,7 @@ function Bar({ cat }: { cat: Catalog }) {
   }, [asking, set])
 
   const keepIds = (ids: Set<string>) => (it: Item) => ids.has(it.id)
-  const land = (text: string, keep: (it: Item, i: number) => boolean) => bindOnly(cat, by.value, text, keep)
+  const land = (text: string, keep: (it: Item, i: number) => boolean, first?: Set<string>) => bindOnly(cat, by.value, text, keep, first)
   /** One marble comes to the middle, its pictures light up around it, and then they come down. */
   const pick = (k: number) => {
     if (took >= 0) return
@@ -149,7 +150,7 @@ function Bar({ cat }: { cat: Catalog }) {
     s.glass.marbles.forEach((m, i) => { m.on = i === k; m.hot = false; m.lit = i === k })
     place(s.glass.marbles, k)
     s.wake()
-    later.current = window.setTimeout(() => land(w.text, keepIds(w.ids)), s.reduced ? 500 : 1250)
+    later.current = window.setTimeout(() => land(w.text, keepIds(w.ids), w.first), s.reduced ? 500 : 1250)
   }
   /** What a picture shows comes first. Only when nothing shows it, films where someone says it. */
   const found = (v: string) => { const of = (spoken: boolean) => new Set([...find(index, v, spoken)].filter((i) => showable(cat.items[i]))), seen = of(false); return seen.size ? seen : of(true) }
@@ -169,7 +170,7 @@ function Bar({ cat }: { cat: Catalog }) {
     const hits = found(want)
     if (!hits.size) return
     void cue([...hits].map((i) => cat.items[i]), want)
-    land(want, (_, i) => hits.has(i))
+    land(want, (_, i) => hits.has(i), words.find((w) => w.text.toLowerCase().includes(want.toLowerCase()))?.first ?? new Set(cat.items.filter((it, i) => hits.has(i) && says(it, want)).map((it) => it.id)))
   }
 
   // Take hold of the lens and everything lifts. Let go over a word and that's how it comes down.

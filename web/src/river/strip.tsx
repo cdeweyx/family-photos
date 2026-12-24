@@ -12,8 +12,8 @@ interface Mark { id: string; label: string; x: number; w: number }
 /** What fits on a tab. A year can be its last two numbers, as people say it. A name is whole or not there. */
 const YEAR = /^\d{4}$/
 const brief = (m: Mark, tight: boolean) => (YEAR.test(m.label) ? (!tight ? m.label : m.w > 15 ? m.label.slice(2) : '') : m.w >= m.label.length * 7.5 + 6 ? m.label : '')
-/** The tab you're at always says its whole name, over its neighbors if it has to. */
-const wide = (m: Mark, tight: boolean) => { if (brief(m, tight) === m.label) return {}; const w = YEAR.test(m.label) ? 38 : Math.min(innerWidth - 24, m.label.length * 8 + 16), x = clamp(m.x + m.w / 2 - w / 2, 12, innerWidth - 12 - w); return { '--hx': `${x.toFixed(1)}px`, '--hw': `${w.toFixed(1)}px` } }
+/** The tab you're at says its whole name, and the others move over to make room for it. */
+const wide = (m: Mark, tight: boolean) => (brief(m, tight) === m.label ? m.w : YEAR.test(m.label) ? 38 : Math.min(innerWidth * 0.5, m.label.length * 8 + 16))
 
 export interface StripHandle { draw(f: Frame): void; layout(): void }
 
@@ -24,6 +24,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
   const bubble = useRef<HTMLDivElement>(null)
   const [marks, setMarks] = useState<{ id: string; label: string; x: number; w: number }[]>([])
   const [at, setAt] = useState<number | null>(null)
+  const [here, setHere] = useState(-1), last = useRef(-1)
   const down = useRef(false)
   /** Where the press started, until it turns into a drag. A press that never moves opens that year. */
   const press = useRef<number | null>(null)
@@ -47,7 +48,8 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         el.style.width = `${width.toFixed(1)}px`
         el.classList.toggle('thin', width < 9)
         const mid = (a + b) / 2
-        for (const c of years.current!.children as Iterable<HTMLElement>) c.classList.toggle('here', mid >= +c.dataset.a! && mid < +c.dataset.b!)
+        const now = live.space!.stripMarks.findIndex((m) => mid >= m.x && mid < m.x + m.w)
+        if (now >= 0 && now !== last.current) setHere((last.current = now))
         if (down.current) root.current!.setAttribute('aria-valuenow', String(Math.round(((f.window[0] + f.window[1]) / 2) * 100)))
         root.current!.setAttribute('aria-valuetext', when(titleOf(cat, cat.items[f.center], f.center), cat.items[f.center].d, cat.items[f.center].conf))
       },
@@ -67,6 +69,9 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
   }
   const tight = marks.some((m) => m.w < 36)
   const it = at === null ? null : cat.items[at]
+  const me = marks[here], grown = me ? wide(me, tight) : 0, first = marks[0]?.x ?? 0, end = marks.length ? marks[marks.length - 1].x + marks[marks.length - 1].w : 0
+  const squeeze = me ? (end - first - grown) / Math.max(1, end - first - me.w) : 1
+  const shift = (m: Mark, n: number) => (me && n > here ? end - (end - m.x) * squeeze : first + (m.x - first) * squeeze)
   return (
     <div class="strip" ref={root} role="slider" tabIndex={0} aria-label="Move through time" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}
       onPointerDown={(e) => { e.stopPropagation(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); press.current = e.clientX; space().onInput(); show(e) }}
@@ -97,7 +102,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         s.travel(s.groups[g].hero)
       }}>
       <div class="strip-window" ref={win} />
-      <div class="strip-years" ref={years}>{marks.map((m) => { const c = clothOf(m.id); return <span key={m.id + m.x} data-a={m.x} data-b={m.x + m.w} style={{ '--x': `${m.x.toFixed(1)}px`, '--w': `${m.w.toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil, ...wide(m, tight) }}><i>{brief(m, tight)}</i><b>{m.label}</b></span> })}</div>
+      <div class="strip-years" ref={years}>{marks.map((m, n) => { const c = clothOf(m.id), on = n === here; return <span key={m.id + m.x} class={on ? 'here' : ''} style={{ '--x': `${shift(m, n).toFixed(1)}px`, '--w': `${(on ? grown : m.w * squeeze).toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil }}>{on ? m.label : brief(m, tight)}</span> })}</div>
       <div class={'strip-bubble' + (it ? ' on' : '')} ref={bubble}>
         {it && <div><img src={mediaUrl(it, 's')} alt="" style={it.rot ? { transform: `rotate(${it.rot}deg)` } : undefined} /><b>{when(titleOf(cat, it, cat.items.indexOf(it)), it.d, it.conf)}</b></div>}
       </div>

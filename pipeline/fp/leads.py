@@ -2,7 +2,8 @@
 
 Choices live in the library (analysis/leads.json), never here:
   moments {moment id: item id}, years {year: [item ids, best first]}, focus {item id: [x, y]},
-  openers [{id, month?}], play {year: [item ids]}, weak [item ids]
+  openers [{id, month?}], play {year: [item ids]}, weak [item ids],
+  fronts {person id, place name or occasion key: item id}
 """
 from fp.paths import ANALYSIS, read_json
 
@@ -35,6 +36,11 @@ def choose(cat, picks=None):
         lead = picks.get("moments", {}).get(m["id"])
         if lead and any(it["id"] == lead for it in items[m["from"]:m["to"]]):
             m["hero"] = lead
+    for lane, name in ("people", "id"), ("places", "label"), ("traditions", "key"):
+        for one in cat.get(lane) or []:
+            one.pop("front", None)
+            if picks.get("fronts", {}).get(one[name]) in by:
+                one["front"] = picks["fronts"][one[name]]
     known = [o for o in picks.get("openers", []) if o["id"] in by]
     if known:
         cat["openers"] = known
