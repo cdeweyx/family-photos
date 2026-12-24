@@ -105,7 +105,7 @@ export class Labels {
     }
     for (const b of f.lanes!.boxes) place('lane' + b.key, 'lane', b.label, b.sub, pad, space.midY + f.lanes!.off + b.y - (small ? 0 : 2))
     for (const m of f.lanes!.marks) {
-      place(`mark${m.x | 0},${m.y | 0}`, 'band', m.label, undefined, pad + m.x, space.midY + f.lanes!.off + m.y)
+      place(`mark${m.label},${m.x | 0},${m.y | 0}`, 'band', m.label, undefined, pad + m.x, space.midY + f.lanes!.off + m.y)
     }
   }
 }

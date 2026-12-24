@@ -139,7 +139,7 @@ export class FaceGl {
       gl.uniform4f(u.m, s, 0, b.x + b.w / 2, b.y + b.h / 2)
       gl.uniform4f(u.mid, p.w / 2, p.h / 2, p.w, p.h)
       gl.uniform1f(u.soft, Math.max(1, Math.log2(Math.max(p.w, p.h)) - 5.2))
-      gl.uniform4f(u.look, alpha, 0.5 * Math.min(1, light * 1.6), 0, 1)
+      gl.uniform4f(u.look, alpha, 0.82 * Math.min(1, light * 1.6), 0, 1)
       gl.bindTexture(gl.TEXTURE_2D, t.tex)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }

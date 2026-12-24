@@ -42,10 +42,16 @@ export type Holder = 'slide' | 'film' | 'tape' | 'print'
 export const holder = (it: Item): Holder => (it.k === 's' ? (it.quiet ? 'film' : 'tape') : it.t < 32873 ? 'slide' : 'print')
 /** How much of the holder shows around a picture: left, top, right, bottom, as shares of the picture's size. */
 export function rim(it: Item): [number, number, number, number] {
+  const r = whole(it)
+  // On a phone there's less room to give away, so everything it came in gets thinner.
+  return slim ? [r[0] * 0.55, r[1] * 0.55, r[2] * 0.55, r[3] * (holder(it) === 'tape' ? 0.75 : 0.55)] : r
+}
+let slim = false
+const whole = (it: Item): [number, number, number, number] => {
   const k = holder(it)
   if (k === 'slide') return it.w >= it.h ? [0.055, 0.075, 0.055, 0.125] : [0.075, 0.055, 0.125, 0.055]
   if (k === 'film') return [0.125, 0.03, 0.035, 0.03]
-  if (k === 'tape') return [0.045, 0.045, 0.045, 0.135]
+  if (k === 'tape') return [0.026, 0.026, 0.026, 0.105]
   return [0.035, 0.035, 0.035, 0.035]
 }
 
@@ -175,7 +181,7 @@ export function lanes(items: Item[], list: Lane[], s: Stage): { layout: Layout; 
   const gap = small ? 8 : 16
   const full = small ? (room - gap * 2) / 3 : Math.max(96, Math.min(168, s.h / 5))
   const cell = full / 3
-  const head = small ? 34 : 0, foot = 24, between = small ? 26 : 30
+  const head = small ? 34 : 0, foot = 31, between = small ? 26 : 30
   const out = blank(items.length)
   const boxes: LaneBox[] = []
   const marks: LaneMark[] = []
@@ -214,7 +220,7 @@ export function lanes(items: Item[], list: Lane[], s: Stage): { layout: Layout; 
         k++
       }
       put(out, top, x + lead / 2 - 1, y + lead / 2, lead - 2, lead - 2)
-      marks.push({ label: v.k, x, y: y + lead + 3 })
+      marks.push({ label: v.k, x, y: y + lead + 7 })
       x += w + gap
     })
     boxes.push({ key: lane.key, label: lane.label, sub: lane.sub, y: start, h: lead })
@@ -233,7 +239,7 @@ const yearKey = (g: Group) => g.band.split('|').pop()!
 /** Inside, a year starts with its box, opened: its number and what's in it. The pictures lie beside it. */
 export const listed = (s: Stage) => (s.w < 700 ? 0 : Math.max(6, Math.floor((s.h - 12 - 178 * scale(s)) / (23 * scale(s)))))
 const scale = (s: Stage) => (s.w < 700 ? 0.8 : Math.min(1.6, Math.max(0.86, s.h / 712)))
-export const openBox = (s: Stage, count: number) => (s.w < 700 ? Math.round(s.w * 0.22) : Math.round((count > listed(s) ? 540 : 324) * scale(s)))
+export const openBox = (s: Stage, count: number) => (s.w < 700 ? Math.round(s.w * 0.15) : Math.round((count > listed(s) ? 540 : 324) * scale(s)))
 function lay(items: Item[], groups: Group[], s: Stage, between: number, year: (b: ReturnType<typeof bandsOf>[0], x: number, first: number, words: Float32Array, out: Layout) => number): Layout {
   const out: Layout = { ...blank(items.length), unit: 1, width: 0, boxes: [], words: new Float32Array(groups.length * 3) }
   const k = scale(s), top = -s.h / 2 + 4, h = s.h - (s.w < 700 ? 8 : 12)
@@ -283,7 +289,7 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
     if (s.w < 700) {
       // A phone is tall: every column is the same width, and holds as many as fit.
       // The year's cover gets a column's full width, and the rest are sized so two always fit.
-      const w = s.w * 0.58
+      const w = s.w * 0.63
       const tight = new Map<number, number>()
       const most = (n: number) => tight.get(n) ?? (n === at ? tall - under(b.groups[n], w) : Math.min(tall * 0.405, tall / 2 - under(b.groups[n], w)))
       let c: number[] = [], used = 0
@@ -428,11 +434,11 @@ export function single(items: Item[], groups: Group[], s: Stage & { fullW: numbe
   groups.forEach((grp, n) => {
     for (const i of grp.items) {
       // The holder runs off the edges a little, so the picture gets the room.
-      const a = items[i].w / items[i].h, r = rim(items[i]), g = Math.sqrt(aspect(items[i]))
+      const a = items[i].w / items[i].h, r = s.w < 700 ? [0, 0, 0, 0] : rim(items[i]), g = Math.sqrt(aspect(items[i]))
       // A deep bottom edge, like a tape's, would sit under the shelf of years.
       // On a phone a film's controls go under its name, so the film gives up that much.
       const less = s.w < 700 && items[i].k === 's' ? 70 : 0, fullH = s.fullH - less
-      const h = Math.min(fullH, s.fullW / a, (fullH * 1.08) / (1 + (r[1] + r[3]) * g), (s.w < 700 ? s.w - 14 : s.fullW + 70) / (a + (r[0] + r[2]) * g))
+      const h = Math.min(fullH, s.fullW / a, (fullH * 1.08) / (1 + (r[1] + r[3]) * g), (s.w < 700 ? s.w : s.fullW + 70) / (a + (r[0] + r[2]) * g))
       if (grp.band !== band) out.boxes!.push({ text: yearOfBand(grp.band), x: x - s.w * 0.4, w: 60, lid: -s.h / 2, y: -s.h / 2 + 20, h: s.h - 20, cap: 20, pad: 8, num: 20 })
       band = grp.band
       put(out, i, x + s.w / 2, s.top - less / 2 - ((r[3] - r[1]) / 2) * g * h, h * a, h)
@@ -445,5 +451,6 @@ export function single(items: Item[], groups: Group[], s: Stage & { fullW: numbe
 
 /** All five, for one stage and one set of groups. */
 export function layAll(items: Item[], groups: Group[], s: Stage & { fullW: number; fullH: number; top: number }): Layout[] {
+  slim = s.w < 700
   return [everything(items, groups, s), years(items, groups, s), moments(items, groups, s), close(items, groups, s), single(items, groups, s)]
 }
