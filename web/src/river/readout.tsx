@@ -1,39 +1,13 @@
-// What you're looking at, in words, by the line at the bottom.
+// A heading for a chosen set of pictures: a search, or one person.
 import type { Catalog } from '../core/types.ts'
-import { say, yearOf } from '../core/time.ts'
-import { before, center, level, live, narrowed, open, panel } from './store.ts'
-import { titleOf } from './openbar.tsx'
+import { yearOf } from '../core/time.ts'
+import { level, live, narrowed, open } from './store.ts'
 
-export function Readout({ cat }: { cat: Catalog }) {
-  const l = level.value
-  const at = open.value >= 0 ? open.value : center.value
-  const it = cat.items[at]
-  if (!it) return null
-  const items = live.space ? live.space.order : []
+export function Chosen({ cat }: { cat: Catalog }) {
   const n = narrowed.value
-  const m = cat.moments.find((m) => at >= m.from && at < m.to)
-  // Further out, the years and moments say what they are themselves. Only a chosen set needs a heading.
-  if (open.value < 0) {
-    if (!n || l > 0.5) return null
-    return <Head h={n.label} p={`${n.count.toLocaleString()} ${n.count === 1 ? 'picture' : 'pictures'}, ${years(cat, items)}`} />
-  }
-  const date = say(open.value >= 0 ? it.d : it.d.split('T')[0], it.conf, { time: open.value >= 0 && it.conf === 4 && it.k === 'p' })
-  const title = titleOf(cat, it, at)
-  return (
-    <header class="caption">
-      <h1>{title || date}</h1>
-      <p>
-        {before.value && <span class="scan">As scanned</span>}
-        {title && <span>{date}</span>}
-        {m?.place && <span>{m.place}</span>}
-        {it.dmg && <span>Damaged tape, the sound survives</span>}
-        {it.conf < 4 && <button class="sure" onClick={() => (panel.value = panel.value === 'info' ? null : 'info')}>{it.conf <= 1 ? 'A guess. See why' : 'How we know'}</button>}
-      </p>
-    </header>
-  )
+  if (!n || open.value >= 0 || level.value > 0.5) return null
+  return <header class="chosen"><h1>{n.label}</h1><p>{`${n.count.toLocaleString()} ${n.count === 1 ? 'picture' : 'pictures'}, ${years(cat, live.space ? live.space.order : [])}`}</p></header>
 }
-const Head = ({ h, p }: { h: string; p: string }) => <header class="caption set"><h1>{h}</h1><p>{p || '\u00a0'}</p></header>
-
 function years(cat: Catalog, items: ArrayLike<number>) {
   let a = Infinity, b = -Infinity
   for (let i = 0; i < items.length; i++) {

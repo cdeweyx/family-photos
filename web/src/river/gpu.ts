@@ -88,33 +88,70 @@ void main() {
   o = vec4(c * a, a);
 }`
 
-const GLOW_FS = `#version 300 es
+/** What a picture came in: a card slide mount, a frame of film, a tape, or a print with a white border. */
+const MAT_FS = `#version 300 es
 precision highp float;
-precision highp sampler2DArray;
 in vec2 q;
 flat in vec4 vPic, vTex, vFilm, vLook, vMore;
 flat in vec2 size;
-uniform sampler2DArray micro;
-uniform vec4 microGrid;
-uniform float grow;
+uniform float dpr;
 out vec4 o;
+float box(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float on(float d) { return clamp(0.5 - d * dpr, 0.0, 1.0); }
 void main() {
-  // The light a picture throws on the wall around it: its own colors, very soft.
+  float g = vLook.w, kind = vTex.w;
+  float r = kind < 0.5 ? 0.03 * g : kind < 1.5 ? 0.004 * g : kind < 2.5 ? 0.024 * g : 0.004 * g;
   vec2 h = size * 0.5;
-  vec2 st = clamp(q / size + 0.5, 0.04, 0.96);
-  float n = vFilm.w, page = floor(n / microGrid.y), k = n - page * microGrid.y;
-  vec2 cell = vec2(mod(k, microGrid.x), floor(k / microGrid.x));
-  vec3 c = vec3(0.0);
-  for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) {
-    vec2 u = clamp(st + (vec2(x, y) - 1.0) * 0.22, 0.12, 0.88);
-    c += textureLod(micro, vec3((cell + u) * microGrid.z, page), 3.0).rgb;
+  float d = box(q, h, r);
+  // It lies on the table, so it throws a small soft shadow, down and a little to the right.
+  float far = clamp(g * 0.022, 2.0, 9.0);
+  float s = box(q - vec2(far * 0.25, far * 0.6), h, r);
+  float shade = 0.3 * exp(-pow(max(s + far * 0.4, 0.0) / far, 2.0)) + 0.2 * on(d - 0.6);
+  vec2 w = q - vPic.xy, wh = vPic.zw * 0.5;
+  float hole = box(w, wh, 0.022 * g);
+  vec3 c;
+  float solid = on(d);
+  if (kind < 0.5) {
+    float n = hash(floor(q * 1.3 / max(g / 420.0, 0.6)));
+    c = vec3(0.925, 0.948, 0.957) + (n - 0.5) * 0.022;
+    // The press left a ring around the window.
+    float ring = abs(hole - 0.017 * g) - max(0.4, 0.0016 * g);
+    c = mix(c, vec3(0.80, 0.84, 0.86), on(ring) * 0.8);
+    c = mix(c, vec3(1.0), on(abs(hole - 0.0205 * g) - max(0.4, 0.0016 * g)) * 0.9);
+    c = mix(c, vec3(1.0), on(hole - 0.005 * g));
+    // The year's stripes, on the wide side.
+    float t = vMore.x > 0.5 ? (q.y - (vPic.y + wh.y)) / (h.y - vPic.y - wh.y) : (q.x - (vPic.x + wh.x)) / (h.x - vPic.x - wh.x);
+    float px = (vMore.x > 0.5 ? h.y - vPic.y - wh.y : h.x - vPic.x - wh.x);
+    c = mix(c, vTex.rgb, on((abs(t - 0.52) - 0.15) * px));
+    c = mix(c, vFilm.rgb, on((abs(t - 0.78) - 0.045) * px));
+    c -= 0.10 * smoothstep(-0.012 * g, 0.0, d) * smoothstep(0.2, 1.0, q.y / h.y);
+  } else if (kind < 1.5) {
+    c = vec3(0.075, 0.08, 0.095);
+    // One hole for every frame. The table shows through it.
+    float lane = vPic.x - wh.x + h.x;
+    float notch = box(q - vec2(-h.x + lane * 0.5, 0.0), vec2(lane * 0.27, min(lane * 0.36, h.y * 0.3)), lane * 0.09);
+    solid *= 1.0 - on(notch);
+    c = mix(c, vTex.rgb, on(abs(q.x + h.x - lane * 0.93) - max(0.5, lane * 0.018)) * 0.9);
+  } else if (kind < 2.5) {
+    c = vec3(0.095, 0.105, 0.125) + 0.09 * smoothstep(-0.012 * g, 0.0, d) * smoothstep(0.0, -1.0, q.y / h.y);
+    // Its label, with the year's color along the top.
+    float y0 = vPic.y + wh.y, room = h.y - y0;
+    vec2 lc = vec2(-h.x * 0.36, y0 + room * 0.5), lh = vec2(h.x * 0.56, room * 0.27);
+    float lab = box(q - lc, lh, room * 0.07);
+    c = mix(c, vec3(0.955, 0.965, 0.97), on(lab));
+    c = mix(c, vTex.rgb, on(lab) * on(q.y - (lc.y - lh.y * 0.3)));
+    // Five ribs where a thumb goes.
+    float rib = abs(fract((q.x - h.x * 0.42) / (g * 0.022)) - 0.5) - 0.18;
+    c = mix(c, vec3(0.02), on(rib * g * 0.022) * step(h.x * 0.42, q.x) * step(q.x, h.x * 0.42 + g * 0.11) * on(abs(q.y - lc.y) - lh.y) * 0.9);
+  } else {
+    c = vec3(0.988, 0.992, 0.994);
   }
-  c /= 9.0;
-  float d = length(max(abs(q) - h, 0.0)) / grow;
-  float fall = pow(clamp(1.0 - d, 0.0, 1.0), 2.6);
-  c = c * c * vLook.y * fall * vPic.w;
-  o = vec4(c + (hash(gl_FragCoord.xy) - 0.5) / 255.0, 0.0);
+  c = mix(c, vec3(0.03), on(hole));
+  c *= vLook.y;
+  float a = max(solid, shade * (1.0 - solid) * (kind > 0.5 && kind < 1.5 ? step(0.0, d) : 1.0)) ;
+  vec3 col = c * solid;
+  o = vec4(col, a) * vLook.z;
 }`
 
 function program(gl: WebGL2RenderingContext, vs: string, fs: string) {
@@ -183,7 +220,7 @@ export class Gpu {
   private canvas: HTMLCanvasElement
   private cat: Catalog
   private tile
-  private glow
+  private matte
   private solo
   private vao: WebGLVertexArrayObject
   private buf: WebGLBuffer
@@ -201,9 +238,9 @@ export class Gpu {
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
     this.tex = new Textures(gl, cat, small)
     this.tile = program(gl, VS, FS)
-    this.glow = program(gl, VS, GLOW_FS)
     this.solo = program(gl, VS, SOLO_FS)
-    this.data = new Float32Array(FLOATS * (cat.items.length * 4 + 256))
+    this.matte = program(gl, VS, MAT_FS)
+    this.data = new Float32Array(FLOATS * (cat.items.length * 6 + 256))
     this.vao = gl.createVertexArray()!
     gl.bindVertexArray(this.vao)
     this.buf = gl.createBuffer()!
@@ -216,7 +253,7 @@ export class Gpu {
     }
     const m = cat.micro
     const across = m.page / m.cell
-    for (const p of [this.tile, this.glow]) {
+    for (const p of [this.tile]) {
       gl.useProgram(p.p)
       gl.uniform4f(p.u('microGrid'), across, across * across, 1 / across, 0.75 / m.cell)
       gl.uniform1i(p.u('micro'), 0)
@@ -296,16 +333,25 @@ export class Gpu {
     })
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from)
   }
-  glows(from: number, to: number, grow: number) {
+  /** Adds a holder to the list. `win` is where the picture's middle is from its own, and how large. */
+  mat(x: number, y: number, w: number, h: number, win: [number, number, number, number], a: number[], b: number[], kind: number, g: number, alpha: number, light: number, wide: boolean) {
+    const o = this.count++ * FLOATS, d = this.data
+    d[o] = x; d[o + 1] = y; d[o + 2] = w; d[o + 3] = h
+    d[o + 4] = win[0]; d[o + 5] = win[1]; d[o + 6] = win[2]; d[o + 7] = win[3]
+    d[o + 8] = a[0]; d[o + 9] = a[1]; d[o + 10] = a[2]; d[o + 11] = kind
+    d[o + 12] = b[0]; d[o + 13] = b[1]; d[o + 14] = b[2]; d[o + 15] = 0
+    d[o + 16] = 0; d[o + 17] = light; d[o + 18] = alpha; d[o + 19] = g
+    d[o + 20] = wide ? 1 : 0; d[o + 21] = d[o + 22] = d[o + 23] = 0
+  }
+  mats(from: number, to: number) {
     if (to <= from) return
-    const { gl, glow, tex } = this
+    const { gl, matte } = this
     this.send(from, to)
     this.point(from)
-    gl.useProgram(glow.p)
-    gl.uniform2f(glow.u('view'), this.cssW, this.cssH)
-    gl.uniform1f(glow.u('grow'), grow)
-    gl.activeTexture(gl.TEXTURE0)
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex.micro)
+    gl.useProgram(matte.p)
+    gl.uniform2f(matte.u('view'), this.cssW, this.cssH)
+    gl.uniform1f(matte.u('grow'), 26)
+    gl.uniform1f(matte.u('dpr'), this.dpr)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from)
   }
   one(index: number, now: Solo, nowMix: number, before: Solo | null, beforeMix: number, wipe: number, lines = 0) {

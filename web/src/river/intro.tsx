@@ -37,8 +37,8 @@ export function startIntro(space: Space, cat: Catalog) {
   later(4500, () => (words.value = ''))
   later(5200, () => {
     // Back to the day it was taken, a breath, then the whole life.
-    space.go(i, 2, { remember: false, response: 1.7 })
-    later(2500, () => space.go(i, 0, { remember: false, response: 3.4 }))
+    space.go(i, 1, { remember: false, response: 2.2 })
+    later(2300, () => space.go(i, 0, { remember: false, response: 2.6 }))
     later(4600, () => (intro.value = false))
   })
 }
