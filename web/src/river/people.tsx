@@ -29,7 +29,7 @@ export function People({ cat }: { cat: Catalog }) {
   const show = (p: Person) => {
     const mine = new Set(p.faces.map((f) => f.item))
     tab.value = 'time'
-    narrow(cat, nameOf(p), (it) => mine.has(it.id), { z: mine.size < 60 ? 2 : 0 })
+    narrow(cat, nameOf(p), (it) => mine.has(it.id))
   }
   const asks = useMemo(() => {
     const by = new Map(cat.people.map((p) => [p.id, p]))

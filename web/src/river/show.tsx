@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { next, pause, show, stop } from './play.ts'
 import { toggleMute } from './openbar.tsx'
 import { muted, said } from './store.ts'
-import { INK, coatOf } from '../core/palette.ts'
-import { fit, numeral } from '../core/numeral.ts'
+import { clothOf } from '../core/look.ts'
+import { album, year as numeral, type Body } from './material.ts'
 import * as Icon from './icons.tsx'
 
 /** The front of a year's box, as big as the room. */
@@ -13,20 +13,17 @@ function Card({ year }: { year: string }) {
   if (year) last.current = year
   useEffect(() => {
     if (!year) return
-    const c = el.current!.getContext('2d')!, W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio), coat = coatOf(Number(year))
+    const c = el.current!.getContext('2d')!, W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio)
     el.current!.width = W * dpr
     el.current!.height = H * dpr
     c.scale(dpr, dpr)
-    c.fillStyle = INK[coat.box]
-    c.fillRect(0, 0, W, H)
-    const cap = Math.max(26, H * 0.075), { t, h } = fit(year, W * 0.84, H * 0.52), base = (H + cap + h) / 2
-    c.fillStyle = INK[coat.band]
-    c.fillRect(0, base - h * 0.62, W, h * 0.3)
-    numeral(c, year, (W - W * 0.84) / 2, base, h, t, INK[coat.ink])
-    c.fillStyle = 'rgb(10 14 40 / 0.22)'
-    c.fillRect(0, cap, W, 5)
-    c.fillStyle = INK[coat.lid]
-    c.fillRect(0, 0, W, cap)
+    const h = Math.min(H * 0.34, W * 0.2)
+    c.font = `400 ${h / 0.68}px Goudy`
+    const body: Body = { w: W + 40, h: H + 40, id: String(year), text: ' ', far: 0, rise: 0, turned: 0, num: h, pad: 0, cap: 0, hole: [0, 0, 0, 0] }
+    c.save(); c.translate(-14, -10)
+    album(c, body, dpr)
+    c.restore()
+    numeral(c, year, W / 2, H / 2 + h * 0.42, h, 'center', clothOf(year).foil)
   }, [year])
   return <canvas ref={el} class={'card' + (year ? ' on' : last.current ? ' gone' : '')} aria-hidden="true" />
 }
@@ -39,8 +36,10 @@ export function Show() {
   useEffect(() => {
     if (!on) return
     let t = 0
-    const move = () => { setNear(true); clearTimeout(t); t = window.setTimeout(() => setNear(false), 2400) }
-    move()
+    // With no pointer to move, the way to stop is always there.
+    const touch = matchMedia('(hover: none)').matches
+    const move = (_?: Event, ms = 2400) => { setNear(true); clearTimeout(t); if (!touch) t = window.setTimeout(() => setNear(false), ms) }
+    move(undefined, 5000)
     addEventListener('pointermove', move, { passive: true })
     addEventListener('keydown', move)
     // A screen left on the table stays awake while it plays.

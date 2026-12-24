@@ -77,6 +77,8 @@ export class Pool {
     this.tex = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex)
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, spec.mips, gl.RGBA8, spec.cell[0] * spec.grid[0], spec.cell[1] * spec.grid[1], spec.layers)
+    // The first thing written makes the browser clear all of it, which takes a quarter of a second. Better now than while a book opens.
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, spec.mips > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)

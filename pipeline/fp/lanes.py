@@ -21,6 +21,8 @@ WORDS = {
     "easter": r"\beaster|egg hunt", "thanksgiving": r"thanksgiving", "july4": r"4th of july|fourth of july|july 4|fireworks",
 }
 SAID = {"christmas": r"merry christmas", "birthday": r"happy birthday (to you|dear)", "halloween": r"trick or treat", "easter": r"happy easter", "thanksgiving": r"happy thanksgiving"}
+# A cake or the song on one of these days isn't a birthday.
+NOT_BIRTHDAY = r"st\.? patrick|(father|mother)['’]?s day|trophy"
 DAYS = {"12-24": "christmas", "12-25": "christmas", "10-31": "halloween", "07-04": "july4"}
 
 
@@ -31,6 +33,8 @@ def from_words(it):
     said = (it.get("said") or "").lower()
     for where, table in ((text, WORDS), (more, WORDS), (said, SAID)):
         for k, _ in TRADITIONS:
+            if k == "birthday" and re.search(NOT_BIRTHDAY, text):
+                continue
             if k in table and re.search(table[k], where):
                 return k
     return DAYS.get(it["d"][5:10]) if it["conf"] >= 3 and len(it["d"]) >= 10 else None

@@ -33,7 +33,7 @@ export function OpenBar({ cat }: { cat: Catalog }) {
   const known = it.conf >= 4
   const date = say(it.d, it.conf, { time: it.conf === 4 && it.k === 'p' })
   const own = titleOf(cat, it, n)
-  const year = s.yearOf(n), mine = Array.from(s.order).filter((j) => s.yearOf(j) === year)
+  const book = s.bookOf(n), mine = Array.from(s.order).filter((j) => s.bookOf(j) === book)
   // The picture that stands for a moment is called what the moment was called where you clicked it.
   const g = s.groups[s.groupOf[n]], front = !!m?.title && it.ns !== 'you' && (g?.hero === n || (!!g?.items.includes(n) && cover(cat.items, mine) === n))
   const title = front ? m!.title! : own
@@ -41,7 +41,7 @@ export function OpenBar({ cat }: { cat: Catalog }) {
   const film = it.k === 's'
   return (
     <div class={'beside' + (i >= 0 ? ' on' : '') + (film ? ' film' : '')} inert={i < 0}>
-      <p class="count">{m?.title && m.title !== title ? <><b>{m.title}</b> · </> : ''}{(mine.indexOf(n) + 1).toLocaleString()} of {mine.length.toLocaleString()} in {year}</p>
+      <p class="count">{m?.title && m.title !== title ? <><b>{m.title}</b> · </> : ''}{(mine.indexOf(n) + 1).toLocaleString()} of {mine.length.toLocaleString()} in {book}</p>
       <h1 class={title.length > 26 ? 'long-title' : ''}>{title || date}</h1>
       {own && own !== title && <p class="also">{own}</p>}
       <p class="facts">

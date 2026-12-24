@@ -144,6 +144,7 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
       if (z > PHOTO + 0.1) return void space.back()
       if (i >= 0 && i !== space.open) return space.travel(i)
       const mouse = e.pointerType === 'mouse' && i >= 0 && space.items[i].k === 'p'
+      if (mouse && !space.wide) { lastTap = now; return space.onTapOpen() }
       if (mouse || now - lastTap < 320) {
         lastTap = 0
         space.pinchStart(e.clientX, e.clientY)
@@ -158,9 +159,10 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
       return space.onTapOpen()
     }
     const year = space.onNumber(e.clientX, e.clientY)
-    if (year >= 0) return space.enter(year)
+    if (year >= 0 && space.air.to < 0.5) return space.enter(year)
     const i = space.hover >= 0 && !space.moved && e.pointerType === 'mouse' ? space.hover : space.at(e.clientX, e.clientY, 24)
     if (i >= 0) space.go(i)
+    else if (space.air.to > 0.5) space.settle()
   }
 
   window.addEventListener('keydown', (e) => {
