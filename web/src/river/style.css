@@ -201,6 +201,21 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 .strip-years { position: absolute; left: 0; right: 0; bottom: 14px; height: 32px; pointer-events: none; }
 .strip-years span { position: absolute; left: 0; bottom: 0; width: var(--w); height: 32px; transform: translateX(var(--x)); overflow: hidden; white-space: nowrap; text-align: center; font: 400 var(--f5)/32px var(--serif); background: linear-gradient(90deg, rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.16) 5px, transparent 12px, transparent calc(100% - 8px), rgb(0 0 0 / 0.16)), var(--cloth); color: var(--foil); border-radius: 2px; box-shadow: 0 1px 2px rgb(20 35 55 / 0.25); transition: translate 0.18s var(--out), box-shadow 0.18s, width 0.18s var(--out), transform 0.18s var(--out); }
 .strip-years .here { translate: 0 -4px; height: 36px; box-shadow: 0 4px 10px rgb(20 35 55 / 0.3); z-index: 1; }
+/* A finger's on it: the row is drawn from where the finger is, a frame at a time (strip.tsx), so nothing here may trail behind. */
+.strip-years.grown span { height: var(--h); font-size: var(--s); translate: 0 var(--up); transition: none; }
+.strip-years.grown .here { box-shadow: 0 6px 16px rgb(20 35 55 / 0.34); }
+.strip-veil { position: absolute; left: 0; right: 0; bottom: 0; height: 380px; background: linear-gradient(to top, var(--wall) 45%, transparent); opacity: 0; pointer-events: none; transition: opacity 0.22s; }
+.strip-veil.on { opacity: 0.88; }
+.strip-over { opacity: 0; pointer-events: none; transition: opacity 0.18s; }
+.strip-over.on { opacity: 1; transition-duration: 0.1s; }
+.strip-covers { position: absolute; left: 0; bottom: 160px; width: 0; }
+.strip-covers span { position: absolute; left: -66px; bottom: 0; width: 132px; height: 154px; border-radius: 3px; box-shadow: 0 1px 2px rgb(20 40 70 / 0.4), 0 8px 20px rgb(20 40 70 / 0.28); opacity: 0; }
+.strip-covers .on { opacity: 1; }
+.strip-covers img { position: absolute; left: 10px; top: 10px; width: 112px; height: 134px; object-fit: cover; }
+.strip-covers .side { left: -1px; top: 21px; width: 134px; height: 112px; }
+.strip-over b { position: absolute; left: 0; bottom: 92px; width: max-content; max-width: calc(100vw - 28px); font: 400 var(--f1)/1.1 var(--serif); color: var(--ink); text-align: center; text-wrap: balance; }
+/* On its side there's little room above the row, so the cover is smaller and stays clear of the header. */
+@media (max-height: 499px) { .strip-covers { bottom: 144px; } .strip-covers span { scale: 0.68; transform-origin: 50% 100%; } }
 .strip-window { position: absolute; left: 0; bottom: 10px; height: 40px; pointer-events: none; }
 .strip-bubble { position: absolute; z-index: 2; left: 0; bottom: 66px; width: 0; opacity: 0; pointer-events: none; transition: opacity 0.15s; }
 .strip-bubble.on { opacity: 1; }
