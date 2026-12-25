@@ -88,6 +88,9 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
   - *In a book* the bar flies up and becomes the way back. With a picture filling the screen it's the way out.
   *Typing* gathers what matches in the middle, large enough to look at, around one button that says how many and brings them down. The rest fade. With hundreds of matches they stay in the wheel and light up there.
 - **One search.** `/` works the same everywhere: from inside an album everything comes out and goes up. A finished word means that word ("car" isn't a card), a half-typed one finds what it could become. What's said in a film, and a tape's notes, count only when no picture shows the word.
+- **It looks at the pictures.** A search is answered by what's in a photo or a film, not by its description. Names, years, seasons, places and occasions in it are exact, and only the rest is a matter of likeness. The best matches sit nearest the middle. When nothing is a clear match it says so and shows nothing: no "closest matches", no scores, no labels.
+- **Words first, then a better answer.** The first time, what the words alone find shows at once, and what the pictures show joins behind it when it's ready. After that the answer is in before anything moves.
+- **A film opens where it is.** Found by something in it, a film starts a second or two before that moment.
 - **Words on glass** stay at 4.5:1 or better over the busiest pictures. The glass takes on more navy or more white as it needs to. With reduced transparency it's nearly solid.
 - **Nothing gets lost on the way down.** When most of what matched has no book that way, it lands by year instead.
 - **Loose prints.** A picture with no book in this set (nobody's face in it, or a search left it out) isn't hidden. It drifts far behind the rest, almost the color of the wall and out of focus, so it reads as depth.

@@ -14,10 +14,10 @@ export function linesFor(it: Item): Promise<Line[]> {
   if (!p) seen.set(it.id, (p = fetch(`/lib/said/${it.id}.json`).then((r) => (r.ok ? r.json() : [])).catch(() => [])))
   return p
 }
-/** When a film matched because of something said in it, it starts at those words. */
+/** When a film matched because of something said in it, it starts at those words. One found by what it shows already starts there. */
 export async function cue(items: Item[], q: string) {
   const want = q.toLowerCase().match(/[a-z0-9]+/g)?.map(stem) ?? []
-  for (const it of items.filter((it) => it.said).slice(0, 80)) {
+  for (const it of items.filter((it) => it.said && !live.space!.startAt.has(it.id)).slice(0, 80)) {
     const hit = (await linesFor(it)).find((l) => want.every((w) => l[2].toLowerCase().split(/[^a-z0-9]+/).map(stem).some((x) => x.startsWith(w))))
     if (hit) live.space!.startAt.set(it.id, Math.max(0, hit[0] - 0.6))
   }

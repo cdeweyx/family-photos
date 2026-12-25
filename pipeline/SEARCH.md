@@ -1,46 +1,48 @@
-# Typed search, offline, in Node
+# Search
 
-Pictures are embedded by SigLIP2 so400m (`fp/embed.py`). A typed query goes through the same model's text half, and the dot product of the two is the likeness. No network, no Python.
+Someone types "kids flying kites" and gets the pictures that show it, films included. It all happens in the page: no server work, no packages, and what's typed never leaves the browser.
 
-**In `library/models/siglip2-text/`:** `model_int8.onnx` (711 MB), `tokenizer.json`, `tokenizer_config.json`, `test.json` (3 phrases with their token ids and expected vectors). `python -m fp.embed --get-models` fetches them again.
+## How a search is answered
 
-**In `library/analysis/clip/`:** `ids.json` and `vectors.npy`, one row per picture in the same order, 1152 numbers each, float16, unit length. `fp.embed` adds rows, so read both files together.
+1. **What's exact is looked up** (`shared/ask.ts`): people the family has named, places, years, decades, months, seasons, "home movies", and "when Sam was little". A misspelling is put right only when it isn't a word of its own. A picture has to match all of these.
+2. **What's left is looked for in the pictures** (`shared/pictures.ts`). A small text model turns the words into a place among the pictures, and the likeness to each one is a multiplication. A film is as like as its best moment, and opens there.
+3. **Captions and occasions help, but don't decide.** A caption that says it lets a weaker likeness through. Being in the occasion always counts.
+4. **Nothing beats junk.** Everything looks a little like anything, so unless one picture is a clear match (`there` in `TUNED`), or its words agree, nothing shows. Then films where someone says it.
 
-**Packages:** `onnxruntime-node` and `@huggingface/tokenizers` (tested with 1.31.1 and 0.3.0 on Node 24).
+`shared/finder.ts` puts these together. The first time someone opens the search field, the page reads the files into a worker (`web/src/river/find.worker.ts`), once, and keeps only the packed numbers. Until they're here, words answer at once, and what the pictures show joins behind them, so nothing moves from under a finger. If the files are missing, it's words from then on.
 
-```js
-import { readFileSync } from "node:fs";
-import * as ort from "onnxruntime-node";
-import { Tokenizer } from "@huggingface/tokenizers";
+## The files
 
-export async function loadTextModel(dir) {
-  const read = (f) => JSON.parse(readFileSync(`${dir}/${f}`, "utf8"));
-  const tokenizer = new Tokenizer(read("tokenizer.json"), read("tokenizer_config.json"));
-  const session = await ort.InferenceSession.create(`${dir}/model_int8.onnx`, { intraOpNumThreads: 4 });
-  return async (text) => {
-    // Lower case, the tokenizer's own padding dropped, up to 63 tokens, the end mark (1), then zeros up to 64.
-    const ids = tokenizer.encode(text.trim().toLowerCase(), { add_special_tokens: false }).ids.filter((i) => i !== 0).slice(0, 63);
-    ids.push(1);
-    while (ids.length < 64) ids.push(0);
-    const input = new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, 64]);
-    const { pooler_output } = await session.run({ input_ids: input }, ["pooler_output"]);
-    const v = Float32Array.from(pooler_output.data);
-    const n = Math.hypot(...v);
-    return v.map((x) => x / n);
-  };
-}
+`library/search/`, made by `fp.small pack`. The page reads all four, and nothing hidden is in them.
+
+| File | What |
+|---|---|
+| `search.json` | Which picture each row is, for a film how many seconds into its scene, and the shape of the model |
+| `words.txt`, `words.bin` | The small text model: common English words from public captions, none from the archive |
+| `pictures.bin` | Every picture and film moment, 256 small numbers each |
+
+## Making them
+
+```sh
+uv run python -m fp.embed            # photos, as numbers (SigLIP2 so400m)
+uv run python -m fp.video.vectors    # films: a frame every four seconds or so, near-repeats dropped
+uv run python -m fp.small pack       # after new pictures, or after hiding one
 ```
 
-**Check it:** for each row of `test.json`, the dot product of your vector with `vector` should be over 0.999. Node gave 0.9995 for all three. First five numbers:
+All of it can be stopped and run again. When something's hidden it's gone from search at once, since the page leaves out anything hidden. Packing again also takes its numbers out of the files.
 
-| Phrase | Token ids start | Vector starts |
-|---|---|---|
-| kids on a beach | 29894 611 476 8318 1 | -0.0151 0.0084 0.0275 0.0056 -0.0123 |
-| a birthday cake with candles | 235250 10043 11514 675 37073 1 | 0.0283 0.0206 0.0172 0.0264 -0.0203 |
-| snow in the woods | 35514 575 573 24350 1 | -0.0268 -0.0070 0.0179 0.0248 0.0005 |
+**The small text model** only has to be made again when starting over:
 
-**Reading `vectors.npy`:** skip the header (10 bytes plus the little-endian uint16 at byte 8), then float16 values. Node 24 reads them with `Float16Array`.
+```sh
+uv run --with onnx python -m fp.textmodel          # the full text model in 8 bits, about 450 MB
+uv run python -m fp.small teach phrases.json       # its answer for each phrase: any list of everyday picture captions
+uv run python -m fp.small train
+```
 
-**Cost:** the model takes about 1.4 GB of memory and a few seconds to load, so load it on the first search and keep it. A query takes well under a second.
+The full model's answers are the lesson, so nobody has to label anything. It learns to land a phrase in the same place among these pictures, not to understand English in general. A word is a learned row plus the letters in it, so a misspelled or new one still lands close. `split` and `letters` have to match in `small.py` and `shared/small.ts`.
 
-**Scores are small.** Here, a query the archive really holds tops out around 0.13 to 0.16, a loose match is 0.08 to 0.10, and something that isn't there at all (a submarine, a grandfather clock) still reaches 0.07. Rank by score, drop anything under about 0.08, and say "closest matches" when the best one is under 0.10.
+## Changing it
+
+The settings are in `TUNED` in `shared/ask.ts`. They were picked on half of a set of real searches, and checked once on the other half. That set holds names, so it lives in `library/search-test/`, never in git. Don't change a setting by trying a few searches by hand: score it there.
+
+Some pictures look a little like everything. Each one's usual likeness is taken off first (`usual`), or the same few win every search.

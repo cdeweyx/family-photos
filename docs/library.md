@@ -17,6 +17,9 @@ Everything made from the originals lives in one folder, set by `FAMILY_LIBRARY` 
 | `analysis/photos.json` | One row per photo: id, path, w, h (after rotation), orientation, bytes, camera, taken, sharpness | `fp.photos` |
 | `analysis/vision/<id>.json` | Apple Vision results for a photo or a poster frame | `fp.vision` |
 | `analysis/clip/{ids.json,vectors.npy}` | Image embeddings, float16, unit length | `fp.embed` |
+| `analysis/clip/films/<vid>.npz` | The same for films: a frame every four seconds or so, near-repeats dropped, with its scene and second | `fp.video.vectors` |
+| `analysis/clip/small/` | What the small text model learned from and its weights. Safe to delete once `search` exists | `fp.small` |
+| `search/{search.json,words.txt,words.bin,pictures.bin}` | What search loads in the page: every picture and film moment as numbers, and the small text model | `fp.small pack` |
 | `analysis/faces/{faces.json,vectors.npy,clusters.json}` | Every face, its embedding, and unnamed groups. A group someone has answered about in `edits.jsonl` or `notes.json` stays exactly as it is when faces are found or sorted again. Some faces in them were added by hand, so don't delete these to start over | `fp.faces` |
 | `analysis/faces/notes.json` | Written by whoever looked: plain labels, birthday guesses, groups to join, questions to ask. Points at faces, so it survives regrouping | by hand |
 | `analysis/faces/people.json` | The people the app shows, with their faces | `fp.people` |
@@ -42,8 +45,9 @@ Everything made from the originals lives in one folder, set by `FAMILY_LIBRARY` 
 | `said/<scene>.json` | What was said, with times, for captions | `fp.catalog` |
 | `models/` | Face models, open weights | downloaded once |
 | `catalog.json` | What the app loads | `fp.catalog` |
-| `settings.json` | The family's name, as `{"name": "…"}` | by hand |
+| `settings.json` | The family's name, as `{"name": "…"}`. Later also who a family word means, once the family has said: `"family": {"grandma": ["<person id>"]}` | by hand |
 | `name.svg`, `name-phone.svg`, `name-icon.svg` | The family's name as they've had it drawn: for a laptop, a phone and the browser tab. All three or none. The first two have 14 units of clear space around a 208 by 47 (phone: 175 by 40.2) drawing, for its shadow. Without them the name is set in type | by hand |
+| `search-test/` | Real searches, what they should find, and the scores. Holds names, so it never goes in git | by hand |
 | `edits.jsonl` | Names, dates, stories and everything else the family has told it, append-only | the app's server |
 | `stories/<id>.webm` or `.m4a` | Stories told out loud | an earlier version of the app |
 

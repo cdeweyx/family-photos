@@ -22,6 +22,8 @@
 | Every step closer makes the chosen picture bigger | It once got smaller on the way in, and people felt they'd missed |
 | A picture goes by its moment's title, in the few places one shows | Someone looked at each moment. The computer's description of one photo is kept for search |
 | Search shows what's in the picture, and turns to what's said only when nothing shows it | "Snow" is said on plenty of green lawns |
+| Search goes by the pictures themselves, and by exact names, years and places | The descriptions are often plain and sometimes wrong, and "kids flying kites" found nothing unless one said just that |
+| A small text model made for these pictures answers a search, not the big one it learned from | The big one holds 1.4 GB of memory. The small one is a few megabytes and runs in the page, so it works the same online and what's typed never leaves the browser |
 | One search, up in the air | A second box inside albums looked and worked differently. One way in is one thing to learn |
 | Five whole levels of closeness, with everything in between worked out live | Each resting level can be laid out with care, and a pinch still never cuts |
 | The picture under your fingers never moves while you zoom | It's what keeps you from getting lost |

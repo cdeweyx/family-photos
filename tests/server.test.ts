@@ -59,9 +59,9 @@ describe('the list of changes', () => {
 
 describe('what the library gives out', () => {
   it('gives what the page shows', () => {
-    for (const f of ['catalog.json', 'settings.json', 'name.svg', 'name-phone.svg', 'media/micro-0.jpg', 'media/s/p0123456789.jpg', 'media/r/l/p0123456789.jpg', 'media/flip/v0123456789-00412.jpg', 'said/v0123456789-00412.json']) expect(allowed(f), f).toBe(true)
+    for (const f of ['catalog.json', 'settings.json', 'name.svg', 'name-phone.svg', 'media/micro-0.jpg', 'media/s/p0123456789.jpg', 'media/r/l/p0123456789.jpg', 'media/flip/v0123456789-00412.jpg', 'said/v0123456789-00412.json', 'search/search.json', 'search/words.bin']) expect(allowed(f), f).toBe(true)
   })
   it('and nothing else, by any name', () => {
-    for (const f of ['', 'edits.jsonl', 'edits-backup-2026-01-01.jsonl', 'files.json', 'analysis/faces/people.json', 'media/who/f1.jpg', 'media/s/../../edits.jsonl', '../x', 'media/s/', 'said/../catalog.json', 'catalog.json/../edits.jsonl', '/etc/passwd', 'catalog.json\n']) expect(allowed(f), f).toBe(false)
+    for (const f of ['', 'edits.jsonl', 'edits-backup-2026-01-01.jsonl', 'files.json', 'search/x.json', 'search-test/queries.json', 'analysis/faces/people.json', 'media/who/f1.jpg', 'media/s/../../edits.jsonl', '../x', 'media/s/', 'said/../catalog.json', 'catalog.json/../edits.jsonl', '/etc/passwd', 'catalog.json\n']) expect(allowed(f), f).toBe(false)
   })
 })

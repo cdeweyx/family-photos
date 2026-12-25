@@ -42,9 +42,10 @@ export class Flock {
   private spot: Float32Array
   private side = 0
   /** Which pictures match, or null when nobody's asking. */
-  light(lit: Uint8Array | null) {
+  light(lit: Uint8Array | null, order?: number[]) {
     this.seats = 0
     this.seat = lit && Int32Array.from(lit, (v) => (v ? ++this.seats : 0))
+    if (lit && order) { let n = 0; for (const i of order) if (lit[i]) this.seat![i] = ++n }
     this.stir()
   }
   /** Someone's looking for something, and this isn't it. */

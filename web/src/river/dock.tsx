@@ -7,7 +7,8 @@ import { held, type Marble, type Slot } from './glass.ts'
 import { ART, NAME, by, level, live, narrowed, open, ready } from './store.ts'
 import { WAYS, bindBy, bindOnly, light, widen } from './views.ts'
 import { named, pictured, placeName, portrait } from './binding.ts'
-import { buildIndex, find, says } from './find.ts'
+import { buildIndex, says } from './find.ts'
+import { asker } from './ask.ts'
 import { showable } from './groups.ts'
 import { cover } from './layout.ts'
 import { play, stop } from './play.ts'
@@ -125,6 +126,8 @@ function Bar({ cat }: { cat: Catalog }) {
       return
     }
     asked.current = true
+    // It reads what it needs while the pictures are still on their way up.
+    wake()
     light(cat, null)
     const list = words.map((w, i): Marble => ({ el: null, item: w.item, crop: w.crop, x: 0, y: 0, r: 40, at: [0, 0, 0], v: [0, 0, 0], wait: (s.reduced ? 0 : 0.34) + i * 0.034, on: true, hot: false, lit: false, bob: i * 1.7 }))
     place(list)
@@ -159,8 +162,7 @@ function Bar({ cat }: { cat: Catalog }) {
     s.wake()
     later.current = window.setTimeout(() => land(w.text, keepIds(w.ids), w.first), s.reduced ? 500 : 1250)
   }
-  /** What a picture shows comes first. Only when nothing shows it, films where someone says it. */
-  const found = (v: string) => { const of = (spoken: boolean) => new Set([...find(index, v, spoken)].filter((i) => showable(cat.items[i]))), seen = of(false); return seen.size ? seen : of(true) }
+  const { ask, wake } = useMemo(() => asker(cat, index), [cat])
   const type = (v: string) => {
     setQ(v)
     clearTimeout(later.current)
@@ -169,17 +171,18 @@ function Bar({ cat }: { cat: Catalog }) {
     place(s.glass.marbles)
     s.wake()
     if (!like) { setN(-1); return void light(cat, null) }
-    later.current = window.setTimeout(() => { const hits = found(v); setN(light(cat, (_, i) => hits.has(i))) }, 130)
+    later.current = window.setTimeout(() => void ask(v, (hits) => { if (q.current === v && choosing.value) setN(light(cat, (_, i) => hits.has(i), [...hits])) }), 130)
   }
-  const enter = () => {
-    const want = q.current.trim()
+  const enter = async () => {
+    const typed = q.current, want = typed.trim()
     if (!want) return s.settle()
-    const hits = found(want)
-    if (!hits.size) return
+    clearTimeout(later.current)
+    const hits = await ask(typed)
+    if (!hits.size || q.current !== typed || !choosing.value) return
     void cue([...hits].map((i) => cat.items[i]), want)
     // A name that most of these belong to knows best which ones plainly show it.
     const name = words.find((w) => starts(w.text, want) && [...hits].filter((i) => w.ids.has(cat.items[i].id)).length > hits.size / 2)
-    land(want, (_, i) => hits.has(i), name?.first ?? new Set(cat.items.filter((it, i) => hits.has(i) && says(it, want)).map((it) => it.id)))
+    land(want, (_, i) => hits.has(i), name?.first ?? new Set([...hits].filter((i, k) => k < hits.size / 3 || says(cat.items[i], want)).map((i) => cat.items[i].id)))
   }
 
   // Take hold of the lens and everything lifts. Let go over a word and that's how it comes down.
