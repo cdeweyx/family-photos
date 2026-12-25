@@ -398,6 +398,8 @@ export class Glass {
     let any = false, going = false
     const { at } = this.pieces.find, hot = this.marbles.find((m) => m.hot && m.on)
     for (const m of this.marbles) {
+      // Shrunk to nothing, it's done. Until then it sinks a little as it goes.
+      if (!m.on && m.at[2] < 0.5) { m.at[2] = 0; m.v = [0, 0, 0]; this.stand(m); continue }
       if (m.on && m.wait > 0) { m.wait -= dt; going = true; if (m.wait > 0 && !o.still) { this.stand(m); continue } if (!m.at[2]) { m.at[0] = at[0]; m.at[1] = at[1] } }
       let x = m.x, y = m.y, r = m.on ? m.r * (m.hot ? 1.16 : m.lit ? 1.1 : 1) : 0
       if (hot && hot !== m) { const dx = m.x - hot.x, dy = m.y - hot.y, d = Math.hypot(dx, dy) || 1, push = m.r * 0.34 * Math.exp(-Math.pow(d / (m.r * 3.4), 2)); x += (dx / d) * push; y += (dy / d) * push; r *= 1 - 0.05 * Math.exp(-Math.pow(d / (m.r * 3), 2)) }
