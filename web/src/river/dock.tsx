@@ -73,7 +73,7 @@ function wordsOf(cat: Catalog, small: boolean, low: boolean): Word[] {
 /** A phone on its side has room for two rows: people, and what everyone does every year. */
 const isLow = () => innerWidth >= 700 && innerHeight < 500
 const shapeOf = () => `${innerWidth < 700}${isLow()}`
-/** Whether one of its words begins with what's typed: "car" is Carol, and isn't Oscar. */
+/** Whether one of its words begins with what's typed: "car" is Carlos, and isn't Oscar. */
 const starts = (name: string, typed: string) => ` ${name.toLowerCase()}`.includes(` ${typed.toLowerCase()}`)
 function seats(words: Word[], W: number, H: number) {
   const small = W < 700, kinds = [0, 1, 2].map((k) => words.filter((w) => w.kind === k).length), rows = small ? kinds.flatMap((n) => (n > 4 ? [4, n - 4] : [n])) : kinds
