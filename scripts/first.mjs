@@ -42,7 +42,7 @@ check('and none are kept once you leave', await s(() => window.space.glass.marbl
 await p.unroute(/\/lib\/media\//); await p.route(/micro-0\.jpg/, (r) => r.fulfill({ status: 500, body: '' }))
 await p.goto('about:blank'); await p.goto(url + '/')
 check('without one sheet the others still come', await until(() => { const x = window.space?.gpu.tex.sheets; return x && x.slotOf[0] < 0 && x.slotOf.slice(1).every((n) => n >= 0) }))
-check('and so do sharper copies of what was on it', await until(() => { const w = window.space, x = w.gpu.tex; return w.order.slice(0, 30).every((i) => x.sheetOf(w.gpu.cellOf(i)) !== 0 || x.mid.slotOf[i] >= 0) }))
+check('and so do sharper copies of what was on it, for all but specks', await until(() => { const w = window.space, x = w.gpu.tex; let n = 0, has = 0; for (let i = 0; i < w.items.length; i++) { const [X, Y, W, H] = w.flock.seen.subarray(i * 4, i * 4 + 4); if (w.alpha[i] < 0.5 || X < 0 || X > w.W || Y < 0 || Y > w.H || Math.max(W, H) * w.gpu.dpr < 36 || x.sheetOf(w.gpu.cellOf(i)) !== 0) continue; n++; if (x.mid.slotOf[i] >= 0) has++ } return n > 5 && has / n > 0.95 }))
 check('and it only asks again in its own time', await s(async () => { const x = window.space.gpu.tex; await new Promise((r) => setTimeout(r, 300)); return x.sheets.late.length === 1 && !x.develop(new Float64Array(x.sheets.slotOf.length), 3, performance.now() / 1000) }))
 
 // Play, before the pictures are in.

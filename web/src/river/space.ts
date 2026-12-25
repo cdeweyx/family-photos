@@ -1348,6 +1348,8 @@ export class Space {
     this.shelf.wall(this.ground, 1, W / H)
     this.shelf.draw()
     if (home) { this.settledOnce = true; this.flock.step(this, dt) }
+    // The tiny copy is enough for the smallest, unless its sheet didn't come.
+    const least = !tex.whole && tex.sheets.late.length ? 14 : 40
     let hover = -1, hoverD = Infinity
     const { extra, seen } = this.flock
     const pts = this.vis
@@ -1393,7 +1395,7 @@ export class Space {
       }
       else if (this.pointer.inside && far < Math.min(hoverD, 0) && alpha[j] > 0.4) { hoverD = far; hover = j }
       const size = Math.max(ww, hh, w, h) * dpr
-      if (size > 40) visible.push({ i: j, d: home ? -size : Math.abs(x - W / 2) - size * 0.4 })
+      if (size > least) visible.push({ i: j, d: home ? -size : Math.abs(x - W / 2) - size * 0.4 })
     }
     // The columns turn, but a picture you've stopped on stays until your hand moves. So a click opens the one you're looking at.
     const { x: hx, y: hy } = this.pointer
