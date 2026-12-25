@@ -72,7 +72,14 @@ describe("what's inside it", () => {
       if (said) expect(said.length, say).toBe(32)
     }
   })
-  it("won't pass on half a file, or something else", async () => {
+  it('reads which way up it goes from either kind of camera, and from one that breaks off', async () => {
+    const f = await camera(), exif = (b: number[]) => Buffer.concat([f.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, b.length + 8]), Buffer.from('Exif\0\0'), Buffer.from(b), f.subarray(2)])
+    const little = exif([0x49, 0x49, 0x2a, 0, 8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0])
+    expect((await sharp(cleaned(little)).metadata()).orientation).toBe(6)
+    for (const b of [[], [0x49], [0x4d, 0x4d, 0, 0x2a, 0, 0, 9, 9]]) expect((await sharp(cleaned(exif(b))).metadata()).exif).toBeUndefined()
+  })
+  it("won't take anything it doesn't know along", async () => { const f = await camera(), odd = Buffer.concat([f.subarray(0, 2), part(0xf5, 'Juniper Vale'), part(0x50, 'SERIAL-12345'), f.subarray(2)]); expect(cleaned(odd).equals(cleaned(f))).toBe(true) })
+  it("won't take one with no picture in it, or something else", async () => {
     const f = await camera()
     for (const bad of [Buffer.from('<html>'), f.subarray(0, 200), f.subarray(0, 2)]) expect(() => cleaned(bad)).toThrow()
   })
@@ -106,8 +113,15 @@ describe('getting the file', () => {
     vi.stubGlobal('fetch', async () => answer('Not here', 'text/plain', 404)); await expect(fetchPhoto(photo(), 'a.jpg')).rejects.toThrow()
     // Even one that was ready beforehand.
     vi.stubGlobal('fetch', async () => answer(null, 'text/plain', 401)); await expect(letIn(Promise.resolve('a file'))).rejects.toThrow('401')
+    for (const status of [403, 429, 500, 502, 503]) { vi.stubGlobal('fetch', async () => answer(null, 'text/plain', status)); await expect(letIn(Promise.resolve('a file')), String(status)).rejects.toThrow() }
     vi.stubGlobal('fetch', async () => { throw new TypeError('offline') }); await expect(letIn(Promise.resolve('a file'))).rejects.toThrow()
     vi.stubGlobal('fetch', async () => answer(null)); await expect(letIn(Promise.resolve('a file'))).resolves.toBe('a file')
+  })
+  it("asks about the sign-in once the file is here, since a slow one can outlast it", async () => {
+    let come = (_: string) => {}, asked = 0
+    vi.stubGlobal('fetch', async () => { asked++; return answer(null) })
+    const got = letIn(new Promise<string>((r) => (come = r))); await Promise.resolve(); expect(asked).toBe(0)
+    come('a file'); expect(await got).toBe('a file'); expect(asked).toBe(1)
   })
   it('keeps one ready, asks for it once, and lets it go', async () => {
     const f = new Uint8Array(await camera()); let n = 0, stopped = 0, broken = false

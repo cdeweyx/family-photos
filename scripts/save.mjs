@@ -64,6 +64,14 @@ await s(() => document.activeElement?.blur()); const other = all.filter((x) => x
 await p.route('**/original/**', async (r) => { await new Promise((f) => setTimeout(f, 2500)); await r.continue().catch(() => {}) })
 await open(other.i); await press(); await wait(600); check('while it waits, it says so', (await says()) === 'One Moment'); await shot('waiting'); await p.waitForFunction((t) => document.querySelector('.save').innerText === t, landed, { timeout: 15000 }); check('and it still comes', true); await wait(2600)
 await p.unroute('**/original/**'); await p.route('**/lib/settings.json', (r) => r.abort()); await press(); await wait(900); check('when nothing answers, it says so plainly', (await says()) === "Didn't Save", await p.innerText('.one [role=status]')); await shot('failed'); await wait(2300); check('then offers another try', (await says()) === 'Try Again'); await p.unroute('**/lib/settings.json'); await save(); check('and that one works', true); await wait(2600)
+// A tap, and then on to a film before it's answered: no sheet for a photo that's gone.
+if (touch) {
+  await open(plain.i); await wait(900); const had = await s(() => window.given.length)
+  await p.route('**/lib/settings.json', async (r) => { await new Promise((f) => setTimeout(f, 1200)); await r.continue().catch(() => {}) }); await press(); await s((i) => window.space.go(i, 4), film.i); await wait(3000)
+  check("on to a film before it's answered, no sheet opens", (await s(() => window.given.length)) === had); await p.unroute('**/lib/settings.json')
+  await open(plain.i); await p.route('**/lib/settings.json', async (r) => { await new Promise((f) => setTimeout(f, 6500)); await r.continue().catch(() => {}) }); await s(() => (window.sheet = 'late')); await press(); await wait(7500)
+  check('after a long wait, the second tap is still there to be made', (await says()) === 'Tap to Save' && await button.evaluate((e) => e.checkVisibility({ opacityProperty: true }) && !e.closest('.quiet'))); await p.unroute('**/lib/settings.json'); await save(); await wait(2600)
+}
 // Films, the whole screen and Play go without.
 await open(film.i); check('a film has none', !(await button.count())); await open(plain.i); await s(() => window.space.onTapOpen()); await wait(700); check('nor does a picture with the whole screen', !(await button.count())); await s(() => window.space.onTapOpen()); await wait(700); check('and it comes back after', await button.isVisible())
 await s(() => { window.space.z.to = 5; window.space.wake() }); await wait(1200); check('nor does one you are close up to', !(await button.count())); await s(() => window.space.back()); await wait(1200); check('and going back out brings it again', await button.count() === 1 && (await says()) === 'Save Photo')

@@ -249,7 +249,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
   .turn { top: auto; bottom: 18px; width: 52px; height: 52px; margin: 0; }
   .player { left: 82px; right: 82px; width: auto; translate: none; gap: 2px; }
 }
-/* The arrows' kind of glass, in the middle of their row. */
+/* The arrows' kind of glass. On a phone it's in the middle of their row. */
 @media (max-width: 700px), (max-width: 860px) and (min-height: 500px) {
   .save { top: auto; right: auto; left: 50%; bottom: 18px; height: 52px; translate: -50% 0; background: var(--glass); backdrop-filter: blur(9px) saturate(1.3); box-shadow: var(--glass-edge); }
   @media (hover: hover) { .save:hover { background: #fff; } }

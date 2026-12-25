@@ -1,17 +1,17 @@
 // A photo to hand to someone: a JPEG with nothing in it but the picture. Where and when it was taken, the camera, its name, comments and hidden previews are all left behind.
 // The picture's own data is never opened up and packed again, so it loses nothing.
 
-/** Adobe's note about its colors, and a color profile. Without those the colors can come out wrong. Everything else a camera or a program adds goes. */
 const text = (b: Uint8Array, from: number, to: number) => String.fromCharCode(...b.subarray(from, to))
-const kept = (kind: number, part: Uint8Array) => (kind === 0xe2 ? text(part, 4, 16) === 'ICC_PROFILE\0' : kind === 0xee ? text(part, 4, 9) === 'Adobe' : !(kind >= 0xe0 && kind <= 0xef) && kind !== 0xfe)
+/** What it takes to draw the picture: its size and tables, Adobe's note about its colors, and a color profile, without which the colors can come out wrong. Anything else goes, known or not. */
+const kept = (kind: number, part: Uint8Array) => (kind === 0xe2 ? text(part, 4, 16) === 'ICC_PROFILE\0' : kind === 0xee ? text(part, 4, 9) === 'Adobe' : (kind >= 0xc0 && kind <= 0xcf && kind !== 0xc8) || (kind >= 0xda && kind <= 0xdd))
 
 /** The eight ways a camera can say a picture is lying: flipped left to right first (or not), then turned this many quarters clockwise. */
 const WAYS: [flip: boolean, quarters: number][] = [[false, 0], [true, 0], [false, 2], [true, 2], [true, 3], [false, 1], [true, 1], [false, 3]]
 /** The way it's lying (1 to 8), out of what the camera wrote. */
 function lying(part: Uint8Array): number {
   if (text(part, 4, 10) !== 'Exif\0\0') return 1
-  const v = new DataView(part.buffer, part.byteOffset + 10, part.length - 10), little = v.getUint16(0) === 0x4949
   try {
+    const v = new DataView(part.buffer, part.byteOffset + 10, part.length - 10), little = v.getUint16(0) === 0x4949
     const at = v.getUint32(4, little)
     for (let n = v.getUint16(at, little), i = 0; i < n; i++) if (v.getUint16(at + 2 + i * 12, little) === 0x112) { const way = v.getUint16(at + 10 + i * 12, little); return way >= 1 && way <= 8 ? way : 1 }
   } catch { /* It breaks off, so it says nothing. */ }
@@ -21,7 +21,7 @@ function lying(part: Uint8Array): number {
 const upright = (way: number) => new Uint8Array([0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, way, 0, 0, 0, 0, 0, 0])
 
 export const isJpeg = (b: Uint8Array) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
-/** `turned` is how far the site turns it, clockwise, on top of what the camera said. Throws when it isn't a whole JPEG. */
+/** `turned` is how far the site turns it, clockwise, on top of what the camera said. Throws when it isn't a JPEG it can follow. One that only stops early still opens, so it's passed on. */
 export function onlyPicture(b: Uint8Array<ArrayBuffer>, turned = 0): Uint8Array<ArrayBuffer>[] {
   if (!isJpeg(b)) throw new Error("That isn't a JPEG.")
   if (turned % 90) throw new Error("It can't be turned that far.")

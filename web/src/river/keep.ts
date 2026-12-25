@@ -91,7 +91,8 @@ export async function share(file: File, asked = false): Promise<Went> {
 }
 /** Nobody gets a file, not even one that's ready, once their sign-in has ended. */
 export async function letIn<T>(file: Promise<T>): Promise<T> {
-  const [f, ok] = await Promise.all([file, signedIn()])
-  if (!ok) throw new Error('401')
+  // The file first, since a slow one can outlast a sign-in.
+  const f = await file
+  if (!(await signedIn())) throw new Error('401')
   return f
 }

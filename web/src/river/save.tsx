@@ -13,20 +13,23 @@ const LOW = matchMedia('(max-width: 700px), (max-width: 860px) and (min-height: 
 type Says = 'Save Photo' | 'One Moment' | 'Tap to Save' | 'Photo Saved' | 'All Done' | "Didn't Save" | 'Try Again'
 
 export function Save({ cat, it, i, on }: { cat: Catalog; it: Item; i: number; on: boolean }) {
-  const [says, say] = useState<Says>('Save Photo'), here = useRef(''), busy = useRef(''), back = useRef(0), name = nameOf(cat, it, i), landed = says === 'Photo Saved' || says === 'All Done'
+  const [says, say] = useState<Says>('Save Photo'), here = useRef(''), busy = useRef(new Set<string>()), back = useRef(0), name = nameOf(cat, it, i), landed = says === 'Photo Saved' || says === 'All Done'
   here.current = on ? it.id : ''
   // Each photo starts over. On a phone its file is made ready once you've stopped on it, and let go when you leave.
   useEffect(() => {
     clearTimeout(back.current)
-    say('Save Photo')
+    say(on && busy.current.has(it.id) ? 'One Moment' : 'Save Photo')
     if (!on || !shares()) return
     const soon = window.setTimeout(() => void ready.get(it, name).catch(() => {}), 700)
     return () => { clearTimeout(soon); ready.drop() }
   }, [it.id, name, on])
+  // A film has none of this, so on the way to one there's no photo here any more.
+  useEffect(() => () => { here.current = ''; clearTimeout(back.current) }, [])
   const press = async () => {
-    if (busy.current === it.id || landed) return
+    if (busy.current.has(it.id) || landed) return
     clearTimeout(back.current)
-    const mine = (busy.current = it.id), sheet = shares(), slow = window.setTimeout(() => here.current === mine && say('One Moment'), 250)
+    const mine = it.id, sheet = shares(), slow = window.setTimeout(() => here.current === mine && say('One Moment'), 250)
+    busy.current.add(mine)
     let next: Says = 'Save Photo'
     try {
       const file = await letIn(sheet ? ready.get(it, name) : fetchPhoto(it, name))
@@ -39,7 +42,7 @@ export function Save({ cat, it, i, on }: { cat: Catalog; it: Item; i: number; on
       next = "Didn't Save"
     } finally {
       clearTimeout(slow)
-      if (busy.current === mine) busy.current = ''
+      busy.current.delete(mine)
       if (here.current === mine) {
         say(next)
         clearTimeout(back.current)
@@ -63,7 +66,7 @@ function Glass({ says, landed, press, on }: { says: Says; landed: boolean; press
     return () => move.cancel()
   }, [says])
   return <>
-    <button class={'save' + (landed ? ' landed' : '')} ref={(b) => { el.current = b; drawn.current = low || !on ? null : b }} aria-busy={says === 'One Moment'} onClick={press}><Icon.Save /><span class="say" key={says}>{says}</span></button>
-    <span class="sr" role="status">{landed ? 'Photo saved' : says === 'Tap to Save' ? 'The photo is ready.' : says === "Didn't Save" ? "That photo didn't save. Try again in a minute." : ''}</span>
+    <button class={['save', landed && 'landed', says !== 'Save Photo' && says !== 'Try Again' && 'telling'].filter(Boolean).join(' ')} ref={(b) => { el.current = b; drawn.current = low || !on ? null : b }} aria-busy={says === 'One Moment'} onClick={press}><Icon.Save /><span class="say" key={says}>{says}</span></button>
+    <span class="sr" role="status">{says === 'Photo Saved' ? 'Photo saved' : says === 'All Done' ? 'All done' : says === 'Tap to Save' ? 'The photo is ready.' : says === "Didn't Save" ? "That photo didn't save. Try again in a minute." : ''}</span>
   </>
 }
