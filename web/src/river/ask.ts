@@ -1,4 +1,4 @@
-// Asking for pictures. Words answer the moment the field opens. What the pictures show joins in once its files are here, about ten megabytes, read once.
+// Asking for pictures. Words answer the moment the field opens. What the pictures show joins in once its files are here, about eight megabytes, read once.
 import type { Catalog } from '../core/types.ts'
 import { worldOf, type World } from '../../../shared/ask.ts'
 import { search, type Eyes, type Seen } from '../../../shared/finder.ts'
