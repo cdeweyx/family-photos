@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 export type Line = [start: number, end: number, text: string]
 /** A scene to cut from a tape. */
 export interface Cut { item: string; tape: string; from: number; to: number; combed: boolean }
-export interface Trimmed { cat: Catalog; lines: Map<string, Line[]>; cuts: Cut[]; hidden: string[]; notes: string[] }
+export interface Trimmed { cat: Catalog; lines: Map<string, Line[]>; cuts: Cut[]; hidden: string[]; /** Birthdays, which search doesn't get to compare with anything. */ apart: Set<string>; notes: string[] }
 
 const ITEM = ['id', 'k', 'w', 'h', 'd', 't', 't2', 'conf', 'q', 'c', 'r', 'rot', 'face', 'fx', 'fy', 'ns', 'star', 'pl', 'dmg', 'quiet', 'db', 'mono', 'trim', 'flip', 'fs', 'loved', 'v'] as const
 const FEW = '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?)', NTH = '(?:\\d{1,2}(?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|(?:thir|four|fif|six|seven|eigh|nine)teenth|(?:twen|thir)tieth|(?:twenty|thirty)[ -](?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth))', SOON = '(?:only |about |almost |nearly |already |just |now )?'
@@ -144,8 +144,9 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
         out.notes = it.notes?.map((n) => prose(n, isCut)).filter((n): n is string => !!n)
       }
       if (it.d.length > 4 && isCut) { out.d = yearOnly(it.d, m); [out.t, out.t2] = spanOf(out.d); touched = true; tally('dates cut to the year, for birthdays and ages') }
-      // How sure the library was of a day says something about the day, and one tape's loudness is its own: a dated scene with the same number is from the same tape.
-      if (isCut) { out.conf = 2 as Item['conf']; delete out.db; delete out.mono }
+      // How sure the library was of a day says something about the day. One tape's loudness is its own, and so is a stretch of static: a dated scene with the same is from the same tape.
+      // A damaged one still isn't one to stop at or put on a cover, which is all the page needs to know.
+      if (isCut) { out.conf = 2 as Item['conf']; delete out.db; delete out.mono; if (out.dmg) { delete out.dmg; out.star = -1 } }
       if (it.k === 's') {
         // The film is its own file, so its clock starts at nothing. Which tape it's from and how far along stays home: the scenes on either side would say when it was.
         // `v` and `at` are only for telling two scenes of one minute apart, so they count from the first scene of the moment.
@@ -197,7 +198,7 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
   for (const [what, n] of Object.entries(count)) notes.push(`${n} ${what}`)
   return {
     cat: { made: '', micro: cat.micro, items, moments, videos: [], people, gaps: [], traditions: lanes(cat.traditions), places: lanes(cat.places) },
-    lines, cuts, hidden: [...hidden], notes,
+    lines, cuts, hidden: [...hidden], apart: atParty, notes,
   }
 }
 

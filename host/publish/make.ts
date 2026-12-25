@@ -159,7 +159,8 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
   const { name } = json('settings.json') as { name?: string }
   page.set('lib/settings.json', Buffer.from(JSON.stringify({ name, hosted: true })))
   page.set('api/edits', Buffer.from('[]'))
-  for (const [f, b] of search(lib, new Set(raw.items.map((i) => i.id)), shown, new Map(t.cuts.map((c) => [c.item, c])), as)) {
+  // What a picture looks like, in numbers, finds the ones most like it. For a birthday that's what was taken the same week, so those are only found by their words.
+  for (const [f, b] of search(lib, new Set(raw.items.map((i) => i.id)), shown.filter((id) => !t.apart.has(id)), new Map(t.cuts.map((c) => [c.item, c])), as)) {
     if (t.hidden.some((h) => b.includes(h))) throw new Error('A hidden picture is still in the search files. Nothing was published.')
     page.set(f, b)
   }

@@ -294,10 +294,10 @@ describe("where something sits never says when it was", () => {
     const lines = [[0, 1, 'Only three'], [1, 2, 'months to go.'], [2, 3, 'Look at the kite.']] as Line[]; expect(telling(lines)).toEqual([true, true, false])
   })
   it("doesn't let a tape's loudness, or how sure a date was, lead from a birthday to the days around it", () => {
-    const raw = library(), film = raw.items.filter((i) => i.k === 's'); for (const i of raw.items) { i.db = 3.7; i.mono = 1; i.conf = 5 }
+    const raw = library(), film = raw.items.filter((i) => i.k === 's'); for (const i of raw.items) { i.db = 3.7; i.mono = 1; i.dmg = 1; i.conf = 5 }
     film[0].cap = 'Happy birthday.'
     const c = trim(raw, edits(), none).cat, i = c.items.find((x) => x.id === film[0].id)!, m = c.moments.find((x) => c.items.slice(x.from, x.to).includes(i))!
-    expect([i.d.length, i.db, i.mono, i.conf, m.conf]).toEqual([4, undefined, undefined, 2, 2]); expect(c.items.some((x) => x.db === 3.7)).toBe(true)
+    expect([i.d.length, i.db, i.mono, i.dmg, i.star, i.conf, m.conf]).toEqual([4, undefined, undefined, undefined, -1, 2, 2]); expect(c.items.some((x) => x.db === 3.7 && x.dmg)).toBe(true)
   })
   it('holds back a picture of a sign that says what grade someone is in, and calls a toddler a child', () => {
     const raw = library(), id = raw.items[0].id; raw.items[0].cap = 'A toddler waves. Two toddlers sleep.'; raw.items[0].tags = ['toddler']
@@ -339,7 +339,9 @@ describe('search', () => {
     expect(String(read('search.json'))).toContain(secret)
     for (const f of s.files) expect((await f.bytes()).includes(secret), f.address).toBe(false)
     const up = JSON.parse(String(await get('search.json'))) as { items: string[]; rows: number[]; times: (number | null)[]; usual: number[] }, dots = await get('pictures.bin'), list = JSON.parse(String(await s.files.find((f) => f.address === 'lib/catalog.json')!.bytes())) as Catalog
-    expect([...up.items].sort()).toEqual(list.items.map((i) => i.id).sort())
+    // A birthday isn't there to compare: the pictures most like it are the ones from the same week.
+    const parties = new Set(list.traditions!.find((l) => l.key === 'birthday')!.items); expect(parties.size).toBeGreaterThan(0)
+    expect([...up.items].sort()).toEqual(list.items.map((i) => i.id).filter((id) => !parties.has(id)).sort())
     expect(Object.keys(up).sort()).toEqual(['items', 'rows', 'scale', 'shape', 'times', 'usual'])
     expect(JSON.stringify(up)).not.toContain('made-up')
     expect(dots.length).toBe(up.rows.length * 4)
