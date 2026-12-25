@@ -40,7 +40,7 @@ export class Turns {
   /** Comes back when it's all right to make the next film or large picture. It stops for good when the disk is nearly full: what's made is kept. */
   async ready(): Promise<void> {
     const { bavail, bsize } = statfsSync(this.dir)
-    if (bavail * bsize < 25e9) { this.done(); throw new Error('Less than 25 GB is free on this Mac, so it stopped. Run it again when there is room, and it carries on.') }
+    if (bavail * bsize < 30e9) { this.done(); throw new Error('Less than 30 GB is free on this Mac, so it stopped. Run it again when there is room, and it carries on.') }
     if (this.since) {
       const why = this.mac.trouble()
       if (!why && this.mac.now() - this.since < LONG) return

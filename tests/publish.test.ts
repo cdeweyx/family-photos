@@ -160,11 +160,11 @@ describe('search', () => {
   /** Two rows a film, one a picture. Every number in a row is that picture's place in the library, so it's plain whose they are. */
   const pack = (ids: string[], change: (p: { items: string[]; rows: number[]; times: (number | null)[]; [k: string]: unknown }) => void = () => {}) => {
     const raw = new Map((JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog).items.map((i, n) => [i.id, { ...i, n }])), rows = ids.flatMap((id, i) => (raw.get(id)?.k === 's' ? [i, i] : [i]))
-    const s = { shape: { dim: 4, heads: 1, layers: 1, long: 16, letters: 8, space: 4, parts: { word: { at: 0, n: 8, bits: 4 }, '0.n1.w': { at: 4, n: 1 } }, note: 'made-up' }, scale: 0.01, items: ids, rows, times: rows.map((r, n) => { const it = raw.get(ids[r]); return it?.k === 's' ? (rows[n - 1] === r ? 6 : 2) : null }), usual: ids.map((_, i) => i / 100), path: '/Users/made-up' }
+    const s = { shape: { dim: 4, heads: 1, layers: 1, long: 16, letters: 0, space: 4, parts: { word: { at: 0, n: 8, bits: 4 }, '0.n1.w': { at: 4, n: 1 } }, note: 'made-up' }, scale: 0.01, items: ids, rows, times: rows.map((r, n) => { const it = raw.get(ids[r]); return it?.k === 's' ? (rows[n - 1] === r ? 6 : 2) : null }), usual: ids.map((_, i) => i / 100), path: '/Users/made-up' }
     change(s)
     rmSync(join(lib, 'search'), { recursive: true, force: true }); mkdirSync(join(lib, 'search'), { recursive: true })
     writeFileSync(join(lib, 'search/search.json'), JSON.stringify(s)); writeFileSync(join(lib, 'search/pictures.bin'), Buffer.concat(rows.map((r) => Buffer.alloc(4, raw.get(ids[r])?.n ?? 0))))
-    writeFileSync(join(lib, 'search/words.txt'), 'lake\nkite'); writeFileSync(join(lib, 'search/words.bin'), Buffer.alloc(8, 1))
+    writeFileSync(join(lib, 'search/words.txt'), 'lake\nkite\n0ing\n01984\n0a'); writeFileSync(join(lib, 'search/words.bin'), Buffer.alloc(8, 1))
     return raw
   }
   const all = () => (JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog).items.map((i) => i.id)
@@ -183,7 +183,7 @@ describe('search', () => {
     up.rows.forEach((r, n) => { const it = raw.get(up.items[r])!; expect(dots[n * 4]).toBe(it.n); if (it.k === 's') expect([2, 6]).toContain(up.times[n]); else expect(up.times[n]).toBeNull() })
     up.items.forEach((id, i) => expect(up.usual[i]).toBe(all().reverse().indexOf(id) / 100))
     expect(dots.includes(raw.get(secret)!.n)).toBe(false)
-    expect((await get('words.txt')).toString()).toBe('lake\nkite')
+    expect((await get('words.txt')).toString()).toBe('lake\nkite\n0ing\n01984\n0a')
   }, 60_000)
   it('stops when they no longer fit the library', async () => {
     const go = () => make({ ...p, library: lib }, { dist, dry: true }), ids = all()
