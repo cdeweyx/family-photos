@@ -83,6 +83,8 @@ ul { list-style: none; }
 .sign-out button { height: 44px; padding: 0 12px; margin-right: -12px; font-size: var(--f5); color: var(--ink-3); }
 .showing .sign-out { visibility: hidden; }
 .way-back { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 20px 0 14px; border-radius: 99px; font: 400 var(--f3)/1 var(--serif); white-space: nowrap; opacity: 0; }
+/* The glass has its new width a frame after the words change, so they wait for it. */
+.way-back .say { animation: seep 0.16s 0.05s both; }
 .shut { position: fixed; z-index: 5; right: 28px; top: 24px; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 99px; }
 .shut { animation: seep 0.3s 0.08s both; }
 .quiet .top { opacity: 0; } .quiet .top > * { pointer-events: none; }
@@ -214,7 +216,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 /* ---- Smaller screens ---- */
 @media (max-width: 860px) {
   .top { height: auto; padding: 10px 16px 0; gap: 15px; }
-  .way-back { margin-left: auto; height: 40px; padding: 0 13px 0 9px; }
+  .way-back { margin-left: auto; height: 40px; padding: 0 13px 0 9px; } .way-back > * { animation: seep 0.16s 0.05s both; }
   .show-said { bottom: 32px; }
 }
 @media (max-width: 700px) {

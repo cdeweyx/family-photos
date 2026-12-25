@@ -102,6 +102,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **The original scan.** Press and hold a restored picture and it shows as it was scanned, until you let go. Moving or a second finger lets go of it, so it never gets in the way of a drag or a pinch.
 - **A click on the open picture fills the screen with it,** with a way out always showing, however far in you are.
 - **One picture.** As large as the room allows, with the way back, the one before, the one after, and a film's own controls. No words.
+- **A film begins at its still,** so the picture you touched simply starts to move. When only 8 seconds or less are left there, or a search opened it at certain words, it begins at another shot. Then the picture goes dark first and the film comes up out of it, over 0.6 s. Two shots are never mixed. Play does the same.
 - **Back is one step out,** the same for Escape, the browser's Back button and the glass: a picture goes back to its album, an album to the ledge, and only then does Back leave the site.
 - **The way back** is one piece of glass beside the name (at the top right on a phone), and says where it goes: "All Years", "Back to Christmas". On a phone it's just the album's name.
 
