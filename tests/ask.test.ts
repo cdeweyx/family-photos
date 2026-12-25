@@ -151,7 +151,8 @@ describe('a whole archive', () => {
     const blind = flat({ b1: -1, b2: -1 }, 0)
     expect((await of('birthday cake', blind)).sort()).toEqual(['b1', 'b2'])
     expect(await of('birthday pony', blind)).toEqual([])
-    expect(await of('cake', blind)).toEqual([])
+    expect(await of('cake', blind)).toEqual(['b1', 'b2'])
+    expect(await of('candle', blind)).toEqual([])
   })
 })
 
@@ -169,6 +170,28 @@ describe('the awkward ones', () => {
     expect(found.at).toEqual([[1, 3]])
     const only = { knows: () => true, look: async () => ({ like: Float32Array.from([0.06]), at: Float32Array.from([7]) }) }
     expect(await search(worldOf(small([film('f1', 'look at the lighthouse')])), 'lighthouse', only)).toEqual({ hits: [0], at: [] })
+  })
+  it('puts pictures that plainly show it before a title that only says it, and leaves out films that say it in passing', async () => {
+    const c = small([film('f1', 'and then some paper boats for tea'), item('t', '2002', { name: 'Talking about paper boats', ns: 'looking' }), item('p', '2003', { cap: 'Two paper boats on a pond' }), film('f2', 'paper boats, look', { cap: 'A table with paper boats' })])
+    expect(await over(c, { f1: 0.01, t: 0.02, p: 0.2, f2: 0.06 })('paper boats')).toEqual(['p', 'f2', 't'])
+    // With no picture to show it, what's said is all there is.
+    expect((await over(c, { f1: 0.01, t: 0.02, p: 0.02, f2: 0.02 })('paper boats')).sort()).toEqual(['f1', 'f2', 't'])
+  })
+  it("doesn't take a rowboat for a kayak, and still guesses at what people are doing", async () => {
+    const c = (word: string) => small([item('k', '2001', { cap: `Someone ${word}` }), item('r', '2002', { cap: 'A rowboat' })])
+    expect(await over(c('kayak'), { k: 0.103, r: 0.099 })('kayak')).toEqual(['k'])
+    expect(await over(c('kayak'), { k: 0.14, r: 0.11 })('kayak')).toEqual(['k', 'r'])
+    expect(await over(c('laughing'), { k: 0.103, r: 0.099 })('laughing')).toEqual(['k', 'r'])
+  })
+  it('leads with a picture of a boat, not the one that a moment with boats in its title is named for', async () => {
+    const c = small([item('b', '2001', { cap: 'A sailboat' }), item('h', '2001', { cap: 'Two people on a pier' })], {}, [{ id: 'm', from: 0, to: 2, hero: 'h', t: 0, t2: 1, conf: 4, title: 'Evening by the boats' }] as never)
+    expect(await over(c, { b: 0.15, h: 0.06 })('boats')).toEqual(['b', 'h'])
+  })
+  it("keeps cake to what says cake first, then the birthdays that can't be looked at", async () => {
+    const c = small([item('b1', '2001', { name: 'Blowing out candles', ns: 'looking' }), item('b2', '2002', { name: 'Birthday cake', ns: 'looking' }), item('p', '2003', { cap: 'A cake in a window' }), item('q', '2004')], { traditions: [{ key: 'birthday', label: 'Birthdays', items: ['b1', 'b2'] }] })
+    const got = await over(c, { b1: -1, b2: -1, p: 0.2, q: 0 })('cake')
+    expect(got.at(-1)).toBe('b1'); expect([...got].sort()).toEqual(['b1', 'b2', 'p'])
+    expect(await over(c, { b1: 0, b2: 0, p: 0.2, q: 0 })('cake')).not.toContain('b1')
   })
   it("doesn't mind the small words in something said", async () => expect(await over(small([film('f1', 'we took a trip to the moon today'), item('p1', '2001')]), { p1: 0.2 })('trip to the moon')).toEqual(['f1', 'p1']))
   it("knows Grandma's surname once the family has said who she is, and not before", async () => {

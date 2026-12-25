@@ -51,6 +51,8 @@ for step in photos video.all vision embed tags similar restore faces people capt
 done
 ```
 
+A book of a place is made for any place with four pictures or more, up to nine books. To leave one out, list every picture in it under `drops` in `library/analysis/leads.json`, by the place's full name (`{"drops": {"Lakeside Park, Farland": ["p0123…"]}}`), and run `fp.catalog` again. A place with nothing left has no book. The pictures stay in their years and in search.
+
 Search needs two more, and again when pictures are added. From nothing it also needs its small text model (`pipeline/SEARCH.md`):
 
 ```sh

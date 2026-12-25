@@ -226,7 +226,7 @@ export function understand(w: World, typed: string, real: (word: string) => bool
 }
 
 /** How sure to be before a picture counts. Set on the searches the family's test was tuned on, never by eye. */
-export const TUNED = { there: 0.096, show: 0.081, words: 0.05, lane: 0.045, lift: 0.03, title: 0.015, spoken: 0.06, near: 0.74, /** The same, when someone has already said which pictures it is. */ good: 0.8, /** How far the best has to stand out when a word might be a name. */ stands: 3.4, /** How sure to be of something nothing here has a word for. */ odd: 0.11, /** How well the pictures have to agree with where a word is written, or it's a name and not a thing. */ agree: 0.7 }
+export const TUNED = { there: 0.096, show: 0.081, words: 0.05, lane: 0.045, lift: 0.03, title: 0.015, spoken: 0.06, near: 0.74, /** The same, when someone has already said which pictures it is. */ good: 0.8, /** How far the best has to stand out when a word might be a name. */ stands: 3.4, /** How sure to be of something nothing here has a word for. */ odd: 0.11, /** How well the pictures have to agree with where a word is written, or it's a name and not a thing. */ agree: 0.7, /** Under this, even the best match for a thing isn't much of one. */ weak: 0.105 }
 type Tuned = typeof TUNED
 
 /** What the pictures make of some words: how far the best one stands out from the rest (a hundred pictures are too few to say), and how well they agree with the ones that have the words written on them (0.5 is no better than chance). */
@@ -282,20 +282,26 @@ export async function answer(w: World, typed: string, look: Look | null, real?: 
   const more = new Set(rare && !none ? [...ix.text, ...ix.near].flatMap(([v, of]) => (v !== stem(t) && start(v) ? [...of] : [])) : [])
   // Everything looks a little like anything. Unless one picture is a clear match, or its words agree, it isn't here. Where it could be a name, the words have to.
   const here = backed || (!more.size && top >= (odd ? k.odd : k.there))
+  // When pictures with the words on them plainly show it, a film where someone only says them in passing adds nothing: that's how one word works too. "Tin dog" is only ever said or sung, so there it comes first.
+  const plain = backed && !blurry && top >= k.there
+  // A thing nothing here looks much like, except where it's written: the rest are only near it, like a rowboat for a kayak. What people are doing is seldom written down, so that's still guessed at.
+  const faint = backed && rest.length === 1 && top < k.weak && !/ing$/.test(rest[0])
+  // Everyone knows what a cake is for. Where birthdays can't be looked at, they come after anything that shows one.
+  const sweet = party ?? (rest.length === 1 && /^cakes?$/.test(rest[0]) ? w.lanes.get('birthday') : undefined)
   for (const i of pool) {
     const said = says.has(i), lane = about && every(i, lanes), s = like ? like[i] : -1, blind = !like || s < -0.5
-    const sure = said && every(i, title), also = !said && !lane && every(i, own, near, lanes), heard = spoken.has(i), feast = blind && !!look && !!party?.has(i) && rest.every((t) => stem(t) === 'birthday' || PARTY.test(t))
+    const sure = said && every(i, title), also = !said && !lane && every(i, own, near, lanes), heard = spoken.has(i), feast = blind && !!look && !!sweet?.has(i) && rest.every((t) => stem(t) === 'birthday' || PARTY.test(t))
     // Written on it and plain to see: at least as good as someone saying it.
     const shows = said && rest.length > 1 && s >= Math.max(k.there, top * k.good)
-    const more = (sure ? k.title : 0) + (said ? k.lift : 0) + (lane ? k.lane : 0) + (heard || shows || (whole.has(i) && m.must.length) ? k.spoken : 0)
-    if (blind) { if (said || lane || also || heard || feast) out.push({ i, s: (also && !heard ? 0 : k.show) + more }); continue }
+    const more = (sure ? k.title : 0) + (said ? k.lift : 0) + (lane ? k.lane : 0) + ((heard && !plain) || shows || (whole.has(i) && m.must.length) ? k.spoken : 0)
+    if (blind) { if (said || lane || also || heard || feast) out.push({ i, s: feast && !party && !(said || lane || also || heard) ? -2 : (also && !heard ? 0 : k.show) + more }); continue }
     // What a person wrote counts, and so does what someone says out loud. A computer's caption is only a hint, so the picture has to back it up.
     if (!heard && s >= k.words) seen?.add(i)
-    if ((here && !blurry && s >= (told ? Math.max(k.there, top * k.good) : Math.max(k.show, top * k.near))) || (said && s >= k.words) || sure || lane || also || heard) out.push({ i, s: (heard ? Math.max(s, top) : s) + more })
+    if ((here && !blurry && !faint && s >= (told ? Math.max(k.there, top * k.good) : Math.max(k.show, top * k.near))) || (said && s >= k.words) || sure || lane || also || (heard && (!plain || said))) out.push({ i, s: (heard && !plain ? Math.max(s, top) : s) + more })
   }
   // The picture a moment was named for goes before the ones that only share its name, and the films where someone says it.
   const wordy = (text: string | undefined) => { const of = new Set(words(same(text ?? '')).map(stem)); return rest.every((t) => of.has(stem(t))) }, before = new Map<number, number>()
-  for (const o of out) { const it = w.cat.items[o.i], m = w.moment[o.i]; if (spoken.has(o.i) || !wordy([it.name, it.cap, it.story, ...(it.notes ?? [])].join(' '))) before.set(m, Math.max(before.get(m) ?? -2, o.s)) }
+  for (const o of out) { const it = w.cat.items[o.i], m = w.moment[o.i]; if (spoken.has(o.i) || (!(rest.length === 1 && like && like[o.i] >= Math.max(k.there, top * k.good)) && !wordy([it.name, it.cap, it.story, ...(it.notes ?? [])].join(' ')))) before.set(m, Math.max(before.get(m) ?? -2, o.s)) }
   for (const o of out) { const m = w.cat.moments[w.moment[o.i]]; if (m?.hero === w.cat.items[o.i].id && wordy(m.title)) o.s = Math.max(o.s, (before.get(w.moment[o.i]) ?? -2) + 1e-4) }
   if (more.size) { const got = new Set(out.map((o) => o.i)); for (const i of pool) if (more.has(i) && !got.has(i) && rest.every((_, n) => n === last || own[n].has(i) || near[n].has(i))) out.push({ i, s: -3 }) }
   if (out.length) return out.sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.i)
