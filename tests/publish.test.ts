@@ -317,6 +317,17 @@ describe("where something sits never says when it was", () => {
     expect([i.d.length, i.cap, i.db, i.conf]).toEqual([4, undefined, undefined, 2]); expect(x.to - x.from).toBe(1)
     for (const r of rest) expect(c.items.some((y) => y.id === r.id)).toBe(r.k !== 's')
   })
+  it('gives a film that shows its date no words and no group, birthday or not, and keeps holidays out of any other without its day', () => {
+    const raw = library(), film = raw.items.find((i) => i.k === 's')!, m = raw.moments.find((m) => raw.items.slice(m.from, m.to).includes(film))!, other = raw.items.find((i) => i.k === 'p' && i.id !== secret && !raw.items.slice(m.from, m.to).includes(i))!
+    film.ev = ["The camcorder's own date, June 12, 1971, is burned into the picture."]
+    raw.traditions = [{ key: 'halloween', label: 'Halloween', items: [film.id, other.id] }, { key: 'boats', label: 'Boats', items: [film.id, other.id] }]
+    const heard: Line[] = [[film.a!, film.a! + 1, 'He is four years old.'], [film.a! + 1, film.a! + 2, 'We got Halloweened.'], [film.a! + 2, film.a! + 3, 'They went trick-or-treating.'], [film.a! + 3, film.a! + 4, 'Pass the turkey.'], [film.a! + 4, film.a! + 5, 'Look at the kite.']]
+    film.cap = 'A dog waits by the door. Two children trick-or-treat. A turkey on the table.'; for (const i of raw.items.slice(m.from, m.to)) if (i !== film) i.cap = 'A lawn.'
+    const c = trim(raw, edits(), (id) => (id === film.id ? heard : []), undefined, new Set([film.id])).cat, i = c.items.find((x) => x.id === film.id)!
+    expect([i.d.length, i.name, i.cap, i.said, i.tags, i.notes]).toEqual([4, undefined, undefined, undefined, undefined, undefined]); expect(c.traditions!.map((l) => l.items)).toEqual([[other.id], [other.id]])
+    film.ev = []; const plain = trim(raw, edits(), (id) => (id === film.id ? heard : [])).cat.items.find((x) => x.id === film.id)!
+    expect([plain.d.length, plain.cap, plain.said]).toEqual([4, 'A dog waits by the door.', 'Look at the kite.'])
+  })
   it('calls a kindergarten a school', () => {
     const raw = library(); raw.items[0].name = 'Kindergarten Graduation'; raw.items[0].cap = 'A preschool stage. Two kindergartners wave.'
     const i = trim(raw, edits(), none).cat.items.find((x) => x.id === raw.items[0].id)!
