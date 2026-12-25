@@ -10,6 +10,7 @@ import { buildIndex, find, says } from '../web/src/river/find.ts'
 import { HOLD, cuts, endOf, lamp, opensAt, startOf, stopsOf } from '../web/src/river/stops.ts'
 import { bend, meant, Spring } from '../web/src/core/spring.ts'
 import { among, swell } from '../web/src/river/swell.ts'
+import { TOP, isLow, offer, seats } from '../web/src/river/seats.ts'
 import { say, tapeName } from '../web/src/core/time.ts'
 
 const item = (n: number, d: string, extra: Partial<Item> = {}): Item => {
@@ -473,4 +474,25 @@ describe('the first visit', () => {
     expect([...cellsOf([made[2], made[0], made[1]], made)!]).toEqual([2, 0, 1])
   })
   it('is no slower on a quick line', () => { for (const n of [0, 5, 99]) expect(developed(0.16, n, true)).toBe(1) })
+})
+
+describe('looking for something on a phone on its side', () => {
+  const NAME = 45
+  it('keeps both rows and their names between the field and the bottom edge, large enough to touch', () => {
+    for (const [W, H] of [[568, 256], [667, 311], [667, 375], [740, 300], [844, 330], [932, 370], [932, 430]]) {
+      const [people, , occasions] = offer(W, H), at = seats([people, occasions, 0], W, H), rows = [at.slice(0, people), at.slice(people)]
+      expect(isLow(W, H)).toBe(true); expect(at).toHaveLength(people + occasions)
+      for (const { x, y, r } of at) { expect(r).toBeGreaterThanOrEqual(22); expect(y - r).toBeGreaterThanOrEqual(TOP); expect(y + r + NAME).toBeLessThanOrEqual(H); expect(x - r).toBeGreaterThan(0); expect(x + r).toBeLessThan(W) }
+      expect(rows[1][0].y - rows[1][0].r).toBeGreaterThanOrEqual(rows[0][0].y + rows[0][0].r + NAME)
+      // The names are wider than the marbles, so there's room for those too.
+      expect(rows[0][1].x - rows[0][0].x).toBeGreaterThanOrEqual(74); expect(rows[1][1].x - rows[1][0].x).toBeGreaterThanOrEqual(2 * at[0].r + 36)
+    }
+  })
+  it('has something to say for a family with only a few names, or none', () => {
+    expect(seats([0, 0, 0], 667, 311)).toEqual([]); expect(seats([2, 0, 0], 667, 311)).toHaveLength(2); expect(seats([0, 3, 0], 667, 311)).toHaveLength(3)
+  })
+  it('leaves an upright phone, a tablet and a computer as they are', () => {
+    for (const [W, H] of [[375, 603], [440, 796], [412, 380], [820, 1100], [1280, 800]]) expect(isLow(W, H)).toBe(false)
+    expect(offer(375, 603)).toEqual([8, 4, 4]); expect(offer(1280, 800)).toEqual([8, 4, 6])
+  })
 })
