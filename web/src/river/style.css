@@ -63,10 +63,17 @@ ul { list-style: none; }
 .top { z-index: 3; position: fixed; inset: 0 0 auto; height: 76px; display: flex; align-items: center; gap: 22px; padding: 0 40px; pointer-events: none; transition: opacity 0.4s; }
 .top > * { pointer-events: auto; }
 .home-link { display: flex; align-items: center; height: 44px; font: 400 var(--f2)/1 var(--serif); letter-spacing: -0.005em; white-space: nowrap; }
-/* The family's own drawing. The file has 14px around it for its shadow, which hangs outside the box, so edges line up with the spine itself. A thing, not a button: nothing happens under the mouse. */
+/* The family's own drawing. The file has 14px around it for its shadow, which hangs outside the box, so edges line up with the spine itself. It's an album on its side (album.ts): the face you read, and the cover you see from above when it tips. */
 .spine { --k: 1; font: inherit; flex: none; animation: seep 0.5s both; transition: opacity 0.3s; }
-.spine button { display: block; position: relative; width: calc(208px * var(--k)); height: calc(47px * var(--k)); border-radius: 1px; }
+.spine button { display: block; position: relative; width: calc(208px * var(--k)); height: calc(47px * var(--k)); border-radius: 1px; perspective: 640px; --deep: calc(76px * var(--k)); }
 .spine button:active { scale: 1; }
+.album, .face, .lid { position: absolute; inset: 0; display: block; }
+.album { transform-style: preserve-3d; transform-origin: 50% 100%; }
+.face { isolation: isolate; }
+/* Light on gold leaf: the letters blaze where it falls, and the cloth hardly notices. */
+.face i { position: absolute; inset: 0; opacity: var(--lit, 0); mix-blend-mode: color-dodge; background: radial-gradient(ellipse 26% 140% at var(--at, 20%) 40%, rgb(255 252 246 / 0.4), rgb(255 250 240 / 0.2) 50%, transparent 100%); }
+.lid { top: auto; bottom: 100%; height: var(--deep); transform-origin: 50% 100%; transform: rotateX(90deg); visibility: hidden; border-radius: 2px 2px 0 0; background: linear-gradient(#0000, rgb(255 255 255 / 0.1)), repeating-linear-gradient(90deg, rgb(255 255 255 / 0.035) 0 1px, #0000 1px 2px), #20365a; }
+.lid::after { content: ''; position: absolute; inset: 9% 5.6% 12%; border: 1.2px solid #dcc594; opacity: 0.8; }
 .spine button:focus-visible { outline-offset: 5px; }
 .spine img { position: absolute; left: calc(-14px * var(--k)); top: calc(-14px * var(--k)); width: calc(236px * var(--k)); height: calc(75px * var(--k)); max-width: none; }
 @media (min-width: 1800px) { .spine { --k: 1.2; } }
@@ -198,7 +205,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 @media (max-width: 700px) {
   .top { padding: 10px 18px 0; }
   .headline { left: 18px; top: 16px; } .up .headline, .up.home .spine { opacity: 0; } .up.home .spine button { pointer-events: none; }
-  .spine button { width: calc(175px * var(--k)); height: calc(40.2px * var(--k)); } .spine img { width: calc(203px * var(--k)); height: calc(68.2px * var(--k)); }
+  .spine button { width: calc(175px * var(--k)); height: calc(40.2px * var(--k)); --deep: calc(64px * var(--k)); } .spine img { width: calc(203px * var(--k)); height: calc(68.2px * var(--k)); }
   .show-keys { right: 50%; translate: 50% 0; }
   /* What to look for and Play share a row, and the four words have the next one to themselves. */
   .dock { bottom: 18px; gap: 8px; grid-template-columns: 1fr 52px; width: calc(100vw - 32px); max-width: 420px; }

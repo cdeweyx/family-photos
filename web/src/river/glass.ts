@@ -54,19 +54,21 @@ void main() {
   float edge = clamp(0.5 - d * dpr, 0.0, 1.0);
   // The same light as the prints and the books: high on the left. Glass gathers it, so its shadow has a bright line in it on the far side.
   float s = max(body(q - vec2(3.2, 7.5)), 0.0), s2 = max(body(q - vec2(0.7, 1.6)), 0.0);
-  float shade = (lift * exp(-s * s / mix(95.0, 150.0, dark)) + mix(0.15, 0.09, dark) * exp(-s2 * s2 / 4.0)) * (1.0 - edge);
+  vec2 og = vec2(body(q + vec2(0.7, 0.0)) - body(q - vec2(0.7, 0.0)), body(q + vec2(0.0, 0.7)) - body(q - vec2(0.0, 0.7)));
+  // On the side the light comes from there's next to no shadow. All round, it would be a gray outline.
+  float lee = mix(smoothstep(-0.75, 0.55, dot(og / max(length(og), 1e-4), vec2(0.39, 0.92))), 1.0, dark);
+  float shade = (lift * exp(-s * s / mix(95.0, 150.0, dark)) * mix(0.35, 1.0, lee) + mix(0.15, 0.09, dark) * exp(-s2 * s2 / 4.0) * mix(0.1, 1.0, lee)) * (1.0 - edge);
   if (edge <= 0.0) {
-    vec2 og = vec2(body(q + vec2(0.7, 0.0)) - body(q - vec2(0.7, 0.0)), body(q + vec2(0.0, 0.7)) - body(q - vec2(0.0, 0.7)));
     float gather = exp(-pow((d - mix(6.0, 3.4, dark)) / mix(3.4, 1.9, dark), 2.0)) * alone(q) * smoothstep(0.35, 1.0, dot(og / max(length(og), 1e-4), vec2(0.39, 0.92))) * smoothstep(1.0, 1.36, length(og)) * mix(0.42, 0.22, dark);
     shade *= 1.0 - gather;
     o = vec4(vec3(0.03, 0.07, 0.13) * shade + gather * 0.34, shade + gather * 0.34); return;
   }
-  vec2 g = normalize(vec2(body(q + vec2(0.7, 0.0)) - body(q - vec2(0.7, 0.0)), body(q + vec2(0.0, 0.7)) - body(q - vec2(0.0, 0.7))) + 1e-5);
+  vec2 g = normalize(og + 1e-5);
   // How steep the glass is here: flat in the middle, falling away over the last few pixels.
   float w = 1e4, inky = 0.0, sum = 0.0;
   for (int i = 0; i < ${PIECES}; i++) if (shape[i].w > 1.0) { float k = exp(-max(box(q - shape[i].xy, shape[i].zw), -3.0) * 0.6); inky += ink[i] * k; sum += k; }
   inky /= max(sum, 1e-5);
-  float bevel = mix(9.0, 15.0, dark), e = clamp(-d / bevel, 0.0, 1.0), steep = pow(1.0 - e, 2.6);
+  float bevel = mix(9.0, 15.0, dark), e = clamp(-d / bevel, 0.0, 1.0), steep = pow(1.0 - e, 3.2);
   float L = lensOn > 0.0 ? box(q - lens.xy, lens.zw) : 1e4, inn = clamp(0.5 - L * dpr, 0.0, 1.0) * lensOn;
   vec2 lg = normalize(vec2(box(q - lens.xy + vec2(0.7, 0.0), lens.zw) - box(q - lens.xy - vec2(0.7, 0.0), lens.zw), box(q - lens.xy + vec2(0.0, 0.7), lens.zw) - box(q - lens.xy - vec2(0.0, 0.7), lens.zw)) + 1e-5);
   float ls = pow(1.0 - clamp(-L / 13.0, 0.0, 1.0), 2.2) * inn;
@@ -84,7 +86,7 @@ void main() {
   hold = mix(hold, 0.94, solid);
   c = mix(c, frost, hold * (1.0 - steep * 0.72));
   float deep = max(inky, inn);
-  vec3 deepc = mix(see(q + bend, 3.0), navy, mix(0.80, 0.96, solid) * (1.0 - 0.45 * max(ls, steep * inky)));
+  vec3 deepc = mix(see(q + bend, 3.0), navy, mix(0.80, 0.96, solid) * (1.0 - 0.16 * max(ls, steep * inky)));
   c = mix(c, deepc, deep);
   // The words are under the glass: larger through the lens, and pulled at its rim.
   if (wordsOn > 0.0) {
@@ -98,19 +100,19 @@ void main() {
   }
   // A bright lip where the light comes from, a fainter one across from it, and a little color in between.
   vec2 sun = normalize(vec2(-0.39, -0.92) + light * 0.4);
-  float face = dot(g, sun), rim = exp(-pow((d + 0.9) / 0.95, 2.0)), in2 = exp(-pow((d + 3.2) / 2.6, 2.0));
+  float face = dot(g, sun), rim = exp(-pow((d + 0.9) / 0.95, 2.0)), in2 = exp(-pow((d + 2.4) / 1.8, 2.0));
   float a = atan(g.y, g.x);
   vec3 film = 0.5 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + a * 2.0 + light.x * 1.6 + d * 0.22);
   float glint = pow(max(face, 0.0), 2.0) + 0.55 * pow(max(-face, 0.0), 3.0);
   // On a pale ground glass is drawn by its dark edge, and lit only where the light meets it.
   c *= 1.0 - (1.0 - dark) * (1.0 - deep) * (0.20 * exp(-pow((d + 1.4) / 1.5, 2.0))) * (1.0 - 0.8 * glint);
   c = mix(c, vec3(1.0), rim * clamp(mix(0.02, 0.24, max(dark, deep)) + glint, 0.0, 1.0) * mix(0.95, 0.72, dark));
-  c += in2 * glint * mix(0.05, 0.22, dark);
+  c += in2 * glint * mix(0.02, 0.22, dark);
   c = mix(c, c * (0.72 + 0.6 * film), in2 * 0.04 * (1.0 - 0.5 * deep));
   c -= (1.0 - dark) * exp(-pow((d + 0.1) / 0.7, 2.0)) * 0.10 * (1.0 - glint);
   // The lens has a lip of its own.
   float lf = dot(lg, sun), lr = exp(-pow((L + 0.8) / 0.9, 2.0)) * inn;
-  c += lr * (0.16 + 0.75 * pow(max(lf, 0.0), 2.0) + 0.42 * pow(max(-lf, 0.0), 3.0)) * mix(vec3(1.0), film * 1.5, 0.12);
+  c += lr * (0.05 + 0.6 * pow(max(lf, 0.0), 2.0) + 0.42 * pow(max(-lf, 0.0), 3.0)) * mix(vec3(1.0), film * 1.5, 0.12);
   c += inn * 0.10 * smoothstep(0.1, 1.0, dot((q - lens.xy) / lens.zw, sun)) * (1.0 - dark);
   c *= 1.0 - 0.10 * exp(-pow(max(L, 0.0) / 5.0, 2.0)) * (1.0 - inn) * lensOn;
   o = vec4(clamp(c, 0.0, 1.0) * edge + vec3(0.03, 0.07, 0.13) * shade, edge + shade);

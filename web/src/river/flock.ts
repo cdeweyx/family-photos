@@ -3,11 +3,15 @@
 import { clamp, lerp, smooth } from '../core/spring.ts'
 import { EYE, adrift, inTheAir, rnd, turnOf, type Pose } from './air.ts'
 import { RAISE, lift as forward, tilt } from './books.ts'
+import { worth } from './layout.ts'
 import type { Space } from './space.ts'
 
 /** Numbers kept for each print: depth, three tilts, haze, blur. */
 export const EXTRA = 6
 const TRIP = 0.95
+/** How many slip out of the family's album when it's pressed, and how long each takes to get home. */
+export const HAND = 7
+const HOME = 1.05
 const trip = (t: number) => { const p = clamp(t / TRIP, 0, 1); return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2 }
 export class Flock {
   extra: Float32Array
@@ -73,6 +77,50 @@ export class Flock {
   /** Someone did something. */
   stir() { this.still = 0 }
 
+  // ---- out of the album with the family's name on it ----
+
+  /** Prints on their way out of it: how long ago each left, its place in the fan, when it lets go, and where it came from. */
+  private flights = new Map<number, { t: number; from: [number, number]; at: [number, number, number]; size: number; go: number; top: number }>()
+  /** Who goes next. They're chosen before they're needed, so they're sharp by the time they're seen. */
+  handful: number[] = []
+  /** A few good ones that nobody can see right now: off the side, or right behind a larger one. So none of them is seen to go. */
+  gather(s: Space, n: number) {
+    const { seen } = this, W = s.W, H = s.H, best: number[][] = [], alone: number[] = [], big: number[][] = s.books.map(() => [])
+    if (s.home) for (let i = 0; i < s.n; i++) if (s.shown[i] && s.groupOf[i] >= 0 && s.layouts[0].lead![i]) big[s.bandOfItem[i]]?.push(i)
+    const under = (i: number) => big[s.bandOfItem[i]]?.some((j) => j !== i && Math.abs(seen[i * 4] - seen[j * 4]) + seen[i * 4 + 2] / 2 < seen[j * 4 + 2] / 2 && Math.abs(seen[i * 4 + 1] - seen[j * 4 + 1]) + seen[i * 4 + 3] / 2 < seen[j * 4 + 3] / 2 && this.extra[i * EXTRA] < this.extra[j * EXTRA])
+    for (let i = 0; i < s.n; i++) {
+      const it = s.items[i], k = i * 4
+      if (!s.shown[i] || s.groupOf[i] < 0 || s.front[i] || s.layouts[0].lead![i] || it.k !== 'p' || it.dmg || (it.star ?? 0) < 0 || this.flights.has(i)) continue
+      const off = !s.home || seen[k] + seen[k + 2] < 0 || seen[k] - seen[k + 2] > W || seen[k + 1] - seen[k + 3] > H
+      // Bright ones, with someone in them.
+      const c = parseInt(it.c?.slice(1) ?? '', 16) || 0x808080, bright = (0.3 * (c >> 16) + 0.59 * ((c >> 8) & 255) + 0.11 * (c & 255)) / 255
+      const like = Math.random() * 0.8 + worth(it) * 0.5 + (it.face ?? 0) * 0.7 - (bright < 0.3 ? 1.2 : 0)
+      if (off || under(i)) best.push([i, like + (off ? 0 : 0.6)]); else alone.push(i)
+    }
+    best.sort((a, b) => b[1] - a[1])
+    const books = new Set<number>(), out: number[] = []
+    for (const [i] of best) { if (out.length >= n) break; const b = s.bandOfItem[i]; if (books.has(b) && best.length > n * 4) continue; books.add(b); out.push(i) }
+    // Everyone's in plain sight. Then it's the smallest, from the back.
+    if (out.length < n) out.push(...alone.sort((a, b) => this.extra[a * EXTRA] - this.extra[b * EXTRA]).slice(0, n - out.length))
+    this.handful = out
+  }
+  /** Deals them out from under the cover into a fan, like a hand of cards. They hang there long enough to be seen, and then each one drifts home. `box` is the album on the screen. */
+  toss(s: Space, box: { x: number; y: number; w: number; h: number }) {
+    // The books may have changed since they were chosen.
+    if (!this.handful.length || !this.handful.every((i) => s.shown[i])) this.gather(s, HAND)
+    // Pressed again already: the ones still hanging there make room.
+    for (const f of this.flights.values()) f.go = Math.min(f.go, Math.max(0.2, f.t))
+    const { W } = s, small = W < 700, n = this.handful.length, mid = (n - 1) / 2
+    const size = small ? 62 : clamp(W * 0.066, 74, 128), start = box.x + box.w + size * 0.95, step = small ? (W - size - 40) / (n - 1) : Math.min(size * 0.95, (W - start - size) / Math.max(1, n - 1))
+    this.handful.forEach((i, k) => {
+      // The first one out goes farthest.
+      const seat = n - 1 - k, off = (seat - mid) / Math.max(1, mid)
+      const x = small ? 20 + size / 2 + seat * step : start + seat * step, y = (small ? box.y + box.h + size * 0.78 : box.y + box.h * 0.5 + size * 0.2) + off * off * size * 0.2
+      this.flights.set(i, { t: -k * 0.042, from: [box.x + box.w * (small ? 0.6 : 0.8), box.y + box.h * 0.5], at: [x, y, off * 0.15 + (rnd(i, 42) - 0.5) * 0.05], size, go: 0.98 + seat * 0.012 + k * 0.004, top: k })
+    })
+    this.handful = []
+    this.stir()
+  }
   /** Works out everyone's place and writes it into `cur` and `alpha`, on top of what the page layouts say. */
   step(s: Space, dt: number) {
     const { W, H, cur, alpha, items, eye } = s, u = clamp(s.z.x, 0, 1), loose = 1 - smooth(0.12, 0.96, u)
@@ -208,10 +256,26 @@ export class Flock {
         rx *= 1 - bloom * 0.8; ry *= 1 - bloom * 0.8; rz *= 1 - bloom * 0.7
         haze *= 1 - bloom
       }
+      const out = this.flights.get(i)
+      if (out) {
+        const p = (out.t += dt), l = (p - out.go) / HOME
+        if (l >= 1 || s.reduced) this.flights.delete(i)
+        else {
+          // Out quickly and to a soft stop. Then it lets go, and comes down as paper does, side to side.
+          const deal = 1 - Math.pow(1 - clamp(p / 0.46, 0, 1), 3), home = l > 0 ? l * l * (3 - 2 * l) : 0, sway = l > 0 ? Math.sin(l * 7.5 + rnd(i, 43) * 1.2) * Math.sin(Math.PI * l) : 0, [ax, ay, turn] = out.at
+          q = Math.max(0.05, 1 - d / EYE)
+          const sx = lerp(lerp(out.from[0], ax, deal), ex + (x - ex) / q, home) + sway * 34, sy = lerp(lerp(out.from[1], ay, deal), ey + (y - ey) / q, home) + Math.abs(sway) * 12
+          const wide = lerp(lerp(34, out.size, deal), Math.sqrt(w * hh) / q, home)
+          d = lerp(380 + out.top, d, smooth(0.5, 1, home)); rx = lerp(sway * 0.5, rx, home); ry = lerp((1 - deal) * 0.9 + sway * 0.9, ry, home); rz = lerp(turn * deal + sway * 0.25, rz, home); haze *= home
+          q = Math.max(0.05, 1 - d / EYE)
+          x = ex + (sx - ex) * q; y = ey + (sy - ey) * q; w = wide * g * q; hh = (wide / g) * q
+          alpha[i] = Math.max(alpha[i], 1 - u)
+        }
+      }
       q = Math.max(0.05, 1 - d / EYE); X = ex + (x - ex) / q; Y = ey + (y - ey) / q
       cur[k] = x; cur[k + 1] = y; cur[k + 2] = w; cur[k + 3] = hh
       this.extra[e] = d; this.extra[e + 1] = rx; this.extra[e + 2] = ry; this.extra[e + 3] = rz
-      this.extra[e + 4] = haze; this.extra[e + 5] = Math.max(soft * (1 - up), clamp((d - 420) / 460, 0, 1))
+      this.extra[e + 4] = haze; this.extra[e + 5] = out ? 0 : Math.max(soft * (1 - up), clamp((d - 420) / 460, 0, 1))
       const S = this.seen
       S[k] = X; S[k + 1] = Y; S[k + 2] = w / q; S[k + 3] = hh / q
       // Ones that will lie under another picture on the page go in under it.

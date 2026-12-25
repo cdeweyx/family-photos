@@ -184,6 +184,7 @@ function goHome(cat: Catalog) {
   const s = live.space!
   if (by.value !== 'year' || narrowed.value) everythingBack(cat)
   else if (s.z.to > 0.5) s.go(s.centerItem(), 0, { remember: false })
+  else if (up.value) s.settle()
 }
 
 /** One step out from wherever this is: Escape, and the browser's Back. False when there's nowhere further out. */

@@ -1337,6 +1337,7 @@ export class Space {
         if (j !== undefined && !large.includes(j)) large.push(j)
       }
     }
+    mid.unshift(...this.flock.handful)
     if (this.glass.marbles.length) mid.unshift(...this.glass.marbles.map((m) => m.item))
     tex.can.fresh()
     let loading = tex.mid.want(mid, now)

@@ -412,6 +412,9 @@ export class Books {
     if (this.under) { if (!this.sent) this.send(); this.plain(0, this.under) }
     this.sent = false
     if (this.ready && s) {
+      // Only the part that was drawn this time. The rest of it is whatever was there before.
+      gl.enable(gl.SCISSOR_TEST)
+      gl.scissor(a[0], H - a[3], a[2] - a[0], a[3] - a[1])
       gl.viewport(a[0], H - a[3], s.w, s.h)
       gl.activeTexture(gl.TEXTURE5)
       gl.bindTexture(gl.TEXTURE_2D, s.tex)
@@ -419,6 +422,7 @@ export class Books {
       gl.uniform1i(this.lay.u('t'), 5)
       gl.bindVertexArray(this.none)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
+      gl.disable(gl.SCISSOR_TEST)
       gl.viewport(0, 0, W, H)
     }
     for (const f of this.flat) f()
