@@ -3,18 +3,11 @@ import type { Catalog } from '../core/types.ts'
 import { worldOf, type World } from '../../../shared/ask.ts'
 import { search, type Eyes, type Seen } from '../../../shared/finder.ts'
 import { pieces, split } from '../../../shared/small.ts'
-import { find, type Index } from './find.ts'
-import { showable } from './groups.ts'
+import type { Index } from './find.ts'
 import { live } from './store.ts'
 
 /** How long the pictures wait before going by words, once everything's here. Nearly always it's far quicker, so they only move once. */
 const PATIENCE = 250
-
-/** What a picture shows comes first. Only when nothing shows it, films where someone says it. */
-export function byWords(cat: Catalog, ix: Index, q: string): Set<number> {
-  const of = (spoken: boolean) => new Set([...find(ix, q, spoken)].filter((i) => showable(cat.items[i]))), seen = of(false)
-  return seen.size ? seen : of(true)
-}
 
 /** Reads the files into a worker. Null if they're missing or broken, and it's words from then on. */
 const open = (ids: string[]) => new Promise<Eyes | null>((done) => {
@@ -34,7 +27,7 @@ const open = (ids: string[]) => new Promise<Eyes | null>((done) => {
 /** `wake` starts reading, the first time someone goes looking. `ask` gives the pictures for some words, by number, best first. `now` hears them as soon as there are any to show.
  *  Should better ones come after that, they join behind the ones already there, so nothing moves from under a finger. */
 export function asker(cat: Catalog, index: () => Index) {
-  let eyes: Eyes | null = null, opening: Promise<unknown> | null = null, world: World | null = null, last: { q: string; hits: Promise<Set<number>> } | null = null
+  let eyes: Eyes | null = null, opening: Promise<unknown> | null = null, world: World | null = null, plain: World | null = null, last: { q: string; hits: Promise<Set<number>> } | null = null
   const wake = () => (opening ??= Promise.all([open(cat.items.map((it) => it.id)), fetch('/lib/settings.json').then((r) => r.json()).then((s) => s.family).catch(() => undefined)]).then(([e, family]) => { world = worldOf(cat, family, index()); eyes = e }))
   const look = (q: string) => {
     if (last?.q === q) return last.hits
@@ -49,7 +42,8 @@ export function asker(cat: Catalog, index: () => Index) {
   const ask = async (typed: string, now?: (hits: Set<number>) => void): Promise<Set<number>> => {
     const q = typed.trim(), better = look(q), slow = new Promise<null>((r) => setTimeout(() => r(null), eyes ? PATIENCE : 0)), first = await Promise.race([better, slow])
     if (first) { now?.(first); return first }
-    const words = byWords(cat, index(), q)
+    // The same rules, by words alone, so nothing shows now that wouldn't later.
+    const words = new Set((await search(world ?? (plain ??= worldOf(cat, undefined, index())), q, null)).hits)
     now?.(words)
     if (now) void better.then((h) => { if ([...h].some((i) => !words.has(i))) now(new Set([...words, ...h])) })
     // Nothing written about it. Whoever pressed Enter would rather wait than be told there's nothing.

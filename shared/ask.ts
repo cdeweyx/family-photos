@@ -3,7 +3,7 @@
 import type { Catalog, Item } from '../web/src/core/types.ts'
 import { dayToDate, yearOf } from '../web/src/core/time.ts'
 import { showable } from '../web/src/river/groups.ts'
-import { MONTHS, SKIP, buildIndex, find, stem, words, type Index } from '../web/src/river/find.ts'
+import { MONTHS, SKIP, buildIndex, find, same, stem, words, type Index } from '../web/src/river/find.ts'
 
 /** Which pictures look like some words: a likeness for each picture, by item number. Null when that part isn't there. */
 export type Look = (text: string) => Promise<Float32Array | null>
@@ -16,13 +16,15 @@ export interface World {
   names: Name[]
   /** Occasions by their stem, with the pictures in each. */
   lanes: Map<string, Set_>
+  /** Which moment each picture is in. */
+  moment: number[]
   /** Every word the archive uses, with how many pictures use it. */
   known: Map<string, number>
 }
 export interface Meant {
   /** Has to be true of a picture: who's in it, when and where it is, and whether it's a film. */
   must: ((i: number) => boolean)[]
-  /** The surest pictures of each person or place named, which come first. */
+  /** The surest pictures of each person, place or day named, which come first. */
   sure: Set_[]
   /** What to look for in the picture, in plain words. */
   what: string
@@ -56,10 +58,27 @@ function theirs(said: string[], left: (k: number) => boolean) {
   const anyone = said.filter((t) => ANYONE.test(t) || RELATED.test(t)).length, pair = anyone > 0 && anyone + said.filter((t) => CALLED.test(t)).length > 1 && said.some((t) => /^(?:and|with|holding|her|his)$/.test(t))
   return !pair && !own.every((k) => /^(?:an?|two|three)$/.test(before(k)))
 }
+const on = (month: number, day: number) => (d: Date) => d.getUTCMonth() + 1 === month && d.getUTCDate() === day
+/** Days with a date of their own, by the words left once a search has been read. A picture taken that day is of it, whatever it shows. */
+const DAYS: [string, (d: Date) => boolean][] = [
+  ...([['july4', 7, 4], ['christmas eve', 12, 24], ['christmas day', 12, 25], ['new year eve', 12, 31], ['new year day', 1, 1], ['valentine day', 2, 14], ['saint patrick day', 3, 17]] as const).map(([name, month, day]): [string, (d: Date) => boolean] => [name, on(month, day)]),
+  // The second Sunday of May, the third of June, the last Monday of May and the first of September.
+  ...([['mother day', 5, 0, 8, 14], ['father day', 6, 0, 15, 21], ['memorial day', 5, 1, 25, 31], ['labor day', 9, 1, 1, 7]] as const).map(([name, month, week, from, to]): [string, (d: Date) => boolean] => [name, (d) => d.getUTCMonth() + 1 === month && d.getUTCDay() === week && d.getUTCDate() >= from && d.getUTCDate() <= to]),
+]
 const FILMS = /\b(?:home (?:movies?|videos?)|movies?|videos?|films?|tapes?|footage|clips?)\b/
 
 /** The pictures whose own words have all of these. */
-const written = (ix: Index, of: string[]) => { const [a, ...more] = of.map((v) => ix.text.get(stem(v)) ?? new Set<number>()); return [...(a ?? [])].filter((i) => more.every((s) => s.has(i))) }
+const written = (ix: Index, of: string[], from = ix.text) => { const [a, ...more] = of.map((v) => from.get(stem(v)) ?? new Set<number>()); return [...(a ?? [])].filter((i) => more.every((s) => s.has(i))) }
+/** The films where someone says these words together, in this order. */
+function together(w: World, of: string[]): Set_ {
+  const want = ` ${of.map(stem).join(' ')} `
+  return new Set(written(w.ix, of, w.ix.said).filter((i) => showable(w.cat.items[i]) && ` ${words(same(w.cat.items[i].said ?? '')).map(stem).join(' ')} `.includes(want)))
+}
+const titled = (w: World, i: number) => w.cat.moments[w.moment[i]]?.title
+/** The pictures whose own words, or their moment's title, have these together. */
+const called = (w: World, of: string[]) => { const want = ` ${of.map(stem).join(' ')} `; return w.shown.filter((i) => of.every((v) => w.ix.text.get(stem(v))?.has(i) || w.ix.near.get(stem(v))?.has(i)) && [w.cat.items[i].name, w.cat.items[i].cap, w.cat.items[i].story, ...(w.cat.items[i].notes ?? []), titled(w, i)].some((s) => s && ` ${words(same(s)).map(stem).join(' ')} `.includes(want))) }
+/** Taken on such a day, going by a date that's sure. */
+const taken = (it: Item, is: (d: Date) => boolean) => it.conf >= 3 && it.t2 - it.t < 1.5 && is(dayToDate(it.t))
 
 /** `family` says who the family's own words mean, like "dad", once the family has said so: a word and the ids of the people it could be. */
 export function worldOf(cat: Catalog, family: Record<string, string[]> = {}, ix: Index = buildIndex(cat)): World {
@@ -87,8 +106,10 @@ export function worldOf(cat: Catalog, family: Record<string, string[]> = {}, ix:
   const known = new Map<string, number>()
   // A name counts wherever it's written, a title or a note on a picture, not only where a face was matched.
   for (const n of names) n.written = new Set(written(ix, n.words).filter((i) => showable(cat.items[i]) && !n.items.has(i)))
-  for (const [w, s] of ix.text) known.set(w, s.size)
-  return { cat, ix, shown: cat.items.flatMap((it, i) => (showable(it) ? [i] : [])), names, lanes, known }
+  for (const map of [ix.near, ix.text]) for (const [w, s] of map) known.set(w, s.size)
+  const moment = cat.items.map(() => 0)
+  cat.moments.forEach((m, k) => moment.fill(k, m.from, m.to))
+  return { cat, ix, moment, shown: cat.items.flatMap((it, i) => (showable(it) ? [i] : [])), names, lanes, known }
 }
 
 /** How many letters are wrong, counting two that swapped places as one. Stops counting past `most`. */
@@ -113,7 +134,7 @@ const joined = (w: World, toks: string[]) => toks.reduce<string[]>((out, t) => {
 
 /** Reads a search. `real` says whether something is a word at all, so a real one the archive never uses isn't "corrected" into one it does. */
 export function understand(w: World, typed: string, real: (word: string) => boolean = () => false): Meant {
-  const toks = joined(w, words(typed)), used = toks.map(() => false), who = toks.map(() => false), must: Meant['must'] = [], sure: Set_[] = [], items = w.cat.items
+  const toks = joined(w, words(same(typed))), used = toks.map(() => false), who = toks.map(() => false), must: Meant['must'] = [], sure: Set_[] = [], items = w.cat.items
   let born: number | undefined
   const take = (a: number, n: number) => { for (let k = a; k < a + n; k++) used[k] = true }
   const free = (a: number, n: number) => used.slice(a, a + n).every((u) => !u)
@@ -134,9 +155,11 @@ export function understand(w: World, typed: string, real: (word: string) => bool
   // One word of someone's name, or the start of it.
   toks.forEach((t, a) => {
     if (used[a] || SKIP.has(t)) return
-    const people = w.names.filter((x) => x.kind === 'who' && x.words.length > 1), half = a === toks.length - 1 && t.length > 2 && !real(t) && !w.known.has(stem(t))
+    const people = w.names.filter((x) => x.kind === 'who' && x.words.length > 1), half = a === toks.length - 1 && t.length > 2 && !real(t) && !w.known.has(stem(t)), kin = CALLED.test(toks[a - 1] ?? '') || RELATED.test(toks[a - 1] ?? '')
     const by = (ok: (v: string) => boolean) => people.filter((x) => x.words.some(ok))
     let hit = by((v) => v === t)
+    // "Grandma Marlow" is one of the Marlows, and nobody has said which. Everyone with that name isn't an answer.
+    if (kin && hit.length > 1 && !hit.some((x) => x.words[0] === t)) return
     if (!hit.length && half) hit = by((v) => v.startsWith(t))
     if (!hit.length && t.length > 4 && !w.known.has(stem(t))) hit = by((v) => near(t, v))
     if (!hit.length && t.length > 4 && !w.known.has(stem(t))) hit = w.names.filter((x) => x.kind === 'where' && x.words.length === 1 && near(t, x.words[0]))
@@ -159,6 +182,21 @@ export function understand(w: World, typed: string, real: (word: string) => bool
     else if (DECADES[t]) years.push([DECADES[t], DECADES[t] + 9])
     else return
     used[a] = true
+  })
+  for (const [name, is] of DAYS) {
+    const of = name.split(' '), a = toks.findIndex((_, k) => of.every((v, n) => !used[k + n] && stem(toks[k + n] ?? '') === stem(v)))
+    if (a < 0) continue
+    const own = new Set(w.shown.filter((i) => taken(items[i], is))), all = new Set([...own, ...(of.length > 1 ? called(w, of) : [...written(w.ix, of), ...(w.ix.near.get(of[0]) ?? [])]), ...together(w, of)])
+    must.push((i) => all.has(i)); sure.push(own, new Set(written(w.ix, of, w.ix.title)), new Set(written(w.ix, of)))
+    take(a, of.length)
+  }
+  toks.forEach((t, a) => {
+    if (used[a]) return
+    // "December 25", "25 December".
+    const month = MONTHS.indexOf(t), n = [a + 1, a - 1].find((k) => !used[k] && /^(?:[12]?\d|3[01])(?:st|nd|rd|th)?$/.test(toks[k] ?? ''))
+    if (month < 0 || n === undefined) return
+    const is = on(month + 1, parseInt(toks[n]))
+    must.push((i) => taken(items[i], is)); used[a] = used[n] = true
   })
   toks.forEach((t, a) => {
     if (used[a]) return
@@ -186,31 +224,71 @@ export function understand(w: World, typed: string, real: (word: string) => bool
 }
 
 /** How sure to be before a picture counts. Set on the searches the family's test was tuned on, never by eye. */
-export const TUNED = { there: 0.096, show: 0.081, words: 0.05, lane: 0.045, lift: 0.03, near: 0.74 }
+export const TUNED = { there: 0.096, show: 0.081, words: 0.05, lane: 0.045, lift: 0.03, title: 0.015, spoken: 0.06, near: 0.74, /** The same, when someone has already said which pictures it is. */ good: 0.8, /** How far the best has to stand out when a word might be a name. */ stands: 3.4, /** How sure to be of something nothing here has a word for. */ odd: 0.11, /** How well the pictures have to agree with where a word is written, or it's a name and not a thing. */ agree: 0.7 }
 type Tuned = typeof TUNED
+
+/** What the pictures make of some words: how far the best one stands out from the rest (a hundred pictures are too few to say), and how well they agree with the ones that have the words written on them (0.5 is no better than chance). */
+function reading(w: World, like: Float32Array, own: Set_) {
+  const l = w.shown.filter((i) => like[i] > -0.5), mean = l.reduce((a, i) => a + like[i], 0) / l.length, top = l.reduce((a, i) => Math.max(a, like[i]), -1)
+  const sorted = l.sort((a, b) => like[a] - like[b]), mine = sorted.flatMap((i, k) => (own.has(i) ? [k] : []))
+  return { top, stands: l.length < 100 ? Infinity : (top - mean) / Math.sqrt(l.reduce((a, i) => a + (like[i] - mean) ** 2, 0) / l.length), agree: mine.length > 2 && mine.length < l.length ? (mine.reduce((a, b) => a + b, 0) - (mine.length * (mine.length - 1)) / 2) / (mine.length * (l.length - mine.length)) : null }
+}
+/** What goes with a birthday. Where a picture can't be looked at (the copy online keeps birthdays out of that), being in the birthdays is enough. */
+const PARTY = /^(?:cake|part(?:y|ies)|candle|present|gift|song)s?$/
 
 /** The pictures for a search, best first. With no `look` (that part is missing or still waking up) it goes by words alone. */
 export async function answer(w: World, typed: string, look: Look | null, real?: (word: string) => boolean, k: Tuned = TUNED): Promise<number[]> {
-  const m = understand(w, typed, real), pool = m.must.length ? w.shown.filter((i) => m.must.every((f) => f(i))) : w.shown
-  if (!m.rest.length) { const n = (i: number) => m.sure.reduce((a, s) => a + Number(s.has(i)), 0); return m.must.length ? pool.sort((a, b) => n(b) - n(a) || a - b) : [] }
-  // Pictures whose own words say it, with a half-typed last word allowed to become what it could.
-  const last = m.rest.length - 1, unfinished = !w.known.has(stem(m.rest[last])) && !real?.(m.rest[last])
-  const says = m.rest.map((t, n) => { const s = new Set(w.ix.text.get(stem(t))); if (n === last && unfinished && t.length > 1) for (const [v, of] of w.ix.text) if (v.startsWith(t)) of.forEach((i) => s.add(i)); return s })
-  const lanes = m.rest.map((t) => w.lanes.get(stem(t))), about = lanes.every((l) => l) ? lanes as Set_[] : null
-  const like = m.own || (unfinished && says[last].size) ? null : await look?.(m.what)
-  const out: { i: number; s: number }[] = []
-  let top = 0, backed = false
-  if (like) for (const i of pool) { top = Math.max(top, like[i]); backed ||= like[i] >= k.words && says.every((s) => s.has(i)) }
-  // Everything looks a little like anything. Unless one picture is a clear match, or its words agree, it isn't here.
-  const here = backed || top >= k.there
-  for (const i of pool) {
-    const said = says.every((s) => s.has(i)), lane = !!about?.every((l) => l.has(i)), s = like ? like[i] : -1
-    if (!like || s < -0.5) { if (said || lane) out.push({ i, s: k.show }); continue }
-    // An occasion was put together with care. A computer's caption is only a hint, so the picture has to back it up.
-    if ((here && s >= Math.max(k.show, top * k.near)) || (said && s >= k.words) || lane) out.push({ i, s: s + (said ? k.lift : 0) + (lane ? k.lane : 0) })
+  const m = understand(w, typed, real), { ix } = w, get = (map: Map<string, Set_>, t: string) => map.get(stem(t)) ?? new Set<number>()
+  let rest = m.rest, what = m.what
+  const name = (t: string) => ix.names.has(t) && !CALLED.test(t) && !RELATED.test(t)
+  // A name nobody has a face for, like a dog's, is only where it's written or said. Nothing looks like a name.
+  for (const t of look && !m.own ? rest : []) {
+    if (!name(t) || w.lanes.has(stem(t))) continue
+    const own = new Set([...get(ix.text, t), ...get(ix.said, t)]), like = await look!(t), r = like && reading(w, like, own)
+    if (!r || !(r.agree === null ? r.stands < k.stands : r.agree < 0.35 || (r.agree < k.agree && r.stands < k.stands))) continue
+    const all = new Set([...own, ...get(ix.near, t)])
+    m.must.push((i) => all.has(i)); m.sure.push(get(ix.title, t), get(ix.text, t))
+    rest = rest.filter((x) => x !== t); what = what.split(' ').filter((x) => words(x)[0] !== t).join(' ').replace(TALK, '')
   }
+  const pool = m.must.length ? w.shown.filter((i) => m.must.every((f) => f(i))) : w.shown
+  if (!rest.length) { const n = (i: number) => m.sure.reduce((a, s) => a + Number(s.has(i)), 0); return m.must.length ? pool.sort((a, b) => n(b) - n(a) || a - b) : [] }
+  // Pictures whose own words say it, with a half-typed last word allowed to become what it could. A real word can only become a name: "webs" isn't on its way to anything else.
+  const last = rest.length - 1, t = rest[last], none = !w.known.has(stem(t)), rare = t.length > 3 && (w.known.get(stem(t)) ?? 0) < 5, unfinished = none && !real?.(t), start = (v: string) => t.length > 1 && v.startsWith(t) && (unfinished || (rare && ix.names.has(v)))
+  const party = rest.some((t) => stem(t) === 'birthday') ? w.lanes.get('birthday') : undefined
+  const has = (map: Map<string, Set_>) => rest.map((t, n) => { const s = new Set(get(map, t)); if (n === last && (none || rare)) for (const [v, of] of map) if (start(v)) of.forEach((i) => s.add(i)); return s })
+  const own = has(ix.text), title = has(ix.title), near = has(ix.near), lanes = rest.map((t) => w.lanes.get(stem(t))), begun = own[last].size > get(ix.text, t).size
+  const every = (i: number, ...of: (Set_ | undefined)[][]) => rest.every((_, n) => of.some((s) => s[n]?.has(i)))
+  const about = lanes.every((l) => l), spoken = rest.length > 1 ? together(w, rest) : new Set<number>()
+  let like = m.own || begun ? null : (await look?.(what)) ?? null
+  const says = new Set(pool.filter((i) => every(i, own)))
+  // When where it's written and what it looks like don't agree, it isn't something to see: a song about a dog isn't a dog.
+  const r = like && reading(w, like, new Set(w.shown.filter((i) => every(i, own)))), odd = rest.some((t) => !w.known.has(stem(t)) && !ix.plain.has(t)), named = rest.some(name)
+  if (r && ((r.agree !== null && r.agree < 0.35) || ((odd || named) && r.stands < k.stands && !(r.agree !== null && r.agree >= k.agree)))) like = null
+  // A few words that title whole moments, whose pictures don't look like them, can't be guessed at: a field on its own isn't a "field trip".
+  const both = like && rest.length > 1 ? reading(w, like, new Set(w.shown.filter((i) => every(i, own, near)))).agree : null, blurry = both !== null && both < k.agree
+  // Everything typed is in what a person called it: "Sam's birthday" is that before any other birthday Sam was at. Once someone has said which ones they are, a guess has to be a good one.
+  const whole = new Set(written(ix, words(m.text).filter((t) => !SKIP.has(t)), ix.title)), told = rest.length > 1 && pool.some((i) => every(i, title))
+  const out: { i: number; s: number }[] = []
+  const best = new Map<number, number>()
+  let top = 0, backed = false
+  if (like) for (const i of pool) { top = Math.max(top, like[i]); backed ||= like[i] >= k.words && says.has(i) }
+  // Everything looks a little like anything. Unless one picture is a clear match, or its words agree, it isn't here.
+  const here = backed || top >= (odd ? k.odd : k.there)
+  for (const i of pool) {
+    const said = says.has(i), lane = about && every(i, lanes), s = like ? like[i] : -1, blind = !like || s < -0.5
+    const sure = said && every(i, title), also = !said && !lane && every(i, own, near, lanes), heard = spoken.has(i), feast = blind && !!look && !!party?.has(i) && rest.every((t) => stem(t) === 'birthday' || PARTY.test(t))
+    if (also) best.set(w.moment[i], Math.max(best.get(w.moment[i]) ?? 0, blind ? 0 : s))
+    // Written on it and plain to see: at least as good as someone saying it.
+    const shows = said && rest.length > 1 && s >= Math.max(k.there, top * k.good)
+    const more = (sure ? k.title : 0) + (said ? k.lift : 0) + (lane ? k.lane : 0) + (heard || shows || (whole.has(i) && m.must.length) ? k.spoken : 0)
+    if (blind) { if (said || lane || also || heard || feast) out.push({ i, s: (also && !heard ? 0 : k.show) + more }); continue }
+    // What a person wrote counts, and so does what someone says out loud. A computer's caption is only a hint, so the picture has to back it up.
+    if ((here && !blurry && s >= (told ? Math.max(k.there, top * k.good) : Math.max(k.show, top * k.near))) || (said && s >= k.words) || sure || lane || also || heard) out.push({ i, s: (heard ? Math.max(s, top) : s) + more })
+  }
+  // The picture a moment was named for goes before the ones that only share its name.
+  for (const o of out) if (says.has(o.i) && w.cat.moments[w.moment[o.i]]?.hero === w.cat.items[o.i].id) o.s = Math.max(o.s, (best.get(w.moment[o.i]) ?? 0) + 1e-4)
   if (out.length) return out.sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.i)
   // Nothing shows it. Films where someone says it.
-  const films = find(w.ix, m.rest.join(' '), true)
+  const films = find(ix, rest.join(' '), true)
   return pool.filter((i) => films.has(i))
 }
