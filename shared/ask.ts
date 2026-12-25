@@ -164,7 +164,7 @@ export function understand(w: World, typed: string, real: (word: string) => bool
 }
 
 /** How sure to be before a picture counts. Set on the searches the family's test was tuned on, never by eye. */
-export const TUNED = { there: 0.091, show: 0.081, words: 0.05, lane: 0.045, lift: 0.02, near: 0.62 }
+export const TUNED = { there: 0.096, show: 0.081, words: 0.05, lane: 0.045, lift: 0.02, near: 0.7 }
 type Tuned = typeof TUNED
 
 /** The pictures for a search, best first. With no `look` (that part is missing or still waking up) it goes by words alone. */
