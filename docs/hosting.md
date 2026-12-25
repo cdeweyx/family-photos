@@ -26,7 +26,7 @@ A Cloudflare Worker answers every request. It checks the sign-in first, and only
 
 `trim.ts` starts from nothing and copies in only listed fields, for only what the page shows. Hidden pictures, copies and damaged ones never go up, and the sheets of tiny pictures are drawn again without them.
 
-- **Stays home:** folder and file names, reasons for dates, birth dates, guesses about people, anyone without a name, the names of people outside the family in titles and captions (listed in `names-left-out.json`, beside the file key), what's written or said about someone's health, the place written on a moment (only the names of the Places books go), the edits, whole tapes, and anything a camera wrote into a picture.
+- **Stays home:** folder and file names, reasons for dates, birth dates, guesses about people, anyone without a name, the names of people outside the family in titles and captions (listed in `names-left-out.json`, beside the file key: `titles` go from titles and captions, `everywhere` from the spoken words too), what's written or said about someone's health, the place written on a moment (only the names of the Places books go), the edits, whole tapes, and anything a camera wrote into a picture.
 - **Birthdays keep only their year.** Titles lose the number, and sentences or spoken lines that tell an age are left out. A picture or film whose words told an age keeps only its year too.
 - **Addresses and numbers stay home.** A title, sentence or spoken line with a street address, phone number, email address, or anything like a card, account or social security number is left out.
 - **Sizes are the ones online.** The list says how big the file here is, not the original, so zooming stops where the picture runs out.
@@ -53,10 +53,12 @@ Files that start with `made-up-` are for the made-up family.
 1. `./publish setup` makes the bucket and the program and gives the program its secrets.
 2. Make a storage key in Cloudflare (R2, then Manage API Tokens) with Object Read & Write on the `family-photos` bucket only, then `./publish key`.
 3. `./publish --made-up`, and look around. `./publish --dry-run` says what the real one would send.
-4. `./publish setup`, then `./publish --real`.
+4. `./publish setup`, then `./publish --real`. From then on it's a plain `./publish`, which signs nobody out, and `--made-up` is refused at the real address.
 
 `./publish check` runs after every publish: it tries one of every kind of file from outside, signed out, with a made-up sign-in, and right after a signed-in visit, and tries to open a stored file without its key.
 
 ## Taking it down
 
 `./publish down` takes the password away from the Worker, which then answers nobody, and then the pointer to the pictures. Without this Mac: in the Cloudflare dashboard, open Workers, `family-photos`, Settings, Domains & Routes, and remove the domain.
+
+`./publish up` puts it back with one command: the password from its file, then whatever isn't in storage yet, then the pointer. Everyone who was signed in still is, unless the password in the file is a new one. `down` waits until the site itself answers nobody before it says so.
