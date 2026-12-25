@@ -65,7 +65,8 @@ const kept = await c.storageState(), next = await b.newContext({ ...look, storag
 await q.goto(`${url}/#${ids.last}`); await q.waitForFunction(() => window.space?.open >= 0, null, { timeout: 60000 }).catch(() => {})
 check('the next day it opens without asking, on the picture in the link', (await q.evaluate(() => window.space?.items[window.space.open]?.id)) === ids.last)
 await next.close()
-// The sign-in ends while the page is open.
+// The sign-in ends while a picture is open. (From the albums it comes back to the albums.)
+await s(() => window.space.go(window.space.order[1], 4)); await p.waitForFunction(() => window.space.open >= 0 && location.hash.length > 1, null, { timeout: 15000 }).catch(() => {})
 expect401 = true
 await c.clearCookies(); await s(() => sessionStorage.clear())
 // What's already on the screen stays. The first picture it doesn't have yet is what finds out.

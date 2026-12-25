@@ -261,9 +261,9 @@ describe('taking turns', () => {
     writeFileSync(pause, 'thimphu'); turns.done(); expect(readFileSync(pause, 'utf8')).toBe('thimphu')
     await turns.ready(); expect(secs()).toBe(300)
   })
-  it('gives the turn back while the Mac is struggling, and looks again in 5 minutes', async () => {
+  it('gives the turn back while the Mac is struggling, and looks again after the others had their chance', async () => {
     const { s, turns, secs } = start({ 10: () => { expect(there('pause')).toBe(false); s.why = '' } })
-    await turns.ready(); s.why = 'short on memory'; await turns.ready(); expect(secs()).toBe(300)
+    await turns.ready(); s.why = 'short on memory'; await turns.ready(); expect(secs()).toBe(360)
   })
   it('clears its own file after being stopped, and stays out of the way of the turn it runs in', async () => {
     start(); writeFileSync(pause, 'conversion'); new Turns(dir, () => {}, true); expect(there('pause')).toBe(false)
