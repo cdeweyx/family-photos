@@ -39,10 +39,10 @@ describe('years', () => {
 })
 
 describe('captions', () => {
-  const [a, b, c] = [item(1, '1970-05', { name: 'Tiger', ns: 'looking' }), item(2, '1970-05', { name: 'Steps at the zoo', ns: 'looking' }), item(3, '1970-05', { name: 'Man on steps' })]
-  const m: Moment = { id: 'm', from: 0, to: 3, hero: a.id, title: 'Rhino at the zoo', t: a.t, t2: a.t2, conf: 4 }
+  const [a, b, c] = [item(1, '1970-05', { name: 'Robot', ns: 'looking' }), item(2, '1970-05', { name: 'Ramp at the robot fair', ns: 'looking' }), item(3, '1970-05', { name: 'Robot on a ramp' })]
+  const m: Moment = { id: 'm', from: 0, to: 3, hero: a.id, title: 'Kite at the robot fair', t: a.t, t2: a.t2, conf: 4 }
   it("gives a moment's title to its best picture, and another picture its own name when someone gave it one", () => {
-    expect([a, b, c].map((it) => captionOf(it, m))).toEqual(['Rhino at the zoo', 'Steps at the zoo', 'Rhino at the zoo'])
+    expect([a, b, c].map((it) => captionOf(it, m))).toEqual(['Kite at the robot fair', 'Ramp at the robot fair', 'Kite at the robot fair'])
   })
 })
 
@@ -205,7 +205,7 @@ describe('edits over the catalog', () => {
 describe('search', () => {
   const c = made([['1969-07-04', 2], ['2002-12-25', 2]])
   c.items[0].name = 'Birthday cake on the porch'
-  c.items[2].cap = 'Two children open presents'
+  c.items[2].cap = 'Seven penguins wrap presents'
   c.items[3].said = 'happy birthday to you'
   const ix = buildIndex(c)
   it('needs every word, in any order, half typed at the end', () => {
@@ -220,7 +220,7 @@ describe('search', () => {
   })
   it('stops guessing at the rest of a word once it is one', () => {
     const c = made([['1969-07-04', 4]])
-    ;['A red car', 'Playing cards', 'A carousel', 'Birthday cards'].forEach((cap, i) => (c.items[i].cap = cap))
+    ;['A plaid car', 'Juggling cards', 'A carousel', 'Birthday cards'].forEach((cap, i) => (c.items[i].cap = cap))
     expect([...find(buildIndex(c), 'car')]).toEqual([0])
     expect([...find(buildIndex(c), 'caro')]).toEqual([2])
     expect([...find(buildIndex(c), 'card')]).toEqual([1, 3])
@@ -258,9 +258,9 @@ describe('springs', () => {
 
 describe('search by month', () => {
   it('finds a scene whose date covers two months by either one', () => {
-    const c = made([['2001-12/2002-01', 2], ['2002-06', 1]])
-    expect([...find(buildIndex(c), 'january 2002')]).toEqual([0, 1])
-    expect([...find(buildIndex(c), 'december 2001')]).toEqual([0, 1])
+    const c = made([['1987-12/1988-01', 2], ['1988-06', 1]])
+    expect([...find(buildIndex(c), 'january 1988')]).toEqual([0, 1])
+    expect([...find(buildIndex(c), 'december 1987')]).toEqual([0, 1])
   })
 })
 
@@ -283,19 +283,19 @@ describe('people', () => {
 })
 
 it('a tape is called what its label says', () => {
-  expect(tapeName('a/Dec1990_Jan1991.mp4')).toBe('Dec 1990 / Jan 1991')
-  expect(tapeName('a/1992 Summer.mp4')).toBe('1992 Summer')
-  expect(tapeName('b/555-12000.mp4')).toBe('Tape 12')
-  expect(tapeName('b/555-31.mp4')).toBe('')
+  expect(tapeName('a/Nov1987_Feb1988.mp4')).toBe('Nov 1987 / Feb 1988')
+  expect(tapeName('a/1987 Fall.mp4')).toBe('1987 Fall')
+  expect(tapeName('b/555-77000.mp4')).toBe('Tape 77')
+  expect(tapeName('b/555-88.mp4')).toBe('')
 })
 
 describe('ages', () => {
   it('are never in a title', () => {
     expect(ageless("Sam's 4th birthday")).toBe("Sam's birthday")
     expect(ageless("Ann's first birthday party")).toBe("Ann's birthday party")
-    expect(ageless('Birthday number 36')).toBe('Birthday')
+    expect(ageless('Birthday number 87')).toBe('Birthday')
     expect(ageless('Nine candles on a pie')).toBe('Candles on a pie')
-    expect(ageless('First day of school')).toBe('First day of school')
+    expect(ageless('First day of robot camp')).toBe('First day of robot camp')
   })
   it('nor a birth date, from the day of the party', () => {
     expect(when("Sam's birthday", '1984-05-06', 4)).toBe('1984')
@@ -303,10 +303,10 @@ describe('ages', () => {
   })
   it('and a swear the computer thinks it heard is left out', () => {
     for (const w of ['Oh shit', "It's pissing down"]) expect(unfit(w)).toBe(true)
-    for (const w of ['Middlesex County', 'What a mess', 'He kissed him on the cheek']) expect(unfit(w)).toBe(false)
+    for (const w of ['Middlesex County', 'What a mess', 'They kissed the trophy']) expect(unfit(w)).toBe(false)
   })
   it('and words that give one away are left out', () => {
-    for (const w of ['She turns 4 years old', "Sam's fourth birthday", 'Today is his birthday, March the 3rd', 'a two-year-old']) expect(tellsAge(w)).toBe(true)
+    for (const w of ['The robot turns 9 years old', "Sam's fourth birthday", 'Today is his birthday, March the 3rd', 'a two-year-old']) expect(tellsAge(w)).toBe(true)
     for (const w of ['Happy birthday to you', 'Turn around', 'We march in the parade']) expect(tellsAge(w)).toBe(false)
   })
 })

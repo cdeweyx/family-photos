@@ -17,7 +17,7 @@ Everything made from the originals lives in one folder, set by `FAMILY_LIBRARY` 
 | `analysis/photos.json` | One row per photo: id, path, w, h (after rotation), orientation, bytes, camera, taken, sharpness | `fp.photos` |
 | `analysis/vision/<id>.json` | Apple Vision results for a photo or a poster frame | `fp.vision` |
 | `analysis/clip/{ids.json,vectors.npy}` | Image embeddings, float16, unit length | `fp.embed` |
-| `analysis/faces/{faces.json,vectors.npy,clusters.json}` | Every face, its embedding, and unnamed groups | `fp.faces` |
+| `analysis/faces/{faces.json,vectors.npy,clusters.json}` | Every face, its embedding, and unnamed groups. A group someone has answered about in `edits.jsonl` or `notes.json` stays exactly as it is when faces are found or sorted again. Some faces in them were added by hand, so don't delete these to start over | `fp.faces` |
 | `analysis/faces/notes.json` | Written by whoever looked: plain labels, birthday guesses, groups to join, questions to ask. Points at faces, so it survives regrouping | by hand |
 | `analysis/faces/people.json` | The people the app shows, with their faces | `fp.people` |
 | `analysis/similar.json` | Near-duplicate and burst groups | `fp.similar` |
