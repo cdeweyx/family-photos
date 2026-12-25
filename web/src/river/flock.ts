@@ -236,7 +236,9 @@ export class Flock {
       // On the way to its seat or from it, one goes straight across.
       if (leave > 0.004 && (!s.front[i] || up > 0.3)) {
         const z = Math.max(0.05, 1 - d / EYE), X = ex + (x - ex) / z - R[0], Y = ey + (y - ey) / z - R[1], a = Math.abs(X) / (R[2] + w / z / 2), b = Math.abs(Y) / (R[3] + hh / z / 2), far = Math.cbrt(a * a * a + b * b * b)
-        if (far < 1.25) { const k = lerp(1, (1 + 0.2 * far) / Math.max(0.05, far), leave * (home || up > 0.3 ? 1 - Math.sin(Math.PI * this.gone[i]) : 0)); x = ex + (X * k + R[0] - ex) * z; y = ey + (Y * k + R[1] - ey) * z }
+        if (far < 1.25) { const k = lerp(1, (1 + 0.2 * far) / Math.max(0.05, far), leave * (home || up > 0.3 ? 1 - Math.sin(Math.PI * this.gone[i]) : 0)); x = ex + (X * k + R[0] - ex) * z; y = ey + (Y * k + R[1] - ey) * z
+          // One that's headed for the very middle can't step around it, and would dart across the words. It fades out on one side and back in on the other.
+          if (up > 0.3) alpha[i] *= lerp(1, smooth(0.06, 0.2, far), leave * (1 - Math.sin(Math.PI * this.gone[i]))) }
       }
       // What the hand does: they open out around it, face you, and are carried a little by the air it moves.
       let q = Math.max(0.05, 1 - d / EYE), X = ex + (x - ex) / q, Y = ey + (y - ey) / q

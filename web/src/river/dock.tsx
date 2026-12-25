@@ -98,7 +98,7 @@ function Bar({ cat }: { cat: Catalog }) {
     const left = q.current.trim() ? list.filter((m) => m.on) : []
     if (q.current.trim() && k < 0) {
       // What you're typing: any names it could be in one row, and under them the way to what's been found.
-      const r = Math.min(at[0]?.r ?? 40, innerWidth / Math.max(3, left.length) / 2.9), dx = r * 2 + (innerWidth < 700 ? 22 : 56), y = Math.max(innerHeight * 0.44 - 52, isLow(innerWidth, innerHeight) ? TOP + r : 0)
+      const low = isLow(innerWidth, innerHeight), r = Math.min(at[0]?.r ?? 40, innerWidth / Math.max(3, left.length) / 2.9), dx = low ? Math.min(104, (innerWidth - 40) / left.length) : r * 2 + (innerWidth < 700 ? 22 : 56), y = Math.max(innerHeight * 0.44 - 52, low ? TOP + r : 0)
       left.forEach((m, i) => Object.assign(m, { x: innerWidth / 2 + (i - (left.length - 1) / 2) * dx, y, r }))
       s.flock.hole = [innerWidth / 2, innerHeight * 0.44 + 6, Math.max(innerWidth < 700 ? 118 : 160, (left.length * dx) / 2), left.length ? r + 84 : 40]
       return document.documentElement.style.setProperty('--also', `${(left.length ? y + r + 62 : innerHeight * 0.44 - 24).toFixed(0)}px`)
