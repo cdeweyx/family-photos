@@ -82,8 +82,8 @@ const jobs: Record<string, () => Promise<void>> = {
     const name = await namer(fileKey()), files = await Promise.all(s.files.map(async (f) => ({ name: await name(f.what), size: f.size, bytes: f.bytes }))), to = await store(), pointer = await name(NOW)
     const before: string[] = existsSync(sentBefore) ? JSON.parse(readFileSync(sentBefore, 'utf8')) : []
     writeFileSync(sentBefore, JSON.stringify([...new Set([...before, ...files.map((f) => f.name), pointer])]))
-    // Ahead of time, only pictures and films go. Without the list and the pointer they're nothing but locked files with scrambled names.
-    const r = await send(to, ahead ? files.filter((_, i) => !s.files[i].what.startsWith('page/') && !s.files[i].early) : files, say)
+    // Ahead of time, only pictures and films go: no list, no page and no spoken words. Without the list and the pointer they're nothing but locked files with scrambled names.
+    const r = await send(to, ahead ? files.filter((_, i) => /^(?:picture|film)\//.test(s.files[i].what) && !s.files[i].early) : files, say, ahead ? 2.5e6 : undefined)
     if (!quiet) process.stdout.write('\r\x1b[K')
     console.log(`Sent ${r.sent.toLocaleString()} files, ${mb(r.bytes)}.`)
     if (ahead) return console.log(`${s.files.filter((f) => f.early).length.toLocaleString()} files are waiting for a film or a large picture that isn't made yet. The site hasn't changed. Nobody can see any of it, signed in or not.`)

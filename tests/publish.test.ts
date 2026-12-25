@@ -111,16 +111,17 @@ describe('what goes up', () => {
   })
   it("keeps an age out of a book's name, and a moment's place at home", () => {
     const raw = JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog
-    raw.places![0].label = 'Otis turns five at the lake'; raw.places![0].sub = 'He is 5 years old'; raw.traditions![0].label = 'The 70th Birthday'
+    raw.places![0].label = 'Otis turns five at the lake'; raw.places![0].sub = 'He is 5 years old'; raw.traditions![0].label = 'The 70th Birthday'; raw.moments[0].title = 'Fourth grade graduation'
     const t = trim(raw, [{ type: 'hide', item: secret, hidden: true }], () => []).cat
     expect(t.places!.map((l) => l.label)).toEqual(['Fernhill, Oregon'])
     expect(t.traditions![0].label).toBe('The Birthday')
+    expect(t.moments[0].title).toBe('School graduation')
     expect(JSON.stringify(t)).not.toMatch(/"place"|"sub"|Otis turns/)
     for (const x of [{ label: 'He turns 5' }, { key: 'turns-5' }]) expect(audit(JSON.stringify({ places: [x] }), raw, []), JSON.stringify(x)).toHaveLength(1)
   })
   it('knows the many ways to say an age', () => {
-    for (const s of ['a 53-day-old', 'He is 53 days old.', "I'm three", 'I am almost four!', 'She is four.', "He's two now", 'two and a half years old', 'at age 7', 'turning six', 'Born in May', 'turning fifteen', "I'm nearly fourteen", "He's seventeen, you know", 'Otis is almost five', 'She was nineteen.']) expect(tellsAge(s), s).toBe(true)
-    for (const s of ["I'm one of them", 'Two dogs on a lawn', 'The old barn', "He's one of the best", 'Three days at the lake', "I'm ten feet up", 'It is almost two o\'clock', "She's seven feet away", 'She is up on the hill']) expect(tellsAge(s), s).toBe(false)
+    for (const s of ['a 53-day-old', 'He is 53 days old.', "I'm three", 'I am almost four!', 'She is four.', "He's two now", 'two and a half years old', 'at age 7', 'turning six', 'Born in May', 'turning fifteen', "I'm nearly fourteen", "He's seventeen, you know", 'Otis is almost five', 'She was nineteen.', "He's twenty-one now", 'He was twenty-five.', "She's in the third grade", 'a fourth grader', 'grade 5', 'His bar mitzvah', 'Finally a teenager!', 'three going on four', 'a big girl of six', "She's a year old", 'The class of 1998', 'I was about 15.', 'three years older than him']) expect(tellsAge(s), s).toBe(true)
+    for (const s of ["I'm one of them", 'Two dogs on a lawn', 'The old barn', "He's one of the best", 'Three days at the lake', 'First day of school', 'A grade school play', 'The first grading of the road', "I'm ten feet up", 'It is almost two o\'clock', "She's seven feet away", 'She is up on the hill']) expect(tellsAge(s), s).toBe(false)
   })
   it('knows an address, a phone number, an email address and a number off a card', () => {
     for (const s of ['12 Elm Street', 'We are at 1408 North Maple Dr.', 'Fourteen Maple Drive', 'We live at 12 now', 'PO Box 9', 'Call 555-0142', '(212) 555-0142', '212 555 0142', 'five five five, oh one four two', '078-05-1120', '4111 1111 1111 1111', 'otis@example.com', 'otis at example dot com', 'The account number is 88']) expect(reaches(s), s).toBe(true)
