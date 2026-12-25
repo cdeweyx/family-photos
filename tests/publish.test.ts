@@ -7,10 +7,14 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Catalog } from '../web/src/core/types.ts'
 import { bare, parts } from '../host/publish/jpeg.ts'
-import { madeUp } from '../host/publish/madeup.ts'
-import { make, type Places, type Site } from '../host/publish/make.ts'
+import { madeUp, packUp, SIGHTS } from '../host/publish/madeup.ts'
+import { clear, make, type Places, type Site } from '../host/publish/make.ts'
 import { search } from '../host/publish/search.ts'
 import { Store } from '../host/publish/store.ts'
+import { worldOf } from '../shared/ask.ts'
+import { search as ask, type Eyes } from '../shared/finder.ts'
+import { Pictures, type Pack } from '../shared/pictures.ts'
+import { pieces, split } from '../shared/small.ts'
 import { Turns } from '../host/publish/turns.ts'
 import { audit, reaches, readEdits, tellsAge, trim } from '../host/publish/trim.ts'
 
@@ -144,6 +148,21 @@ describe('what goes up', () => {
     expect(again.films.todo).toBe(0)
     expect(Date.now() - t).toBeLessThan(15_000)
   }, 30_000)
+  it('clears a film that is safely in storage, and still counts it as there', async () => {
+    const out = join(root, 'cleared'); cpSync(p.out, out, { recursive: true })
+    const films = () => readdirSync(join(out, 'films')).filter((f) => f.endsWith('.mp4')), had = films()
+    expect((await clear(out, () => false, async () => false)).films).toBe(0); expect(films()).toEqual(had)
+    expect((await clear(out, () => true, async () => true)).films).toBe(0); expect(films()).toEqual(had)
+    expect((await clear(out, () => false, async (id) => `${id}.mp4` === had[0])).films).toBe(1); expect(films()).toEqual(had.slice(1))
+    for (const dry of [true, false]) {
+      const s = await make({ ...p, out }, { dist, dry })
+      expect(s.release).toBe(site.release); expect(s.files.map((f) => f.what)).toEqual(site.files.map((f) => f.what)); expect(s.films.todo).toBe(0)
+      await expect(s.files.find((f) => f.address.startsWith(`original/${had[0].slice(0, -4)}`))!.bytes()).rejects.toThrow(/--again/)
+    }
+    expect(films()).toEqual(had.slice(1))
+    const s = await make({ ...p, out }, { dist, again: true })
+    expect(films()).toEqual(had); expect(s.release).toBe(site.release)
+  }, 60_000)
   it("doesn't make anything on a dry run", async () => {
     const out = join(root, 'dry'); cpSync(join(p.out), out, { recursive: true, filter: () => false }); execFileSync('mkdir', ['-p', out])
     const s = await make({ ...p, out }, { dist, dry: true })
@@ -184,6 +203,21 @@ describe('search', () => {
     up.items.forEach((id, i) => expect(up.usual[i]).toBe(all().reverse().indexOf(id) / 100))
     expect(dots.includes(raw.get(secret)!.n)).toBe(false)
     expect((await get('words.txt')).toString()).toBe('lake\nkite\n0ing\n01984\n0a')
+  }, 60_000)
+  it("finds a film at the second something's in it, and never the hidden picture", async () => {
+    rmSync(join(lib, 'search'), { recursive: true, force: true }); packUp(lib)
+    const raw = JSON.parse(readFileSync(join(lib, 'catalog.json'), 'utf8')) as Catalog, film = raw.items.filter((i) => i.k === 's').sort((a, b) => b.b! - b.a! - (a.b! - a.a!))[0]
+    // This family's film is short, so its second look comes sooner.
+    const packed = JSON.parse(String(read('search.json'))) as { times: (number | null)[] }; packed.times = packed.times.map((t) => (t === SIGHTS.at ? 9 : t)); writeFileSync(join(lib, 'search/search.json'), JSON.stringify(packed))
+    const s = await make({ ...p, library: lib }, { dist }), get = async (f: string) => s.files.find((x) => x.address === `lib/${f}`)!.bytes(), up = JSON.parse(String(await get('catalog.json'))) as Catalog, whole = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer
+    const words = String(await get('search/words.txt')).split('\n'), rows = new Map(words.map((w, i) => [w, i + 1])), eyes = (list: Pack, dots: Buffer, ids: string[]): Eyes => { const all = new Pictures(list, whole(model), whole(dots), ids); return { knows: (w) => rows.has(w), look: async (t) => all.look(pieces(split(t), rows, 16)) } }
+    const model = await get('search/words.bin'), seen = eyes(JSON.parse(String(await get('search/search.json'))), await get('search/pictures.bin'), up.items.map((i) => i.id)), world = worldOf(up)
+    const found = await ask(world, SIGHTS.film, seen)
+    expect(found.hits.map((i) => up.items[i].id)).toEqual([film.id]); expect(found.at[0][1]).toBe(9); expect(up.items[found.hits[0]].a).toBe(0)
+    expect((await ask(world, SIGHTS.hidden, seen)).hits).toEqual([])
+    // The same search would find it in the files as they were packed.
+    const before = await ask(worldOf(raw), SIGHTS.hidden, eyes(packed as never, read('pictures.bin'), raw.items.map((i) => i.id)))
+    expect(before.hits.map((i) => raw.items[i].id)).toEqual([secret])
   }, 60_000)
   it('stops when they no longer fit the library', async () => {
     const go = () => make({ ...p, library: lib }, { dist, dry: true }), ids = all()

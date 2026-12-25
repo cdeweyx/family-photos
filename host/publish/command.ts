@@ -1,15 +1,15 @@
 // ./publish: puts the family's pictures online, changes the password, or takes it all down. README.md says when to use which.
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, statfsSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { paths } from '../../server/paths.ts'
 import { FILE_KEY, namer, NOW } from '../shared/names.ts'
 import { check } from './check.ts'
-import { madeUp } from './madeup.ts'
-import { make, type Places, type Site } from './make.ts'
+import { madeUp, packUp } from './madeup.ts'
+import { clear, make, type Places, type Site } from './make.ts'
 import { dock } from './dock.ts'
 import { send, Store, sweep, type Files } from './store.ts'
 
@@ -54,7 +54,7 @@ function password(): string {
 const mb = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(2)} GB` : `${(n / 1e6).toFixed(1)} MB`)
 const say = (s: string) => { if (!quiet) process.stdout.write(`\r\x1b[K${s}`); else if (/00 of|Made a film|Waiting|Took/.test(s)) console.log(s) }
 const real: Places = { library: paths.library, originals: paths.originals, out: resolve(process.env.FAMILY_SITE ?? join(dirname(paths.library), 'site')) }
-const places = async (): Promise<Places> => (fake ? madeUp(resolve(process.env.FAMILY_MADE_UP ?? join(root, '.context/tmp/made-up'))) : (mkdirSync(real.out, { recursive: true }), real))
+const places = async (): Promise<Places> => (fake ? madeUp(resolve(process.env.FAMILY_MADE_UP ?? join(root, '.context/tmp/made-up'))).then((p) => { packUp(p.library); return p }) : (mkdirSync(real.out, { recursive: true }), real))
 
 function table(s: Site) {
   const by = new Map<string, [n: number, size: number, guess: number]>()
@@ -103,8 +103,16 @@ const jobs: Record<string, () => Promise<void>> = {
   async convert() {
     const p = await places()
     spawn('caffeinate', ['-i', '-w', String(process.pid)], { stdio: 'ignore' }).unref()
-    table(await make(p, { say, dist: join(root, 'web/public'), turns: true }))
+    table(await make(p, { say, dist: join(root, 'web/public'), turns: true, again: has('--again') }))
     console.log('Everything is made. Nothing was sent.')
+  },
+  /** Makes room on this Mac: deletes films it made, once each is found in storage at its full size and opens with the file key. Nothing changes online. */
+  async clear() {
+    const p = await places(), s = await make(p, { dry: true, say, dist: join(root, 'web/public') }), to = await store(), there = await to.list(), name = await namer(fileKey()), key = fileKey()
+    const films = new Map(s.files.filter((f) => f.kind === 'Films' && !f.guess).map((f) => [/original\/([^?]+)/.exec(f.address)![1], f])), free = () => { const d = statfsSync(p.out); return d.bavail * d.bsize }
+    const gone = await clear(p.out, () => free() > 35e9, async (id) => { const f = films.get(id); if (!f) return false; const n = await name(f.what); return there.get(n) === f.size && (await to.opens(n, key)) && !(await to.opens(n, null)) })
+    if (!quiet) process.stdout.write('\r\x1b[K')
+    console.log(`Cleared ${gone.films} films from this Mac, ${mb(gone.size)}. They're still in storage. ${mb(free())} is free.`)
   },
   /** Makes the program, the storage and the keys. Safe to run again. */
   async setup() {
@@ -149,5 +157,5 @@ const jobs: Record<string, () => Promise<void>> = {
     console.log('Checked from outside: nothing opens without the password, and everything opens with it.')
   },
 }
-if (!(what in jobs)) stop('Use ./publish, or ./publish with one of: --dry-run, convert, setup, key, password, deploy, check, down, up.')
+if (!(what in jobs)) stop('Use ./publish, or ./publish with one of: --dry-run, convert, clear, setup, key, password, deploy, check, down, up.')
 try { await jobs[what]() } catch (e) { stop((e as Error).message) } finally { (opened as Files | null)?.close() }

@@ -23,14 +23,16 @@ export interface Site { release: string; files: Made[]; notes: string[]; /** Ids
 const LARGE = 2560, CELL = 64, PAGE = 2048, PER = (PAGE / CELL) ** 2
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex')
 
+/** `end` is how long a film really runs. `away` says it was checked in storage and then deleted here to make room, so it isn't missing. */
+interface Known { from: string; sha: string; size: number; end?: number; away?: true }
 /** What each file came to the last time, so an unchanged one isn't opened again. */
 class Notebook {
   private file: string
-  private was: Record<string, { from: string; sha: string; size: number }> = {}
+  private was: Record<string, Known> = {}
   private now: typeof this.was = {}
   constructor(file: string) { this.file = file; try { this.was = JSON.parse(readFileSync(file, 'utf8')) } catch { /* the first time */ } }
   known(what: string, from: string) { const w = this.was[what]; if (w?.from !== from) return null; this.now[what] = w; return w }
-  note(what: string, from: string, body: Buffer) { return (this.now[what] = { from, sha: sha(body), size: body.length }) }
+  note(what: string, from: string, body: Buffer): Known { return (this.now[what] = { from, sha: sha(body), size: body.length }) }
   /** Partway through, it keeps what it knew about the rest. Only a whole run forgets what's gone. */
   save(whole = false) { write(this.file, JSON.stringify(whole ? this.now : { ...this.was, ...this.now })) }
 }
@@ -40,7 +42,7 @@ const print = (file: string) => { const s = statSync(file); return `${s.size} ${
 const within = (a: string, b: string) => { const r = relative(b, a); return r === '' || (!r.startsWith('..' + sep) && r !== '..' && !r.startsWith(sep)) }
 
 /** `dry` makes nothing: no films, no large pictures. It guesses their sizes and says so. */
-export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => void; dist?: string; /** Takes turns with the other heavy jobs on this Mac. */ turns?: boolean } = {}): Promise<Site> {
+export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => void; dist?: string; /** Takes turns with the other heavy jobs on this Mac. */ turns?: boolean; /** Makes films again that were cleared from this Mac. */ again?: boolean } = {}): Promise<Site> {
   const say = o.say ?? (() => {})
   mkdirSync(p.out, { recursive: true })
   sharp.concurrency(2)
@@ -106,11 +108,13 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
         mine.push({ address: at, kind: 'Large pictures', sum: n.sha, size: n.size, bytes: () => readFile(kept) })
       })
     }
+    /** A film that's only in storage now can't be sent again. Making it again takes minutes, so it never happens by itself. */
+    function whole(kept: string) { return async () => { if (!existsSync(kept)) throw new Error('A film that was cleared from this Mac is missing from storage too. Run ./publish convert --again, then publish.'); return readFile(kept) } }
     async function film(it: Item, c: Cut) {
       const source = original(c.tape), at = `original/${it.id}`, from = `${print(source)} ${c.from} ${c.to} ${c.combed} ${RECIPE}`, kept = join(out, 'films', `${it.id}.mp4`), secs = c.to - c.from
       films.secs += secs
-      let was = book.known(at, from)
-      if (!was || (!existsSync(kept) && !o.dry)) {
+      let was: Known | null = book.known(at, from)
+      if (!was || (!existsSync(kept) && !o.dry && (o.again || !was.away))) {
         films.todo += secs
         if (o.dry) return void mine.push({ address: at, kind: 'Films', sum: from, size: Math.round((secs * 1.14e6) / 8), guess: true, bytes: async () => { throw new Error('dry') } })
         await one(async () => {
@@ -124,8 +128,10 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
         say(`Made a film, ${Math.round(films.made += secs / 60)} minutes of them so far`)
       }
       // What it really came to, less a hair, so the page starts it over before it runs out.
-      if (existsSync(kept)) it.b = Math.min(it.b!, Math.floor((await lasts(kept) - 0.05) * 1000) / 1000)
-      mine.push({ address: at, kind: 'Films', sum: was.sha, size: was.size, bytes: () => readFile(kept) })
+      if (existsSync(kept)) { delete was.away; was.end = Math.floor((await lasts(kept) - 0.05) * 1000) / 1000 }
+      if (was.end) it.b = Math.min(it.b!, was.end)
+      else if (was.away) throw new Error("A film was cleared from this Mac before its length was written down.")
+      mine.push({ address: at, kind: 'Films', sum: was.sha, size: was.size, bytes: whole(kept) })
     }
   })
   leave()
@@ -154,6 +160,20 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
   return { release, files, notes: t.notes, hidden: t.hidden, films }
 }
 
+/** Deletes films from this Mac that are safely in storage, biggest first, until there's enough room. `stored` has to say yes for each one. */
+export async function clear(out: string, enough: () => boolean, stored: (id: string) => Promise<boolean>): Promise<{ films: number; size: number }> {
+  const file = join(out, 'notebook.json'), book = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Known>, gone = { films: 0, size: 0 }
+  const films = Object.entries(book).flatMap(([at, k]) => { const id = at.slice('original/'.length), kept = join(out, 'films', `${id}.mp4`); return at.startsWith('original/') && existsSync(kept) && statSync(kept).size === k.size ? [{ id, k, kept }] : [] }).sort((a, b) => b.k.size - a.k.size)
+  for (const { id, k, kept } of films) {
+    if (enough()) break
+    if (!(await stored(id))) continue
+    k.end = Math.floor((await lasts(kept) - 0.05) * 1000) / 1000; k.away = true
+    // Written down first: a stop between the two leaves a film that's still here, never one that looks missing.
+    write(file, JSON.stringify(book)); rmSync(kept)
+    gone.films++; gone.size += k.size
+  }
+  return gone
+}
 let turn: Promise<unknown> = Promise.resolve()
 /** Films and large pictures are made one at a time, whatever else is going on. */
 const one = <T,>(job: () => Promise<T>): Promise<T> => { const p = turn.then(job); turn = p.catch(() => {}); return p }

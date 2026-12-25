@@ -1,7 +1,7 @@
 // A made-up family, for trying the hosted site without any real picture, film or name. Everything here is drawn by the computer.
 // The pictures carry the things a real one might: a place, a camera, comments. One is hidden, and it's the only magenta one, so any trace of it shows.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import sharp from 'sharp'
@@ -83,4 +83,32 @@ export async function madeUp(root: string, o: { each?: number; films?: number } 
   put('settings.json', { name: 'The Made-Up Vales', madeUp: true })
   put('catalog.json', cat)
   return p
+}
+
+/** What the made-up family's pictures show, by the one word that finds each. The hidden one is packed too, as if it was hidden afterwards. */
+export const SIGHTS = { film: 'balloon', at: 40, other: 'umbrella', hidden: 'magenta', nothing: 'lantern' }
+/** Search files in the real form, with a text model that only knows a few made-up words. */
+export function packUp(library: string) {
+  const dir = join(library, 'search')
+  if (existsSync(join(dir, 'search.json'))) return
+  const cat = JSON.parse(readFileSync(join(library, 'catalog.json'), 'utf8')) as Catalog, secret = (JSON.parse(readFileSync(join(library, 'edits.jsonl'), 'utf8').split('\n').find((l) => l.includes('"hide"'))!) as { item: string }).item
+  const words = [SIGHTS.film, SIGHTS.other, SIGHTS.hidden, SIGHTS.nothing, 'meadow', '0s'], D = 128, count = words.length + 3
+  // Every word points its own way. The first row is for nothing, and the last two mark where a search begins and ends.
+  const way = (w: string) => { const h = createHash('sha512').update(w).digest(), v = Array.from({ length: D }, (_, i) => ((h[(i >> 3) % 64] >> (i & 7)) & 1 ? 1 : -1)), mean = v.reduce((a, b) => a + b, 0) / D, off = Math.sqrt(v.reduce((a, x) => a + (x - mean) ** 2, 0) / D); return { v, even: v.map((x) => (x - mean) / off) } }
+  const floats: Record<string, number[]> = { 'word.s': Array(count).fill(0.01), place: Array(16 * D).fill(0), 'first.w': Array(D).fill(1), 'first.b': Array(D).fill(0), out: Array.from({ length: D * D }, (_, i) => Number(i % (D + 1) === 0)), 'out.b': Array(D).fill(0) }
+  const parts: Record<string, { at: number; n: number; bits?: 8 }> = {}, blob: Buffer[] = []
+  let at = 0
+  for (const [k, list] of Object.entries(floats)) { parts[k] = { at, n: list.length }; const b = Buffer.from(Float32Array.from(list).buffer); blob.push(b); at += b.length }
+  parts.word = { at, n: count * D, bits: 8 }
+  blob.push(Buffer.from(Int8Array.from([...Array(D).fill(0), ...words.flatMap((w) => way(w).v.map((x) => x * 100)), ...Array(2 * D).fill(0)]).buffer))
+  const items = cat.items.map((i) => i.id), rows: number[] = [], times: (number | null)[] = [], dots: Buffer[] = [], film = cat.items.filter((i) => i.k === 's').sort((a, b) => b.b! - b.a! - (a.b! - a.a!))[0]
+  const add = (n: number, t: number | null, w: string) => { rows.push(n); times.push(t); dots.push(Buffer.from(Int8Array.from(way(w).even, (x) => Math.round(x * 12)).buffer)) }
+  cat.items.forEach((it, n) => {
+    if (it.k === 'p') return add(n, null, it.id === secret ? SIGHTS.hidden : 'meadow')
+    add(n, 2, it === film ? SIGHTS.other : 'meadow')
+    if (it === film) add(n, SIGHTS.at, SIGHTS.film)
+  })
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'pictures.bin'), Buffer.concat(dots)); writeFileSync(join(dir, 'words.bin'), Buffer.concat(blob)); writeFileSync(join(dir, 'words.txt'), words.join('\n'))
+  writeFileSync(join(dir, 'search.json'), JSON.stringify({ shape: { dim: D, heads: 4, layers: 0, long: 16, letters: 0, space: D, parts }, scale: 0.2 / ((12 * D) / 3), items, rows, times, usual: items.map(() => 0) }))
 }
