@@ -35,8 +35,8 @@ export function stopsOf(items: Item[], groups: Group[], front: number): number[]
   return [front, ...list]
 }
 
-/** Films begin at their best frame, or a little before it when there'd be nothing left to see. */
-export const startOf = (it: Item) => Math.min(it.pt ?? it.a!, Math.max(it.a!, it.b! - FILM))
+/** Films begin at their best frame, or a little before it when there'd be nothing left to see. The one on a cover begins at the very frame that's in the window. */
+export const startOf = (it: Item, front = false) => front && it.pt !== undefined && it.b! - it.pt >= 5 ? it.pt : Math.min(it.pt ?? it.a!, Math.max(it.a!, it.b! - FILM))
 /** Where a film stops: at a breath in what's being said, if there's one near enough. */
 export function endOf(it: Item, from: number, lines: Line[]): number {
   const last = it.b! - 0.1

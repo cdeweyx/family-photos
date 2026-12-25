@@ -6,24 +6,19 @@ import { ROOM, rgb } from '../core/look.ts'
 import type { Item } from '../core/types.ts'
 import { EYE } from './air.ts'
 import { RAISE, lift, tilt, type Standing } from './books.ts'
-import { program, type Solo } from './gpu.ts'
+import type { Solo } from './gpu.ts'
 import { rim } from './layout.ts'
 import { linesFor } from './said.ts'
 import { FilmSound } from './sound.ts'
 import { TORN, type Space } from './space.ts'
 import { HOLD, endOf, startOf } from './stops.ts'
+import type { Pixels } from '../core/decode.worker.ts'
 
 export interface Album { band: number; id: string; label: string; stops: number[] }
 export interface Lent { el: HTMLVideoElement; sound: FilmSound; tex: Solo | null }
 /** Below this an album is shut, to the pixel. */
 const SHUT = 0.03
 const DARK = rgb(ROOM.dark)
-
-const VEIL_VS = `#version 300 es
-void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`
-const VEIL_FS = `#version 300 es
-precision highp float;
-uniform vec4 c; out vec4 o; void main() { o = vec4(c.rgb * c.a, c.a); }`
 
 /** Where a picture is: middle, size, depth and turn. */
 interface Place { x: number; y: number; w: number; h: number; d: number; ry: number }
@@ -50,35 +45,38 @@ class Shot {
   from = 0
   private fresh = false
   private job = 0
-  private bmp: ImageBitmap | null = null
+  /** A large one goes to the graphics card a few rows at a time. */
+  private coming: ReturnType<Space['gpu']['slowly']> | null = null
   private on = false
   /** Seconds a film keeps moving after its turn, while it slides away. */
   private tail = 0
   broken = false
   gone = false
-  constructor(s: Space, i: number, lent?: Lent) {
+  constructor(s: Space, i: number, front: boolean, lent?: Lent) {
     this.s = s
     this.i = i
     this.it = s.items[i]
-    if (this.it.k === 's') this.film(lent)
-    else this.job = s.gpu.tex.dec.get({ url: mediaUrl(this.it, 'l'), w: 0, h: 0, mips: 1, rot: this.it.rot ?? 0, fit: 'none' }, (b) => {
+    if (this.it.k === 's') this.film(front, lent)
+    // As sharp as this screen can show, and a little over for the slow push in.
+    else this.job = s.gpu.tex.dec.get({ url: mediaUrl(this.it, 'l'), w: Math.ceil(s.W * s.gpu.dpr * 1.09), h: Math.ceil(s.H * s.gpu.dpr * 1.09), mips: 1, rot: this.it.rot ?? 0, fit: 'none', raw: true }, (b) => {
       this.job = 0
-      if (this.gone) b?.forEach((x) => x.close())
-      else if (b) this.bmp = b[0]
+      if (b && !this.gone) this.coming = s.gpu.slowly(b[0] as unknown as Pixels)
       s.wake()
     })
   }
-  private film(lent?: Lent) {
+  private film(front: boolean, lent?: Lent) {
     const { it, s } = this, el = lent?.el ?? document.createElement('video')
     this.el = el
     if (lent) { this.tex = lent.tex; this.sound = lent.sound; this.from = clamp(el.currentTime, it.a!, it.b! - 1); this.on = !el.paused }
     else {
-      this.from = startOf(it)
+      this.from = startOf(it, front)
       el.playsInline = true
       el.muted = s.muted
       el.preload = 'auto'
       el.src = `${videoUrl(it)}#t=${this.from}`
       el.addEventListener('loadedmetadata', () => { if (Math.abs(el.currentTime - this.from) > 0.5) el.currentTime = this.from })
+      // Its first frame is ready to be seen before it moves.
+      for (const e of ['loadeddata', 'seeked']) el.addEventListener(e, () => { this.fresh = true; s.wake() })
       el.addEventListener('error', () => { this.broken = true })
     }
     this.long = Math.min(it.b! - this.from, 14)
@@ -133,19 +131,19 @@ class Shot {
     this.ran = 0
     if (this.el && this.el.currentTime > this.from + 1) this.el.currentTime = this.from
   }
-  /** Hands what has arrived to the graphics card. Large ones wait for a moment when nothing's moving. */
-  feed(now: number, calm: boolean) {
+  /** Hands what has arrived to the graphics card. True when that was part of a large one. */
+  feed(now: number) {
     const { gpu } = this.s, { el } = this
-    if (this.bmp && calm) { this.tex = gpu.picture(this.bmp); this.bmp.close(); this.bmp = null; this.since = now; return true }
+    if (this.coming) { const t = this.coming.more(); if (t) { this.tex = t; this.coming = null; this.since = now } return true }
     if (el && this.fresh && el.readyState >= 2 && !el.seeking) { this.fresh = false; const first = !this.tex; this.tex = gpu.video(this.tex, el); if (first) this.since = now }
     return false
   }
-  get waiting() { return !!this.bmp }
+  get waiting() { return !!this.coming }
   drop() {
     this.gone = true
     const { el, sound } = this, { gpu } = this.s
     if (this.job) gpu.tex.dec.cancel(this.job)
-    this.bmp?.close()
+    this.coming?.drop()
     gpu.drop(this.tex)
     this.tex = null
     if (el) void (el.paused || !sound ? Promise.resolve() : sound.to(0, 250)).then(() => { el.pause(); el.removeAttribute('src'); el.load(); sound?.close() })
@@ -163,7 +161,7 @@ export class Reel {
   paused = false
   /** Which album is in the middle, how far it's open, which picture, and how far out of the room everything has come. */
   private at: Spring
-  private open = new Spring(0, 1.15)
+  private open = new Spring(0, 1.8)
   private p = new Spring(0, 1)
   private out = new Spring(0, 1.15)
   /** The dark between two pictures, for people who'd rather nothing moved. */
@@ -174,6 +172,8 @@ export class Reel {
   private drawn: Place | null = null
   /** Its album is there to go back into. On an open page there's only the page. */
   private bound = new Spring(1, 0.45)
+  /** 1 with room left under the picture for what's in your hands. */
+  private room = new Spring(0, 0.6)
   /** The page's own copy of a picture that came from it or is going back to it. */
   private page = -1
   /** The album that has a place on the ledge right now. */
@@ -181,10 +181,9 @@ export class Reel {
   /** A pause before an album opens, long enough to read its number. */
   private beat = 0
   private entry = 0
-  private leaving = false
+  leaving = false
   private shots = new Map<number, Shot>()
   private lent: { i: number; it: Lent } | null = null
-  private veil
   private from: 'ledge' | 'page'
   /** Something to tell the controls. */
   onChange: () => void = () => {}
@@ -200,11 +199,10 @@ export class Reel {
     this.at = new Spring(k, 0.9)
     this.p.set(n)
     for (const q of [this.at, this.open, this.p, this.out]) { q.soft = 0.05; q.near = 0.0006 }
-    this.veil = program(s.gpu.gl, VEIL_VS, VEIL_FS)
     this.out.to = 1
     const i = albums[k].stops[n]
     if (from === 'ledge') { this.home = s.reduced ? -1 : k; this.beat = 0.2 }
-    else { this.page = i; this.bound.set(0); const it = s.lend(); if (it && s.items[i].k === 's') this.lent = { i, it } }
+    else { this.page = i; this.slow = false; this.bound.set(0); const it = s.lend(); if (it && s.items[i].k === 's') this.lent = { i, it } }
     this.shot(i)
     s.wake()
   }
@@ -218,6 +216,8 @@ export class Reel {
   }
   /** Nothing of the room behind can be seen, so nobody has to draw it. */
   get covers() { return this.out.x > 0.985 && !this.leaving }
+  /** How dark the room is. */
+  get dark() { return clamp(this.out.x, 0, 1) }
   /** The one print and the one album that are out of their places. */
   cloak() { if (this.page >= 0) this.s.alpha[this.page] = 0; if (this.home >= 0) this.s.alpha[this.front(this.home)] = 0 }
   away(band: number) { return this.home >= 0 && this.albums[this.home].band === band }
@@ -253,7 +253,7 @@ export class Reel {
     if (k === this.want) { if (k === this.k && this.n) { this.p.response = 0.7; this.step(-this.n) } return }
     this.want = k
     this.entry = end ? this.albums[k].stops.length - 1 : 0
-    this.open.response = auto ? 1.05 : 0.5
+    this.open.response = auto ? 1.3 : 0.55
     this.at.response = auto ? 0.95 : 0.42 + 0.05 * Math.min(8, Math.abs(k - this.at.x))
     this.beat = auto ? 0.75 : 0.42
     this.slow = auto
@@ -268,6 +268,7 @@ export class Reel {
     this.onChange()
     this.s.wake()
   }
+  give(on: boolean) { this.room.to = on ? 1 : 0; this.s.wake() }
   mute(on: boolean) { for (const h of this.shots.values()) if (h.el && h.sound) { if (on) void h.sound.to(0, 120); else { h.el.muted = false; if (h.i === this.item && !this.paused) void h.sound.to(1, 250) } } }
   /** Under a finger: the picture follows it, and goes on or back when it's let go. */
   drag(dx: number) {
@@ -290,6 +291,7 @@ export class Reel {
   leave() {
     if (this.leaving) return
     this.leaving = true
+    this.onChange()
     this.open.response = this.s.reduced ? 0.01 : 0.6
     this.shots.get(this.item)?.turn(false, 0)
     this.s.wake()
@@ -300,14 +302,15 @@ export class Reel {
   private current() { this.onCurrent(this.item) }
   private shot(i: number) {
     let h = this.shots.get(i)
-    if (!h) { this.shots.set(i, (h = new Shot(this.s, i, this.lent?.i === i ? this.lent.it : undefined))); if (this.lent?.i === i) this.lent = null }
+    if (!h) { this.shots.set(i, (h = new Shot(this.s, i, this.albums.some((a) => a.stops[0] === i), this.lent?.i === i ? this.lent.it : undefined))); if (this.lent?.i === i) this.lent = null }
     return h
   }
   /** The next few are ready before they're asked for. The rest are let go. */
   private stock() {
     const a = this.albums[this.k], keep = new Set<number>()
     const add = (i?: number) => { if (i !== undefined) keep.add(i) }
-    for (const d of [0, 1, -1, 2]) add(a.stops[this.n + d])
+    for (const d of [0, 1, -1]) add(a.stops[this.n + d])
+    if (this.s.items[a.stops[this.n + 2]]?.k === 'p') add(a.stops[this.n + 2])
     if (this.n > a.stops.length - 3) add(this.albums[this.k + 1]?.stops[0])
     if (this.want !== this.k) add(this.albums[this.want].stops[this.entry])
     for (const d of [Math.floor(this.p.x), Math.ceil(this.p.x)]) add(a.stops[d])
@@ -348,12 +351,12 @@ export class Reel {
       if (open.x < SHUT) this.turnTo(this.want)
     } else {
       at.to = this.k
-      if (open.to < 1 && Math.abs(at.x - this.k) < 0.05 && (out.x > 0.86 || this.page >= 0) && (this.beat -= dt) <= 0) { open.to = 1; open.response = this.slow ? 1.25 : 0.85 }
+      if (open.to < 1 && Math.abs(at.x - this.k) < 0.05 && (out.x > 0.86 || this.page >= 0) && (this.beat -= dt) <= 0) { open.to = 1; open.response = this.slow ? 1.8 : 1.15 }
     }
     let moving: boolean
     if (s.reduced) moving = this.still(dt)
     else {
-      const m = [at.step(dt), open.step(dt), p.step(dt), out.step(dt), this.slip.step(dt), this.bound.step(dt)]
+      const m = [at.step(dt), open.step(dt), p.step(dt), out.step(dt), this.slip.step(dt), this.bound.step(dt), this.room.step(dt)]
       moving = m.some(Boolean)
     }
     if (!this.leaving) this.stock()
@@ -378,6 +381,7 @@ export class Reel {
     curtain.step(dt)
     if (set && curtain.x < 0.03) for (const q of [at, open, p]) q.set(q.to)
     this.bound.set(this.bound.to)
+    this.room.set(this.room.to)
     this.slip.set(0)
     return set || curtain.x < 1 || out.x < 1
   }
@@ -426,7 +430,7 @@ export class Reel {
       const b = s.books[this.albums[k].band], e = clamp(this.out.x, 0, 1.2)
       if (b) { x = lerp(b.x, x, e); top = lerp(b.top, top, e); w = lerp(b.w, w, e); h = lerp(b.h, h, e); rise = lerp(b.rise, 0, e) }
     }
-    const u = 0.93 * smooth(SHUT, 0.78, o), turn = u > 0 ? smooth(0.03, 0.95, u) : 0, big = 1 + 0.3 * smooth(SHUT, 1, o)
+    const u = 0.93 * clamp((o - SHUT) / (0.72 - SHUT), 0, 1), turn = u > 0 ? smooth(0.03, 0.95, u) : 0, big = 1 + 0.3 * smooth(SHUT, 1, o)
     // Open, it's twice as wide, so the fold comes to the middle.
     const cx0 = x + w / 2, cy = top + h / 2
     w *= big; h *= big; x = cx0 - w / 2 - (w * turn) / 2; top = cy - h / 2
@@ -451,8 +455,9 @@ export class Reel {
   }
   /** As large as the screen allows. */
   private whole(i: number): Place {
-    const { W, H, items } = this.s, a = items[i].w / items[i].h, pad = W < 700 || H < 500 ? 0 : 22, h = Math.min(H - pad * 2, (W - pad * 2) / a)
-    return { x: W / 2, y: H / 2, w: h * a, h, d: 0, ry: 0 }
+    const { W, H, items } = this.s, a = items[i].w / items[i].h, small = W < 700 || H < 500, pad = small ? 0 : 22, under = lerp(pad, H < 500 ? 78 : W < 700 ? 176 : 126, this.room.x), h = Math.min(H - pad - under, (W - pad * 2) / a)
+    // No higher than it has to go.
+    return { x: W / 2, y: Math.min(H / 2, H - under - h / 2), w: h * a, h, d: 0, ry: 0 }
   }
   /** Where a picture is, between the album or page it comes from and the whole screen. */
   private path(i: number, o: number): Place & { e: number } {
@@ -461,7 +466,7 @@ export class Reel {
       const { cur } = this.s, n = i * 4, e = smooth(0, 1, o)
       return { ...between({ x: cur[n], y: cur[n + 1], w: Math.max(8, cur[n + 2]), h: Math.max(8, cur[n + 3]), d: 0, ry: 0 }, full, e), e }
     }
-    const b = this.standing(this.k), cover = i === this.front(this.k), e = cover ? smooth(SHUT, 0.96, o) : smooth(0.4, 1, o)
+    const b = this.standing(this.k), cover = i === this.front(this.k), e = cover ? smooth(0.1, 1, o) : smooth(0.4, 1, o)
     const a = cover ? this.pane(this.k, b, false)! : this.leaf(i, b), at = between(a, full, e)
     // It comes up toward you before it settles.
     at.d += Math.sin(Math.PI * e) * 90
@@ -523,22 +528,23 @@ export class Reel {
     if (this.curtain.x < 0.999) this.shade(1 - this.curtain.x)
     this.gather(now)
   }
-  private shade(a: number) {
-    if (a < 0.004) return
-    const { gl } = this.s.gpu, v = this.veil
-    gl.useProgram(v.p)
-    gl.uniform4f(v.u('c'), ...DARK, a)
-    gl.bindVertexArray(null)
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
-  }
+  private shade(a: number) { this.s.shelf.dim(DARK, a) }
   /** What's needed next, in the order it's needed. */
+  get needs() {
+    const { at, k, n } = this, stops = this.albums[k].stops, near = [k, this.want, k + 1, k - 1, Math.round(at.x), Math.round(at.x) + 1].filter((j) => this.albums[j]).map((j) => this.front(j))
+    return [...new Set([stops[n], ...near, stops[n + 1], stops[n + 2], stops[n - 1], this.albums[k + 1]?.stops[0]].filter((i) => i !== undefined))]
+  }
   private gather(now: number) {
-    const { s, open, at, p, k, n } = this, { tex } = s.gpu, stops = this.albums[k].stops, near = [k, this.want, k + 1, k - 1, Math.round(at.x), Math.round(at.x) + 1].filter((j) => this.albums[j]).map((j) => this.front(j))
-    const want = [...new Set([stops[n], ...near, stops[n + 1], stops[n + 2], stops[n - 1], this.albums[k + 1]?.stops[0]].filter((i) => i !== undefined))]
-    const a = tex.mid.want(this.albums.map((_, j) => this.front(j)).concat(want), now), b = tex.large.want(want, now)
+    const { s, open, at, p } = this, { tex } = s.gpu, want = this.needs
+    // While the room shows too, it asks for both of them (space.ts). Asking twice would have each call off the other's.
+    const a = this.covers && tex.mid.want(want.concat(this.albums.map((_, j) => this.front(j))), now), b = this.covers && tex.large.want(want, now)
     const calm = Math.abs(open.x - open.to) < 0.01 && Math.abs(p.x - p.to) < 0.01 && Math.abs(at.x - at.to) < 0.01 && this.out.x > 0.98
+    // One large one at a time, the one on the screen first.
+    const mine = this.shots.get(this.item), all = [...this.shots.values()].sort((x, y) => Number(y === mine) - Number(x === mine))
     let one = false
-    for (const h of this.shots.values()) one = h.feed(now, calm && !one) || one
+    for (const h of all) if (!one || h.el) one = h.feed(now) || one
+    // Every cover that could be next is printed while nothing moves.
+    if (calm && !one) for (const j of [this.k, this.k + 1, this.k - 1]) if (this.albums[j] && s.shelf.ready(this.box(j), s.layouts[1].boxes![this.albums[j].band])) { one = true; break }
     if (a || b || one || [...this.shots.values()].some((h) => h.waiting)) s.wake()
   }
   /** One picture: the best copy that has come, over the ones before it. `e` is how far it is from its window to all of itself. */
@@ -548,7 +554,7 @@ export class Reel {
     const first = gpu.count
     if (o.paper! > 0.01) {
       const g = Math.sqrt(r.w * r.h), [a, b, c, d] = rim(it).map((q) => q * g)
-      gpu.mat(r.x + (c - a) / 2, r.y + (d - b) / 2, r.w + a + c, r.h + b + d, [(a - c) / 2, (b - d) / 2, r.w, r.h], g, o.paper!, 1)
+      gpu.mat(r.x + (c - a) / 2, r.y + (d - b) / 2, r.w + a + c, r.h + b + d, [(a - c) / 2, (b - d) / 2, r.w, r.h], g, o.paper! * o.alpha, 1)
       gpu.mats(first, gpu.count)
     }
     const push = (trim: readonly number[], solo: boolean) => {
@@ -585,5 +591,5 @@ export class Reel {
       if (full < 1) s.wake()
     }
   }
-  end() { for (const h of this.shots.values()) h.drop(); this.shots.clear(); this.s.gpu.gl.deleteProgram(this.veil.p) }
+  end() { for (const h of this.shots.values()) h.drop(); this.shots.clear(); }
 }

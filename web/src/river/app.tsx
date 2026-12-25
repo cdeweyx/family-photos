@@ -70,6 +70,9 @@ export function App() {
       shelf.draw(f, space)
       lab.draw(f, space)
       strip.current?.draw(f)
+      // What's written over the room goes dark with it.
+      const lit = space.reel ? String(1 - Math.min(1, space.reel.dark * 1.6)) : ''
+      for (const el of [labels.current!, front.current!]) if (el.style.opacity !== lit) el.style.opacity = lit
       const [left, right] = space.more
       edges.current?.classList.toggle('left', left)
       edges.current?.classList.toggle('right', right)

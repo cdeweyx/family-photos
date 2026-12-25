@@ -384,6 +384,28 @@ export class Gpu {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     return { tex, w: src.width, h: src.height }
   }
+  /** The same from plain pixels, a few rows at a time, so nothing else has to wait for it. */
+  slowly(src: { data: Uint8Array; width: number; height: number }): { more: () => Solo | null; drop: () => void } {
+    const { gl } = this, { data, width: w, height: h } = src, tex = gl.createTexture()!, rows = Math.max(16, Math.floor(1.6e6 / (w * 4)))
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.RGBA8, w, h)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    let at = 0
+    return {
+      more: () => {
+        gl.activeTexture(gl.TEXTURE0)
+        gl.bindTexture(gl.TEXTURE_2D, tex)
+        const n = Math.min(rows, h - at)
+        if (n > 0) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, at, w, n, gl.RGBA, gl.UNSIGNED_BYTE, data, at * w * 4); at += n; return null }
+        gl.generateMipmap(gl.TEXTURE_2D)
+        return { tex, w, h }
+      },
+      drop: () => gl.deleteTexture(tex),
+    }
+  }
   video(old: Solo | null, el: HTMLVideoElement): Solo {
     const { gl } = this
     const tex = old?.tex ?? gl.createTexture()!

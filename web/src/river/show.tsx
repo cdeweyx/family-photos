@@ -1,17 +1,14 @@
 // What's in your hands while it plays: what's being said in a film, and controls when you reach for them.
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { goTo, kind, leave, pause, show, step, turn } from './play.ts'
+import { goTo, kind, leave, pause, room, show, step } from './play.ts'
 import type { Album } from './reel.ts'
 import { toggleMute } from './one.tsx'
 import { live, muted, said } from './store.ts'
-import { clothOf } from '../core/look.ts'
 import { mediaUrl } from '../core/catalog.ts'
 import { album } from './material.ts'
 import * as Icon from './icons.tsx'
 
-const LOOK = new URLSearchParams(location.search).get('look') ?? 'a'
-
-/** A small album, the same one that's on the ledge. */
+/** A small album: the cover that's on the ledge, too small for the words on it. */
 function Mini({ of: a, w }: { of: Album; w: number }) {
   const el = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -21,7 +18,7 @@ function Mini({ of: a, w }: { of: Album; w: number }) {
     const paint = (img?: HTMLImageElement) => {
       c.setTransform(k, 0, 0, k, 0, 0)
       c.clearRect(0, 0, b.w, tall)
-      album(c, { w: b.w, h: tall, id: b.id, text: b.text, far: 1, rise: 0, turned: 0, num: b.num, pad: b.pad, cap: b.cap, hole }, k, true)
+      album(c, { w: b.w, h: tall, id: b.id, text: ' ', far: 1, rise: 0, turned: 0, num: b.num, pad: b.pad, cap: b.cap, hole }, k, true)
       if (!img) return
       const [l, t, r, m] = s.cropOf(i) ?? [0, 0, 0, 0], sw = img.naturalWidth * (1 - l - r), sh = img.naturalHeight * (1 - t - m), ra = hole[2] / hole[3], cw = Math.min(sw, sh * ra), ch = cw / ra
       c.drawImage(img, img.naturalWidth * l + (sw - cw) / 2, img.naturalHeight * t + (sh - ch) / 2, cw, ch, ...hole)
@@ -34,26 +31,21 @@ function Mini({ of: a, w }: { of: Album; w: number }) {
   }, [a.id, w])
   return <canvas ref={el} class="mini" style={{ width: `${w}px` }} aria-hidden="true" />
 }
-const cloth = (a: Album) => { const c = clothOf(a.id); return { '--cloth': c.base, '--foil': c.foil } }
-
-function Spines({ albums, k, few }: { albums: Album[]; k: number; few?: boolean }) {
-  const row = useRef<HTMLDivElement>(null)
-  useEffect(() => { const r = row.current!, t = r.children[k] as HTMLElement | undefined; if (t && !few) r.scrollTo({ left: t.offsetLeft - r.clientWidth / 2 + t.offsetWidth / 2, behavior: 'smooth' }) }, [k])
+/** Every album, small, on a ledge of its own. The one that's playing stands taller, and its line fills as it goes. */
+function Ledge({ albums, k }: { albums: Album[]; k: number }) {
+  const row = useRef<HTMLDivElement>(null), first = useRef(true)
+  // On a small screen there are more than fit, so the one that's playing comes to the middle.
+  useEffect(() => { const r = row.current!, t = r.children[k] as HTMLElement; r.scrollTo({ left: t.offsetLeft - r.clientWidth / 2 + t.offsetWidth / 2, behavior: first.current || live.space!.reduced ? 'auto' : 'smooth' }); first.current = false }, [k])
+  const years = albums.every((a) => /^\d{4}$/.test(a.label))
   return (
-    <div class={'spines' + (few ? ' few' : '')} ref={row} role="group" aria-label={`Go to another ${kind()}`}>
-      {albums.map((a, n) => (few && Math.abs(n - k) > 1 ? null : (
-        <button key={a.id} class={n === k ? 'here' : ''} style={cloth(a)} aria-current={n === k ? 'true' : undefined} aria-label={n === k ? `${a.label}, playing now. Start it again` : `Go to ${a.label}`} onClick={() => goTo(n)}><span>{a.label}</span>{n === k && <i class="far" />}</button>
-      )))}
+    <div class={'little' + (years ? ' years' : '')} ref={row} role="group" aria-label={`Go to another ${kind()}`}>
+      {albums.map((a, n) => (
+        <button key={a.id} class={n === k ? 'here' : ''} aria-current={n === k ? 'true' : undefined} aria-label={n === k ? `${a.label}, playing now. Start it again` : `Go to ${a.label}`} onClick={() => goTo(n)}>
+          <Mini of={a} w={56} /><span>{a.label}</span>{n === k && <i />}
+        </button>
+      ))}
     </div>
   )
-}
-const Before = () => <button class="pic" aria-label="Previous picture" onClick={() => step(-1)}><Icon.Back /></button>
-const After = () => <button class="pic flip" aria-label="Next picture" onClick={() => step(1)}><Icon.Back /></button>
-const Hold = ({ paused }: { paused: boolean }) => <button class="hold" aria-label={paused ? 'Keep playing' : 'Pause'} onClick={() => pause()}>{paused ? <Icon.Play /> : <Icon.Pause />}</button>
-const Sound = () => <button class="sound" aria-label={muted.value ? 'Turn sound on' : 'Turn sound off'} onClick={toggleMute}><Icon.Sound off={muted.value} /></button>
-/** The album before or after this one: its cover, and where it goes. */
-function Other({ a, d }: { a?: Album; d: number }) {
-  return <button class={'other ' + (d < 0 ? 'prev' : 'next')} disabled={!a} aria-label={a ? `${d < 0 ? 'Back' : 'On'} to ${a.label}` : undefined} onClick={() => turn(d)}>{a && <Mini key={a.id} of={a} w={innerWidth < 700 ? 46 : 62} />}</button>
 }
 
 export function Show() {
@@ -109,6 +101,8 @@ export function Show() {
     }
     const s = { t: 0, sum: 0, done: false, max: 0, low: 0, at: 0 }
     const wheel = (e: WheelEvent) => {
+      const row = (e.target as Element).closest('.little')
+      if (row && row.scrollWidth > row.clientWidth) return
       e.preventDefault()
       if (e.ctrlKey) return
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY, t = performance.now(), size = Math.abs(d)
@@ -121,15 +115,22 @@ export function Show() {
     el.addEventListener('wheel', wheel, { passive: false })
     return () => { cancelAnimationFrame(raf); clearTimeout(rest.current); removeEventListener('pointermove', move); removeEventListener('keydown', key); document.removeEventListener('visibilitychange', hide); void lock?.release() }
   }, [on])
+  // The picture steps back a little and lets them in under it, so nothing's ever written over a face.
+  const up = on && (near || now.paused) && !now.leaving
+  useEffect(() => room(up), [up])
   if (!now) return null
   const { albums, k, paused, film } = now
   return (
-    <div class={`show look-${LOOK}` + (near || paused ? ' near' : '')} ref={root}>
+    <div class={'show' + (up ? ' near' : '')} ref={root} inert={now.leaving}>
       {said.value && <p class="show-said">{said.value}</p>}
       <button class="show-out" aria-label="Stop playing" onClick={leave}><Icon.Close /></button>
-      {LOOK === 'a' && <div class="show-keys"><div class="pics"><Before /><Hold paused={paused} /><After />{film && <Sound />}</div><Spines albums={albums} k={k} /></div>}
-      {LOOK === 'b' && <div class="show-keys"><Other a={albums[k - 1]} d={-1} /><div class="pics"><Before /><Hold paused={paused} /><After />{film && <Sound />}</div><Other a={albums[k + 1]} d={1} /></div>}
-      {LOOK === 'c' && <><Spines albums={albums} k={k} few /><Before /><After /><div class="show-keys"><div class="pics"><Hold paused={paused} />{film && <Sound />}</div></div></>}
+      <button class="pic" aria-label="Previous picture" onClick={() => step(-1)}><Icon.Left /></button>
+      <button class="pic after" aria-label="Next picture" onClick={() => step(1)}><Icon.Right /></button>
+      <div class="show-keys">
+        <button class="hold" aria-label={paused ? 'Keep playing' : 'Pause'} onClick={() => pause()}>{paused ? <Icon.Play /> : <Icon.Pause />}</button>
+        <button class="sound" aria-label={muted.value ? 'Turn sound on' : 'Turn sound off'} disabled={!film} onClick={toggleMute}><Icon.Sound off={muted.value} /></button>
+      </div>
+      <Ledge albums={albums} k={k} />
       <div class="sr" aria-live="polite">{albums[k].label}</div>
     </div>
   )

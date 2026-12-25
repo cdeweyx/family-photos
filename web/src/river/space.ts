@@ -1334,6 +1334,7 @@ export class Space {
       }
     }
     if (this.glass.marbles.length) mid.unshift(...this.glass.marbles.map((m) => m.item))
+    if (this.reel) { const l = this.reel.needs; mid.unshift(...l); large.unshift(...l) }
     let loading = tex.mid.want(mid, now)
     loading = tex.large.want(large, now) || loading
     loading = tex.flip.want(flip, now) || loading
@@ -1381,8 +1382,8 @@ export class Space {
     }
     if (open >= 0) this.drawOpen(open, now, pts, vn)
     if (home) this.glass.reflect(W, H, this.floorY, (W < 981 ? 0.24 : 0.42) * (1 - smooth(0, 0.4, z)) * (1 - smooth(0.1, 0.6, this.air.x)))
-    this.reel?.draw(now)
     if (this.glass.frame({ W, H, dt, now, dark: 0, busy: this.air.x, chrome: this.chrome.to, still: this.reduced, pointer: this.pointer })) this.fading = true
+    this.reel?.draw(now)
 
     if (loading || this.fading || flip.length) this.dirty = Math.max(this.dirty, 2)
     // Something didn't come. Ask again when it's time, even with nothing moving.

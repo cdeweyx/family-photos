@@ -58,11 +58,14 @@ void main() {
 const LAY_FS = `#version 300 es
 precision highp float;
 in vec2 p; uniform sampler2D t; out vec4 o; void main() { o = texture(t, p); }`
+const NIGHT_FS = `#version 300 es
+precision highp float;
+uniform vec4 c; out vec4 o; void main() { o = vec4(c.rgb * c.a, c.a); }`
 export interface Standing { box: Box; to: Box; u: number; x: number; w: number; top: number; h: number; rise: number; gone: number; opening: boolean; /** Less than 1 in the dark. */ lit?: number }
 
 export class Books {
   private gl: WebGL2RenderingContext
-  private prog; private back; private lay
+  private prog; private back; private lay; private night
   private vao; private none; private buf; private tex
   private data = new Float32Array(FLOATS * 6 * 24 * 64)
   private n = 0
@@ -72,6 +75,7 @@ export class Books {
     this.prog = program(gl, VS, FS)
     this.back = program(gl, BACK_VS, BACK_FS)
     this.lay = program(gl, BACK_VS, LAY_FS)
+    this.night = program(gl, BACK_VS, NIGHT_FS)
     this.none = gl.createVertexArray()!
     this.vao = gl.createVertexArray()!
     this.buf = gl.createBuffer()!
@@ -170,6 +174,20 @@ export class Books {
     gl.uniform3f(back.u('ground'), ...ground)
     gl.uniform2f(back.u('mood'), how, wide)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
+  }
+  /** The lights going down over everything drawn so far. */
+  dim(c: [number, number, number], a: number) {
+    if (a < 0.004) return
+    const { gl, night } = this
+    gl.useProgram(night.p)
+    gl.uniform4f(night.u('c'), ...c, a)
+    gl.bindVertexArray(this.none)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+  }
+  /** Has a cover and the inside of it printed before they're needed. One at a time: true when it had something to do. */
+  ready(b: Box, to: Box) {
+    for (const [box, far] of [[b, 1], [to, 0]] as const) if (!this.layer.has(this.nameOf(box, far))) { this.printed(box, far); return true }
+    return false
   }
   draw(list: Standing[], view: [number, number], eye: [number, number], floor: number, air: number) {
     this.n = 0

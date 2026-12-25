@@ -2,6 +2,13 @@
 export interface Job { n: number; url: string; w: number; h: number; mips: number; rot: number; fit: 'stretch' | 'none'; raw?: boolean }
 export interface Pixels { data: Uint8Array; width: number; height: number }
 const dead = new Set<number>()
+const pixels = (b: ImageBitmap): Pixels => {
+  const g = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true })!
+  g.drawImage(b, 0, 0)
+  const d = g.getImageData(0, 0, b.width, b.height)
+  b.close()
+  return { data: new Uint8Array(d.data.buffer), width: d.width, height: d.height }
+}
 self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
   if ('cancel' in e.data) return void dead.add(e.data.cancel)
   const { n, url, w, h, mips, rot, fit, raw } = e.data
@@ -21,7 +28,14 @@ self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
       src.close()
       src = c.transferToImageBitmap()
     }
-    if (fit === 'none') return self.postMessage({ n, levels: [src] }, { transfer: [src] })
+    if (fit === 'none') {
+      // Whole, and no larger than it's asked for.
+      const k = w ? Math.min(1, w / src.width, h / src.height) : 1
+      if (k < 0.98) { const b = await createImageBitmap(src, { resizeWidth: Math.round(src.width * k), resizeHeight: Math.round(src.height * k), resizeQuality: 'high' }); src.close(); src = b }
+      if (!raw) return self.postMessage({ n, levels: [src] }, { transfer: [src] })
+      const p = pixels(src)
+      return self.postMessage({ n, levels: [p] }, { transfer: [p.data.buffer] })
+    }
     const levels: ImageBitmap[] = []
     let from = src
     for (let i = 0; i < mips; i++) {
@@ -31,14 +45,8 @@ self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
     }
     src.close()
     if (raw) {
-      const pixels: Pixels[] = levels.map((b) => {
-        const g = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true })!
-        g.drawImage(b, 0, 0)
-        const d = g.getImageData(0, 0, b.width, b.height)
-        b.close()
-        return { data: new Uint8Array(d.data.buffer), width: d.width, height: d.height }
-      })
-      return self.postMessage({ n, levels: pixels }, { transfer: pixels.map((x) => x.data.buffer) })
+      const all = levels.map(pixels)
+      return self.postMessage({ n, levels: all }, { transfer: all.map((x) => x.data.buffer) })
     }
     self.postMessage({ n, levels }, { transfer: levels })
   } catch (err) {
