@@ -310,15 +310,16 @@ export class Glass {
       if (at !== this.dockAt) this.dock.style.transform = this.dockAt = at
     }
     const ride = sunk * this.tall
+    // The way back does the same past the top edge, at its full size.
+    const high = (1 - back) * -112, lifted = high ? `translate3d(0,${high.toFixed(1)}px,0)` : ''
+    if (held.more) { held.more.style.transform = lifted; held.more.style.opacity = '1'; held.more.style.pointerEvents = back < 0.5 ? 'none' : '' }
     let mr: DOMRect | null = null
     const shape = new Float32Array(PIECES * 4), ink = new Float32Array(PIECES)
     ORDER.forEach((s, n) => {
-      const p = pieces[s], r = held[s]?.getBoundingClientRect(), up = s === 'more' ? 0 : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
+      const p = pieces[s], r = held[s]?.getBoundingClientRect(), up = s === 'more' ? high : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
       if (s === 'main' && r) mr = r
-      if (s === 'more' && held.more) { held.more.style.opacity = smooth(0.55, 1, back).toFixed(2); held.more.style.pointerEvents = back < 0.5 ? 'none' : '' }
       const press = held[s]?.matches(':active') && s !== 'main' ? 0.93 : 1
-      const grown = s === 'more' ? smooth(0, 0.72, back) : 1
-      const to = on ? [r!.left + r!.width / 2, r!.top - up + r!.height / 2, (r!.width / 2) * press * grown, (r!.height / 2) * press * Math.min(1, grown * 1.6)] : [p.at[0], p.at[1], 0, 0]
+      const to = on ? [r!.left + r!.width / 2, r!.top - up + r!.height / 2, (r!.width / 2) * press, (r!.height / 2) * press] : [p.at[0], p.at[1], 0, 0]
       // Glass never crosses the room. When it's needed somewhere else, it forms there.
       if (on && (!p.seen || Math.abs(to[0] - p.at[0]) > 320)) { p.at = [to[0], to[1], to[2] * 0.6, to[3] * 0.6]; p.v = [0, 0, 0, 0]; p.seen = true }
       if (!p.seen) return
