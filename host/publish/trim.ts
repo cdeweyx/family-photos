@@ -58,6 +58,20 @@ const NUMBERS = [
 ]
 /** An address, a phone number, an email address, or a number from a card or an account. Someone may have read one out on a tape. */
 export const reaches = (words: string) => NUMBERS.some((r) => r.test(words))
+const KIN = '(?:Grand(?:ma|pa|mother|father)|Nana|Papa|Aunt|Uncle|Cousin)', escaped = (n: string) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]")
+const anyOf = (names: readonly string[]) => `(?:${[...names].sort((a, b) => b.length - a.length).map(escaped).join('|')})(?![\\p{L}])`
+/** Takes the names of people outside the family out of a title or a sentence and leaves what still reads well: "Otis Fenn's birthday" is "Birthday", and "Dinner with Otis Fenn" is "Dinner".
+ *  When there's no way to say it without the name, nothing is left. */
+export function without(names: readonly string[], s: string): string | undefined {
+  if (!names.length) return s
+  const n = anyOf(names), has = new RegExp(`(?<![\\p{L}])${n}`, 'iu')
+  if (!has.test(s)) return s
+  const t = s.replace(new RegExp(`(?<![\\p{L}])(${KIN}) ${n}`, 'giu'), '$1')
+    .replace(new RegExp(`^(?:the )?${n}['’]s? +(?=\\p{L})`, 'iu'), '')
+    .replace(new RegExp(`,? (?:with|and|at|from|for|to|by) (?:the )?${n}(?:['’]s?)?(?=[.!?)]*$)`, 'iu'), '')
+    .replace(new RegExp(`(?<![\\p{L}])(?:the )?${n}['’]s? +(?=\\p{L})`, 'giu'), 'a ').trim()
+  return !t || has.test(t) ? undefined : t.replace(/^./u, (c) => c.toUpperCase())
+}
 const PARTY = /\b(birthday|bday|cake|candles)\b/i, SUNG = /\b(birthday|bday|candles)\b/i
 /** Words that put a picture on or near someone's birthday without saying so. Everything taken around then loses its day too. */
 const TURNED = new RegExp(`\\bturn(?:s|ed|ing)? ${FEW}\\b|\\b(?:new|just|was|were) ?-?born\\b|\\b(?:hours?|days?)[ -]old\\b`, 'i')
@@ -79,16 +93,17 @@ export function readEdits(file: string): Edit[] {
   })
 }
 
-/** `spoken` is what's said in a scene, `written` the writing a picture has in it, and `open` the films Conor said can show the date that's burned into them. */
-export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[], written: (id: string) => string = () => '', open: ReadonlySet<string> = new Set()): Trimmed {
+/** `spoken` is what's said in a scene, `written` the writing a picture has in it, `open` the films Conor said can show the date that's burned into them, and `others` the names of people outside the family. */
+export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[], written: (id: string) => string = () => '', open: ReadonlySet<string> = new Set(), others: readonly string[] = []): Trimmed {
   const cat = applyEdits(raw, edits), byId = new Map(cat.items.map((it) => [it.id, it])), notes: string[] = []
   const hidden = new Set(cat.items.filter((it) => it.hidden).map((it) => it.id))
   const count: Record<string, number> = {}, tally = (what: string) => { count[what] = (count[what] ?? 0) + 1 }
   for (const e of edits) if (e.type === 'hide' && e.hidden && !byId.has(e.item)) throw new Error("A hidden picture isn't in the catalog any more. Look at it before publishing.")
 
   // ---- Words. Nobody's age, and nobody's date of birth.
-  const title = (s?: string, cut = false) => { const t = plain(ageless(s ?? '')).replace(TAIL, '').replace(/\s+/g, ' ').trim(); if (tellsAge(t)) { tally('titles that told an age'); return undefined } if (reaches(t)) { tally('titles with an address or a number'); return undefined } if (cut && SEASON.test(t)) { tally('titles that told the time of year where a date was cut'); return undefined } return t || undefined }
-  const prose = (s?: string, cut = false) => (s && plain(s))?.replace(TAIL, '').split(/(?<=[.!?])(\s+)/).reduce<string[]>((out, bit, i, all) => { if (i % 2) return out; if (tellsAge(bit) || unfit(bit)) tally('sentences left out'); else if (cut && SEASON.test(bit)) tally('sentences that told the time of year where a date was cut'); else if (reaches(bit)) tally('sentences with an address or a number'); else out.push(bit, all[i + 1] ?? ''); return out }, []).join('').trim() || undefined
+  const nameless = (s: string) => { const t = without(others, s); if (t !== s) tally('titles, captions and notes with a name from outside the family taken out'); return t ?? '' }
+  const title = (s?: string, cut = false) => { const t = plain(ageless(nameless(s ?? ''))).replace(TAIL, '').replace(/\s+/g, ' ').trim(); if (tellsAge(t)) { tally('titles that told an age'); return undefined } if (reaches(t)) { tally('titles with an address or a number'); return undefined } if (cut && SEASON.test(t)) { tally('titles that told the time of year where a date was cut'); return undefined } return t || undefined }
+  const prose = (s?: string, cut = false) => (s && plain(s))?.replace(TAIL, '').split(/(?<=[.!?])(\s+)/).reduce<string[]>((out, bit, i, all) => { if (i % 2) return out; if (tellsAge(bit) || unfit(bit)) tally('sentences left out'); else if (cut && SEASON.test(bit)) tally('sentences that told the time of year where a date was cut'); else if (reaches(bit)) tally('sentences with an address or a number'); else { const t = nameless(bit); if (t) out.push(t, all[i + 1] ?? '') } return out }, []).join('').trim() || undefined
   const clean = (list: Line[], party: boolean) => {
     const bad = telling(list, party).map((b, i) => b || unfit(list[i][2]) || SCHOOL.test(list[i][2]))
     bad.forEach((b) => b && tally('spoken lines left out'))
@@ -110,7 +125,7 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
   const told = (it: Item) => dates(it) || (it.k === 's' && telling(spoken(it.id)).includes(true)), on = (it: Item) => days.has(day(it.d)) || births.has(day(it.d).slice(5)), of = (m: Moment) => cat.items.slice(m.from, m.to).filter(showable)
   const party = new Set(cat.moments.filter((m) => partyMoment.has(m.id) || of(m).some(on)).map((m) => m.id)), blind = new Set(cat.moments.filter((m) => party.has(m.id) || of(m).some(told)).map((m) => m.id))
   // Any word can say when a birthday was: a hayride, a vacation, "see you next year". So one keeps no words at all, only whose it is.
-  const whose = (s?: string) => /(?:[\p{L}]+['’]s )?\b(?:birthday|bday)\b/iu.exec(plain(ageless(s ?? '')))?.[0].replace(/^./, (c) => c.toUpperCase())
+  const whose = (s?: string) => /(?:[\p{L}]+['’]s )?\b(?:birthday|bday)\b/iu.exec(plain(ageless(nameless(s ?? ''))))?.[0].replace(/^./, (c) => c.toUpperCase())
 
   // A camcorder can burn the date into the picture itself. With the day left out everywhere else, that scene has to stay home.
   const why = new Map(raw.items.map((it) => [it.id, it.ev])), stamped = (it: Item) => !!why.get(it.id)?.some((e) => /burned into the picture/i.test(e))
@@ -143,7 +158,7 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
         out.name = title(it.name, isCut)
         out.cap = prose(it.cap, isCut)
         out.story = prose(it.story, isCut)
-        out.tags = it.tags?.map(plain).filter((t) => !tellsAge(t) && !reaches(t) && !(isCut && SEASON.test(t)))
+        out.tags = it.tags?.map((t) => nameless(plain(t))).filter((t) => t && !tellsAge(t) && !reaches(t) && !(isCut && SEASON.test(t)))
         out.notes = it.notes?.map((n) => prose(n, isCut)).filter((n): n is string => !!n)
       }
       if (it.d.length > 4 && isCut) { out.d = yearOnly(it.d, m); [out.t, out.t2] = spanOf(out.d); touched = true; tally('dates cut to the year, for birthdays and ages') }
@@ -207,7 +222,8 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
 
 const KEYS = new Set([...ITEM, 'made', 'micro', 'stamp', 'pages', 'cell', 'page', 'items', 'moments', 'videos', 'people', 'gaps', 'traditions', 'places', 'ev', 'src', 'name', 'cap', 'story', 'tags', 'notes', 'said', 'a', 'b', 'at', 'pt', 'z', 'from', 'to', 'hero', 'title', 'faces', 'front', 'item', 'box', 'eyes', 'key', 'label'])
 /** A last look at exactly what's about to go up, by someone who didn't write it. It says what's wrong, never what the words were. */
-export function audit(made: string, raw: Catalog, hidden: string[]): string[] {
+export function audit(made: string, raw: Catalog, hidden: string[], others: readonly string[] = []): string[] {
+  const outside = others.length ? new RegExp(`(?<![\\p{L}])${anyOf(others)}`, 'iu') : null
   const wrong = new Set<string>(), names = new Set(raw.people.filter((p) => !p.name).flatMap((p) => [p.label, p.bornGuess, p.bornWhy].filter((s): s is string => !!s && s.length > 3)))
   for (const h of hidden) if (made.includes(h)) wrong.add('a hidden picture is still in it')
   for (const n of names) if (made.includes(JSON.stringify(n))) wrong.add('a guess about a person is in it')
@@ -215,6 +231,7 @@ export function audit(made: string, raw: Catalog, hidden: string[]): string[] {
     if (typeof v === 'string') {
       if (k !== 'id' && tellsAge(k === 'key' ? v.replace(/[-_]/g, ' ') : v)) wrong.add(`something in "${k}" tells an age`)
       if (['name', 'cap', 'story', 'tags', 'notes', 'said', 'title', 'label'].includes(k) && reaches(v)) wrong.add(`an address or a number is in "${k}"`)
+      if (outside && ['name', 'cap', 'story', 'tags', 'notes', 'title', 'label'].includes(k) && outside.test(v)) wrong.add(`the name of someone outside the family is in "${k}"`)
       if (/\.(jpe?g|mp4|mov|png)\b|\/Users\//i.test(v)) wrong.add(`a file's name is in "${k}"`)
       if (k === 'src' && v) wrong.add("where a picture is kept is in it")
     } else if (Array.isArray(v)) v.forEach((x) => walk(x, k))

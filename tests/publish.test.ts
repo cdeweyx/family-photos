@@ -17,7 +17,7 @@ import { search as ask, type Eyes } from '../shared/finder.ts'
 import { Pictures, type Pack } from '../shared/pictures.ts'
 import { pieces, split } from '../shared/small.ts'
 import { Turns } from '../host/publish/turns.ts'
-import { audit, reaches, readEdits, tellsAge, telling, trim, type Line } from '../host/publish/trim.ts'
+import { audit, reaches, readEdits, tellsAge, telling, trim, without, type Line } from '../host/publish/trim.ts'
 
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex')
 const root = mkdtempSync(join(tmpdir(), 'made-up-')), dist = join(root, 'dist')
@@ -321,6 +321,18 @@ describe("where something sits never says when it was", () => {
     const raw = library(); raw.items[0].name = 'Kindergarten Graduation'; raw.items[0].cap = 'A preschool stage. Two kindergartners wave.'
     const i = trim(raw, edits(), none).cat.items.find((x) => x.id === raw.items[0].id)!
     expect([i.name, i.cap]).toEqual(['School Graduation', 'A school stage. Two students wave.'])
+  })
+  it('takes the names of people outside the family out of titles and captions, and keeps what still reads well', () => {
+    const them = ['Fennimore', 'Juniper Fennimore', "Rex O'Dell"], say = (s: string) => without(them, s)
+    expect(["Juniper Fennimore's birthday", 'Dinner with Rex O’Dell', "Pony rides at Juniper Fennimore's birthday", "Pool at the Fennimores' house", "Thanksgiving at Grandma Fennimore's", "Grandma Fennimore's kitchen", 'Fennimore waves.', "Otis's kite", 'The Fennimorean coast'].map(say))
+      .toEqual(['Birthday', 'Dinner', 'Pony rides at a birthday', "Pool at the Fennimores' house", "Thanksgiving at Grandma's", "Grandma's kitchen", undefined, "Otis's kite", 'The Fennimorean coast'])
+    expect(without([...them, 'Fennimores'], "Pool at the Fennimores' house")).toBe('Pool at a house')
+    const raw = library(), m = raw.moments[7], it = raw.items[m.from], cake = raw.items.find((i) => i.id !== it.id && i.k === 'p' && !(i.id === secret))!
+    m.title = 'Kites with Juniper Fennimore'; it.name = "Rex O'Dell's kite"; it.cap = "A windy field. Rex O'Dell holds the string."; it.notes = ["At Grandma Fennimore's"]; it.tags = ['kite', 'fennimore']; cake.name = "Juniper Fennimore's birthday"
+    const c = trim(raw, edits(), none, undefined, undefined, them).cat, got = c.items.find((i) => i.id === it.id)!
+    expect([c.moments.find((x) => c.items.slice(x.from, x.to).includes(got))!.title, got.name, got.cap, got.notes, got.tags]).toEqual(['Kites', 'Kite', 'A windy field.', ["At Grandma's"], ['kite']])
+    expect(c.items.find((i) => i.id === cake.id)!.name).toBe('Birthday'); expect(JSON.stringify(c)).not.toMatch(/fennimore|o'dell/i)
+    expect(audit(JSON.stringify(c), raw, [], them)).toEqual([]); expect(audit(JSON.stringify(trim(raw, edits(), none).cat), raw, [], them).join()).toMatch(/outside the family/)
   })
   it('leaves out an airplane number', () => {
     const raw = library(); raw.items[0].name = 'The Yellow Plane N12345'; raw.items[0].cap = 'A yellow plane, N12345, on the grass. Green hills.'
