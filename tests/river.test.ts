@@ -23,7 +23,7 @@ function made(sizes: [string, number][]): Catalog {
   return { made: '', micro: { stamp: '', pages: 1, cell: 64, page: 2048 }, items, moments: ms, videos: [], people: [], gaps: [] }
 }
 const stage = { w: 1440, h: 700, pad: 48, fullW: 1000, fullH: 650, top: 0 }
-const cat = made([['1969-07-04', 9], ['1969-12-25', 1], ['1998-08-29', 40], ['2003-06-01', 3], ['2008-10-19', 300], ['2008-12-25', 12], ['2009-07-04', 2]])
+const cat = made([['1969-07-04', 9], ['1969-12-25', 1], ['1998-09-14', 40], ['2003-06-01', 3], ['2008-10-06', 300], ['2008-12-25', 12], ['2009-07-04', 2]])
 
 describe('years', () => {
   it('files every moment under one year, never going backward', () => {
@@ -73,7 +73,7 @@ describe('layouts', () => {
   })
   it.each([[1440, 700], [393, 560], [844, 276]])('rests on every picture somewhere real, even one whose moment waits behind the cover (%i wide)', (w, h) => {
     // Nothing in the Christmas of 1969 is worth showing large, so from a year away none of it is drawn.
-    const c = made([['1969-07-04', 9], ['1969-12-25', 2], ['1998-08-29', 40]]); for (const i of [9, 10]) c.items[i].star = -1
+    const c = made([['1969-07-04', 9], ['1969-12-25', 2], ['1998-09-14', 40]]); for (const i of [9, 10]) c.items[i].star = -1
     const g = timeline(c), s = { ...stage, w, h }, l = layAll(c.items, g, s), poor = g.find((x) => x.items.includes(9))!
     expect(poor.items.some((i) => l[1].alpha[i] > 0)).toBe(false)
     for (const z of [1, 2, 3]) for (const x of g) for (const i of x.items) { const at = restAt(l[z], x.items, i, w); expect(Number.isFinite(at), `${i} at ${z}`).toBe(true); expect(at).toBeGreaterThan(0); expect(at).toBeLessThan(w) }
@@ -81,7 +81,7 @@ describe('layouts', () => {
     expect(restAt(l[1], poor.items, 9, w)).toBe(w / 2)
     const front = c.items.findIndex((_, i) => i < 9 && l[1].alpha[i] > 0); expect([...l[1].rect.subarray(36, 38)]).toEqual([...l[1].rect.subarray(front * 4, front * 4 + 2)])
     // Not the first book's cover when it's in a later one.
-    const later = made([['1969-07-04', 9], ['1998-08-29', 40], ['1998-12-25', 1]]); later.items[49].star = -1
+    const later = made([['1969-07-04', 9], ['1998-09-14', 40], ['1998-12-25', 1]]); later.items[49].star = -1
     const [, y] = layAll(later.items, timeline(later), s), book = y.boxes![1]; expect(y.rect[49 * 4]).toBeGreaterThan(book.x)
   })
   it.each([[667, 127], [600, 196], [320, 256], [700, 76]])('gives every picture a place in a small window (%i by %i)', (w, h) => {
@@ -144,7 +144,7 @@ describe('layouts', () => {
 })
 
 describe('binding the same pictures into other books', () => {
-  const c = made([['1969-07-04', 9], ['1998-08-29', 14], ['2008-10-19', 30]])
+  const c = made([['1969-07-04', 9], ['1998-09-14', 14], ['2008-10-06', 30]])
   const id = (i: number) => c.items[i].id, face = (item: number, w: number) => ({ id: `${id(item)}-${w}`, item: id(item), box: [0.4, 0.2, w, w] as [number, number, number, number], q: 0.8 })
   c.places = [{ key: 'a', label: 'The lake', items: [0, 1, 2, 9].map(id) }, { key: 'b', label: 'Town', items: [2, 9, 10, 40].map(id) }]
   c.people = [
@@ -189,7 +189,7 @@ describe('edits over the catalog', () => {
     expect(cat.items[12].conf).toBe(4)
   })
   it('splits a moment whose pictures were each given another year', () => {
-    const two = made([['1969-07-04', 2], ['1998-08-29', 3]])
+    const two = made([['1969-07-04', 2], ['1998-09-14', 3]])
     const c = applyEdits(two, [{ type: 'date', item: two.items[0].id, date: '1969' }, { type: 'date', item: two.items[1].id, date: '1985' }])
     expect(c.moments.map((m) => m.to - m.from)).toEqual([1, 1, 3])
     expect(c.items.map((i) => i.d.slice(0, 4))).toEqual(['1969', '1985', '1998', '1998', '1998'])
