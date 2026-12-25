@@ -6,7 +6,7 @@
 
 **Idea.** Every picture is one loose print, and every print has an album it goes home to.
 **The one rule.** A print never appears and never goes away. It only moves: out of a book, into the air, into another book, up to your face. If a move can't be shown as prints going somewhere, it's the wrong move.
-**The other rule.** The pictures do the talking. No titles, dates, counts or descriptions over them, and no button that isn't a way through them. The one exception is Save Photo, which is off the picture.
+**The other rule.** The pictures do the talking. No titles, dates, counts or descriptions over them, and no button that isn't a way through them. The one exception is Save photo, which is off the picture.
 **One room.** The wall is the same pale blue on the ledge, in the air and around an open picture. It never flips.
 **Attributes.** Quiet (never loud or childish). Well made (never glossy or fake-worn). Light on its feet (the fun is in how things move, not in how they're decorated).
 **Name.** The family's own, from `library/settings.json`. Without one it says "Family Photos".
@@ -14,7 +14,7 @@
 **The loud thing.** The pictures. Nothing the interface draws competes with them.
 
 **Mark.** The spine of an album: navy cloth, two gilt bands, the family's name stamped in gold. The family's own drawing lives in the library (`docs/library.md`), never in the repo. Without one, the name is set in Goudy.
-**Voice.** Warm, short, and rare. Title Case for anything you press or choose ("Year", "All Years", "Search") and for the names of albums ("On Stage"). Sentence case for anything it tells you. Never "assets", "media", "content", "library" or "archive" on a button.
+**Voice.** Warm, short, and rare. Title Case for anything you press or choose ("Year", "All Years", "Search") and for the names of albums ("On Stage"). Sentence case for anything it tells you, and for what Save photo says, since its words turn into the answer. Never "assets", "media", "content", "library" or "archive" on a button.
 
 **Motion principles.** The hand leads (a move starts within two frames and can be caught at any point). Things keep their identity (the one rule). The room stays put: pictures move, and the wall behind them doesn't change.
 
@@ -105,10 +105,10 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **An open book.** The cover swings open and stands at the left with only its name on it. The pictures land beside it, the cover print first and largest, each with its title under it and no date.
 - **The original scan.** Press and hold a restored picture and it shows as it was scanned, until you let go. Moving or a second finger lets go of it, so it never gets in the way of a drag or a pinch.
 - **A click on the open picture fills the screen with it,** with a way out always showing, however far in you are.
-- **One picture.** As large as the room allows, with the way back, the one before, the one after, Save Photo, and a film's own controls. No words over it.
-- **Save Photo** (`web/src/river/save.tsx`, `keep.ts`) sits across from the way back, in the same drawn glass, its edge in line with the arrow under it. On a phone it's between the arrows, in their kind of glass, and on an upright tablet it's in the same place. Always an icon and its words, since a thumb can't hover. It's never on a picture, so it steps away when you go closer or a picture has the whole screen. A film doesn't have one, and neither does Play.
-  - *When it works* the arrow lands and a check is drawn in its place, the words say so, and the glass makes room for them. After 2.2 s it's as it was. With reduced motion it only changes. "Photo Saved" is a download. A share sheet doesn't say what was done, so after one it's "All Done". Closing the sheet says nothing.
-  - *When it doesn't,* it says "Didn't Save" in the same place, then "Try Again". No box comes up.
+- **One picture.** As large as the room allows, with the way back, the one before, the one after, Save photo, and a film's own controls. No words over it.
+- **Save photo** (`web/src/river/save.tsx`, `keep.ts`) sits across from the way back, in the same drawn glass, its edge in line with the arrow under it. On a phone it's between the arrows, in their kind of glass, and on an upright tablet it's in the same place. Always an icon and its words, since a thumb can't hover. It's never on a picture, so it steps away when you go closer or a picture has the whole screen. A film doesn't have one, and neither does Play.
+  - *When it works* the arrow lands and a check is drawn in its place, the words say so, and the glass makes room for them. After 2.2 s it's as it was. With reduced motion it only changes. "Photo saved" is a download, which is what a computer and an Android do. An iPhone and an iPad open their share sheet, where Save Image is. It doesn't say what was done, so after one it's "All done". Closing the sheet says nothing.
+  - *When it doesn't,* it says "Didn't save" in the same place, then "Try again". No box comes up.
   - *The file* is the largest this copy of the site has, as it's shown, with nothing in it but the picture. It's named for what the site already says: the year ("About 1969" when it's a guess) and the title, or only the year for a birthday.
 - **A film begins at its still,** so the picture you touched simply starts to move. When only 8 seconds or less are left there, or a search opened it at certain words, it begins at another shot. Then the picture goes dark first and the film comes up out of it, over 0.6 s. Two shots are never mixed. Play does the same.
 - **Back is one step out,** the same for Escape, the browser's Back button and the glass: a picture goes back to its album, an album to the ledge, and only then does Back leave the site.

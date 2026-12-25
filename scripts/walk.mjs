@@ -37,7 +37,7 @@ check('right arrow moves on', (await s(() => window.space.open)) !== a)
 const shown = () => s(() => [...document.querySelectorAll('main button, main [role=slider], main input')].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest('[inert]')).map((e) => e.getAttribute('aria-label') ?? e.textContent))
 const photo = await s(() => [...window.space.order].find((i, k) => window.space.items[i].k === 'p' && k > 50)); await s((i) => window.space.go(i, 4), photo); await wait(1600)
 const around = await shown()
-check('around a photo: home, back, before, after and save', around.length === 5 && around[4] === 'Save Photo' && around[0].startsWith(await p.title()) && /^Back to/.test(around[1]) && around[2] === 'Previous picture' && around[3] === 'Next picture', around.slice(1).join(' > '))
+check('around a photo: home, back, before, after and save', around.length === 5 && around[4] === 'Save photo' && around[0].startsWith(await p.title()) && /^Back to/.test(around[1]) && around[2] === 'Previous picture' && around[3] === 'Next picture', around.slice(1).join(' > '))
 check('and no words on it', await s(() => ['h1:not(.spine)', 'h2', 'p', 'dialog', 'aside', 'textarea'].every((q) => ![...document.querySelectorAll('main ' + q)].some((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })))))
 const restored = await s(() => [...window.space.order].find((i) => window.space.items[i].r)); await s((i) => window.space.go(i, 4), restored); await wait(1800)
 await p.mouse.move(720, 450); await p.mouse.down(); await wait(900); check('holding a restored picture shows the scan', await s(() => window.space.bare.x > 0.95 && !!window.space.full.before)); await p.mouse.up(); await wait(900)
@@ -77,7 +77,7 @@ check('everything can come back', await reach(/^Show everything again$/)); await
 check('and does', await s(() => !document.querySelector('.find.set')) && (await s(() => window.space.order.length)) > lit)
 // By what a picture shows, not by its words. The numbers it needs may not be there in a scratch library.
 if (await s(() => fetch('/lib/search/search.json').then((r) => r.ok))) {
-  await key('/', 1, 2600); await p.keyboard.type('children playing outside', { delay: 20 }); await wait(1500)
+  await key('/', 1, 2600); await p.keyboard.type('meadow', { delay: 20 }); await wait(1500)
   check('pictures are found by what they show', await s(() => parseInt(document.querySelector('.also .bring')?.textContent?.replace(/\D/g, '') || '0', 10)) > 0)
   await key('Escape', 2, 1500)
 }

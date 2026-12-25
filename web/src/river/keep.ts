@@ -17,9 +17,10 @@ export function nameOf(cat: Catalog, it: Item, i: number): string {
   return `${`${about}${year} ${words}`.replace(/[\s.]+$/, '')}.jpg`
 }
 
-const byTouch = () => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform))
-/** A phone or a tablet that can hand a file to its own share sheet, where Save Image is. An iPad says it's a Mac, but no Mac has a touch screen. */
-export const shares = () => byTouch() && !!navigator.canShare?.({ files: [new File([new Uint8Array(1)], 'photo.jpg', { type: 'image/jpeg' })] })
+/** An iPhone or an iPad, whichever browser it's in. An iPad says it's a Mac, and so does an iPhone asked for the desktop site, but no Mac has a touch screen. */
+const byApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)
+/** Only those hand the photo to their share sheet, where Save Image is. Everything else downloads: an Android's sheet often has no way to save to the phone. */
+export const shares = () => byApple() && !!navigator.canShare?.({ files: [new File([new Uint8Array(1)], 'photo.jpg', { type: 'image/jpeg' })] })
 
 /** The photo as it's shown, in the best this copy of the site has, with nothing in it but the picture. */
 export async function fetchPhoto(it: Item, name: string, stop = new AbortController()): Promise<File> {
@@ -38,7 +39,7 @@ async function cleaned(it: Item, name: string, res: Response): Promise<File> {
 async function drawn(file: Blob, turned: number): Promise<Blob> {
   const src = await createImageBitmap(file), side = turned % 180 !== 0
   // A phone's canvas comes out empty past 16 megapixels.
-  const k = Math.min(1, Math.sqrt((byTouch() ? 16e6 : 200e6) / (src.width * src.height))), w = Math.round(src.width * k), h = Math.round(src.height * k)
+  const k = Math.min(1, Math.sqrt((byApple() || matchMedia('(pointer: coarse)').matches ? 16e6 : 200e6) / (src.width * src.height))), w = Math.round(src.width * k), h = Math.round(src.height * k)
   const c = new OffscreenCanvas(side ? h : w, side ? w : h), g = c.getContext('2d')!
   g.fillStyle = '#fff'
   g.fillRect(0, 0, c.width, c.height)
@@ -52,7 +53,7 @@ async function drawn(file: Blob, turned: number): Promise<Blob> {
   return new Blob(onlyPicture(new Uint8Array(await made.arrayBuffer())), { type: 'image/jpeg' })
 }
 
-/** A phone opens its share sheet only right after a tap, so the open photo's file is made ready before one. It's let go as soon as another opens or this one closes. */
+/** An iPhone opens its share sheet only right after a tap, so the open photo's file is made ready before one. It's let go as soon as another opens or this one closes. */
 export class Ready {
   private now: { key: string; file: Promise<File>; stop: AbortController } | null = null
   get(it: Item, name: string): Promise<File> {
