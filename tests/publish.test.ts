@@ -309,6 +309,14 @@ describe("where something sits never says when it was", () => {
     const go = (sign: string) => trim(raw, edits(), none, (i) => (i === id ? sign : '')).cat.items.find((i) => i.id === id)
     expect(go('Welcome to the Fifth Grade Play')).toBeUndefined(); const i = go('50th Street')!; expect([i.cap, i.tags]).toEqual(['A child waves. Two children sleep.', ['child']])
   })
+  it('shows a birthday film with its date when Conor said so for that one, and still says only the year', () => {
+    const raw = library(), film = raw.items.find((i) => i.k === 's')!, m = raw.moments.find((m) => raw.items.slice(m.from, m.to).includes(film))!, rest = raw.items.slice(m.from, m.to).filter((i) => i !== film)
+    film.ev = ["The camcorder's own date, June 12, 1971, is burned into the picture."]; film.cap = 'Happy birthday. It was June.'; m.title = "Otis's Birthday"
+    for (const i of rest) { i.ev = i.k === 's' ? film.ev : []; i.cap = 'Happy birthday.' }
+    const c = trim(raw, edits(), none, undefined, new Set([film.id])).cat, i = c.items.find((x) => x.id === film.id)!, x = c.moments.find((x) => c.items.slice(x.from, x.to).includes(i))!
+    expect([i.d.length, i.cap, i.db, i.conf]).toEqual([4, undefined, undefined, 2]); expect(x.to - x.from).toBe(1)
+    for (const r of rest) expect(c.items.some((y) => y.id === r.id)).toBe(r.k !== 's')
+  })
   it('calls a kindergarten a school', () => {
     const raw = library(); raw.items[0].name = 'Kindergarten Graduation'; raw.items[0].cap = 'A preschool stage. Two kindergartners wave.'
     const i = trim(raw, edits(), none).cat.items.find((x) => x.id === raw.items[0].id)!

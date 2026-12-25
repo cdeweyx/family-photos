@@ -20,7 +20,7 @@ const args = process.argv.slice(2), has = (f: string) => args.includes(f), what 
 const home = process.env.FAMILY_KEYS ?? join(homedir(), '.config/family-photos')
 /** Made-up tries never use the real password or the real file key. */
 const file = (name: string) => join(home, fake ? `made-up-${name}` : name)
-const KEY = 'file-key', PASSWORD = 'site-password', STORAGE = 'storage-key.json'
+const KEY = 'file-key', PASSWORD = 'site-password', STORAGE = 'storage-key.json', /** Which films may show the date burned into them. It names scenes, so it stays on this Mac. */ DATED = 'shown-with-date.json'
 const stop = (s: string): never => { console.error(s); process.exit(1) }
 const save = (f: string, s: string) => { mkdirSync(dirname(f), { recursive: true, mode: 0o700 }); writeFileSync(f, s, { mode: 0o600 }); chmodSync(f, 0o600) }
 
@@ -56,7 +56,7 @@ const say = (s: string) => { if (!quiet) process.stdout.write(`\r\x1b[K${s}`); e
 const real: Omit<Places, 'key'> = { library: paths.library, originals: paths.originals, out: resolve(process.env.FAMILY_SITE ?? join(dirname(paths.library), 'site')) }
 const places = async (): Promise<Places> => {
   const key = fileKey(true)
-  if (!fake) { mkdirSync(real.out, { recursive: true }); return { ...real, key } }
+  if (!fake) { mkdirSync(real.out, { recursive: true }); const list = file(DATED); return { ...real, key, dated: existsSync(list) ? JSON.parse(readFileSync(list, 'utf8')) as string[] : [] } }
   const p = await madeUp(resolve(process.env.FAMILY_MADE_UP ?? join(root, '.context/tmp/made-up')))
   packUp(p.library)
   return { ...p, key }

@@ -79,8 +79,8 @@ export function readEdits(file: string): Edit[] {
   })
 }
 
-/** `spoken` is what's said in a scene, and `written` the writing a picture has in it. */
-export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[], written: (id: string) => string = () => ''): Trimmed {
+/** `spoken` is what's said in a scene, `written` the writing a picture has in it, and `open` the films Conor said can show the date that's burned into them. */
+export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[], written: (id: string) => string = () => '', open: ReadonlySet<string> = new Set()): Trimmed {
   const cat = applyEdits(raw, edits), byId = new Map(cat.items.map((it) => [it.id, it])), notes: string[] = []
   const hidden = new Set(cat.items.filter((it) => it.hidden).map((it) => it.id))
   const count: Record<string, number> = {}, tally = (what: string) => { count[what] = (count[what] ?? 0) + 1 }
@@ -119,7 +119,7 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
   const parts: { list: Item[]; m: Omit<Moment, 'id' | 'from' | 'to'>; party: boolean }[] = [], lines = new Map<string, Line[]>(), cuts: Cut[] = []
   for (const m of cat.moments) {
     const isCut = blind.has(m.id), split = party.has(m.id), whole = split && [m.title ?? ''].some((s) => PARTY.test(s) || tellsAge(plain(s)) || TURNED.test(s)), all = of(m), kept = all.filter((it) => {
-      const reason = isCut && stamped(it) ? 'films held back, since the date is burned into the picture' : !split && SIGN.test(written(it.id)) ? 'pictures held back, since a sign in them tells an age' : ''
+      const reason = isCut && stamped(it) && !open.has(it.id) ? 'films held back, since the date is burned into the picture' : !split && SIGN.test(written(it.id)) ? 'pictures held back, since a sign in them tells an age' : ''
       if (reason) { tally(reason); back++ }
       return !reason
     })
@@ -127,16 +127,17 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
     // The scenes right before and after are most likely the same party, whether or not anyone in them says so.
     const at = kept.flatMap((it, i) => (atOne(it) || on(it) ? [i] : []))
     const units = new Map<string, Item[]>()
-    for (const it of kept) { const k = split ? day(it.d) || it.id : ''; units.set(k, [...(units.get(k) ?? []), it]) }
+    // One that shows its date is a moment of its own, so it doesn't lend that date to anything.
+    for (const it of kept) { const k = isCut && open.has(it.id) ? it.id : split ? day(it.d) || it.id : ''; units.set(k, [...(units.get(k) ?? []), it]) }
     for (const list of units.values()) {
     const isParty = split && (whole || list.some((it) => { const i = kept.indexOf(it); return at.some((n) => Math.abs(n - i) <= (it.k === 's' && kept[n].v === it.v ? 2 : 0)) }))
     // Taken on somebody's birthday, with nothing in it that says so. Left bare beside a year of dated pictures it would only make people wonder why, and one like it from the day before would say when. So it stays home.
-    if (isParty && !whole && day(list[0].d) && !list.some((it) => (it.k === 's' ? atOne(it) : parties.has(it.id) || said(it).some((w) => /birthday|bday/i.test(w))))) { back += list.length; for (const _ of list) tally("pictures held back, since they're from a birthday and don't show one"); continue }
+    if (isParty && !whole && !open.has(list[0].id) && day(list[0].d) && !list.some((it) => (it.k === 's' ? atOne(it) : parties.has(it.id) || said(it).some((w) => /birthday|bday/i.test(w))))) { back += list.length; for (const _ of list) tally("pictures held back, since they're from a birthday and don't show one"); continue }
     const mine: Item[] = [], tapes = new Map<string, { v: string; from: number }>()
     let touched = false
     for (const it of list) {
       // Static on a tape is as good as a date when other scenes with the same static have one, and it's there to see however little is said about it.
-      if (isParty && it.dmg) { back++; tally('damaged birthday films held back, since the damage says which tape they are from'); continue }
+      if (isParty && it.dmg && !open.has(it.id)) { back++; tally('damaged birthday films held back, since the damage says which tape they are from'); continue }
       const out = { ...pick(it, ITEM), ev: [], src: '' } as Item
       if (isParty) { out.name = whose(it.name); tally('birthday pictures and films with no words but whose it is') } else {
         out.name = title(it.name, isCut)
@@ -164,7 +165,7 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
     }
     if (!mine.length) continue
     // A moment's title was written for its best picture. If that one's hidden, the words about it go too.
-    const words = hidden.has(m.hero) || (split && !mine.some((i) => i.id === m.hero)) ? undefined : isParty ? whose(m.title) : title(m.title, isCut)
+    const words = hidden.has(m.hero) || (units.size > 1 && !mine.some((i) => i.id === m.hero)) ? undefined : isParty ? whose(m.title) : title(m.title, isCut)
     if (hidden.has(m.hero) && m.title) tally('titles written for a hidden picture')
     parts.push({ list: mine, party: isParty, m: { ...pick(m, ['t', 't2', 'conf']), ...(isCut && { conf: 2 }), ...(touched && { t: Math.min(...mine.map((i) => i.t)), t2: Math.max(...mine.map((i) => i.t2)) }), hero: mine.some((i) => i.id === m.hero) ? m.hero : '', ...(words && { title: words }) } as Omit<Moment, 'id' | 'from' | 'to'> })
     }
