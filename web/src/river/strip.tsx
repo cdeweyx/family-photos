@@ -9,9 +9,9 @@ import type { Space, Frame } from './space.ts'
 import { live } from './store.ts'
 
 interface Mark { id: string; label: string; x: number; w: number }
-/** What fits on a tab. A year can be its last two numbers, as people say it. A name is whole or not there. */
+/** What fits on a tab. A year can be its last two numbers, as people say it. A name is whole or not there, and on a phone only the tab you're at has room for one. */
 const YEAR = /^\d{4}$/
-const brief = (m: Mark, tight: boolean) => (YEAR.test(m.label) ? (!tight ? m.label : m.w > 15 ? m.label.slice(2) : '') : m.w >= m.label.length * 7.5 + 6 ? m.label : '')
+const brief = (m: Mark, tight: boolean) => (YEAR.test(m.label) ? (!tight ? m.label : m.w > 15 ? m.label.slice(2) : '') : innerWidth >= 700 && m.w >= m.label.length * 7.5 + 6 ? m.label : '')
 /** The tab you're at says its whole name, and the others move over to make room for it. */
 const wide = (m: Mark, tight: boolean) => (brief(m, tight) === m.label ? m.w : Math.max(m.w, YEAR.test(m.label) ? 38 : Math.min(innerWidth * 0.5, m.label.length * 8 + 16)))
 

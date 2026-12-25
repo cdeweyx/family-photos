@@ -5,7 +5,7 @@ Choices live in the library (analysis/leads.json), never here:
   openers [{id, month?}], play {year: [item ids]}, weak [item ids],
   fronts {person id, place name or occasion key: item id},
   drops {place name or occasion key: [item ids]}, for pictures that aren't about it after all,
-  titles {moment id: what its leading picture shows, where the first title named something else in it}
+  titles {moment or item id: what that picture shows, where the first title named something else in it}
 """
 from fp.paths import ANALYSIS, read_json
 
@@ -33,6 +33,9 @@ def choose(cat, picks=None):
     for i, (x, y) in picks.get("focus", {}).items():
         if i in by:
             by[i]["fx"], by[i]["fy"] = x, y
+    for i, title in picks.get("titles", {}).items():
+        if i in by:
+            by[i]["name"], by[i]["ns"] = title, "looking"
     # A moment is known by its first picture, so a choice only counts while its picture is still inside.
     for m in cat["moments"]:
         lead = picks.get("moments", {}).get(m["id"])

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Catalog, Item, Moment } from '../web/src/core/types.ts'
 import { close, everything, moments, single, years } from '../web/src/river/layout.ts'
 import { bound } from '../web/src/river/binding.ts'
-import { ageless, filed, tellsAge, timeline, unfit, when } from '../web/src/river/groups.ts'
+import { ageless, captionOf, filed, tellsAge, timeline, unfit, when } from '../web/src/river/groups.ts'
 import { applyEdits, spanOf } from '../shared/apply.ts'
 import { buildIndex, find, says } from '../web/src/river/find.ts'
 import { bend, Spring } from '../web/src/core/spring.ts'
@@ -34,6 +34,14 @@ describe('years', () => {
     c.gaps = [{ year: 2005, folders: 3 }]
     expect(timeline(c).map((g) => g.gap && [g.gap.label, g.gap.sub])).toEqual([undefined, ['1974 to 1997', 'No pictures yet'], ['1999 to 2002', 'No pictures yet'], undefined])
     expect(timeline(c, (_, i) => i < 2 || i > 5)[1].gap).toBeUndefined()
+  })
+})
+
+describe('captions', () => {
+  const [a, b, c] = [item(1, '1970-05', { name: 'Tiger', ns: 'looking' }), item(2, '1970-05', { name: 'Steps at the zoo', ns: 'looking' }), item(3, '1970-05', { name: 'Man on steps' })]
+  const m: Moment = { id: 'm', from: 0, to: 3, hero: a.id, title: 'Rhino at the zoo', t: a.t, t2: a.t2, conf: 4 }
+  it("gives a moment's title to its best picture, and another picture its own name when someone gave it one", () => {
+    expect([a, b, c].map((it) => captionOf(it, m))).toEqual(['Rhino at the zoo', 'Steps at the zoo', 'Rhino at the zoo'])
   })
 })
 

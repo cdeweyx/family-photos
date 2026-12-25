@@ -452,6 +452,8 @@ export class Space {
   // ---- camera ----
 
   private level() { return clamp(Math.floor(this.z.x + 1e-6), 0, PHOTO) }
+  /** How far an open book stands from the left of the page. */
+  private get inset() { return this.W < 700 ? 16 : 40 }
   private bounds(l: number): [number, number] {
     const L = this.layouts[l]
     const edge = l === 0 ? (L.width > this.W ? ledgeEdge(this.W) : 0) : l >= PHOTO ? this.W / 2 : this.W * 0.06
@@ -460,7 +462,8 @@ export class Space {
       const a = this.order[0], b = this.order[this.order.length - 1]
       return [L.rect[a * 4] - this.W / 2, L.rect[b * 4] - this.W / 2]
     }
-    return [-edge, L.width - this.W + edge]
+    // A short last book still opens where the others do, a little in from the left.
+    return [-edge, Math.max(L.width - this.W + edge, l ? L.boxes!.at(-1)!.x - this.inset : 0)]
   }
   private camFor(l: number, pin: Pin, sx: number) {
     const r = this.rects(l)
@@ -992,7 +995,7 @@ export class Space {
     this.go(i, this.z.to < 0.5 ? 1 : clamp(Math.round(this.z.to) + 1, 1, PHOTO - 1), { remember: true })
     const L = this.layouts[Math.round(this.z.to)], [lo, hi] = this.bounds(Math.round(this.z.to))
     // The open box a little in from the left, and the year running on from it.
-    this.arrive(i, clamp(L.boxes![band].x - (this.W < 700 ? 16 : 40), lo, hi), L)
+    this.arrive(i, clamp(L.boxes![band].x - this.inset, lo, hi), L)
   }
   /** Whether there's more to see to the left and to the right, with a year's pictures laid out. */
   get more(): [boolean, boolean] {
@@ -1016,7 +1019,7 @@ export class Space {
     if (!b) return
     const i = this.coverOf(b)
     if (this.z.to > 0.5 && this.z.to < 1.5 && !this.zooming) {
-      const L = this.layouts[1], [lo, hi] = this.bounds(1), to = clamp(L.boxes![band].x - (this.W < 700 ? 16 : 40), lo, hi)
+      const L = this.layouts[1], [lo, hi] = this.bounds(1), to = clamp(L.boxes![band].x - this.inset, lo, hi)
       if (Math.abs(to - this.cam.x) < this.W * 6 && !this.reduced) { this.glide = 0; this.cam.response = 0.42; this.cam.soft = SOFT * 0.7; this.cam.to = to; return this.wake() }
       this.snapshot(this.centerItem())
       if (this.reduced) this.morphDur = 0.3
@@ -1029,7 +1032,7 @@ export class Space {
     this.backs = []
     this.go(i, 1, { remember: false })
     const L = this.layouts[1], [lo, hi] = this.bounds(1)
-    this.arrive(i, clamp(L.boxes![band].x - (this.W < 700 ? 16 : 40), lo, hi), L)
+    this.arrive(i, clamp(L.boxes![band].x - this.inset, lo, hi), L)
   }
   /** Where the last move ends. When that was too far to fly, it's there already. */
   private arrive(i: number, to: number, l: Layout) {
@@ -1122,7 +1125,7 @@ export class Space {
       return lerp(R[o[i] * 4], R[o[Math.min(i + 1, o.length - 1)] * 4], t)
     }
   }
-  private stripX0() { return this.W < 700 ? 16 : 40 }
+  private stripX0() { return this.inset }
   private stripW() { return this.W - this.stripX0() * 2 }
   stripItem(p: number): number {
     const x = this.along(p)(PHOTO)

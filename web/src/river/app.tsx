@@ -3,14 +3,14 @@ import { effect, signal } from '@preact/signals'
 import type { Catalog } from '../core/types.ts'
 import { PHOTO, Space, type Frame } from './space.ts'
 import { listen } from './input.ts'
-import { timeline, titleOf, when } from './groups.ts'
+import { titleOf, when } from './groups.ts'
 import { Labels } from './labels.ts'
 import { Shelf } from './shelf.ts'
 import { Name } from './mark.tsx'
 import { Strip, type StripHandle } from './strip.tsx'
 import { wake } from './sound.ts'
 import { One, toggleMute, togglePlay } from './one.tsx'
-import { WAYS, current, everythingBack, widen } from './views.ts'
+import { WAYS, books, current, everythingBack, widen } from './views.ts'
 import { Dock, choosing, seek, up, useGlass } from './dock.tsx'
 import { Show } from './show.tsx'
 import { next, pause, play, show, stop as stopShow } from './play.ts'
@@ -108,7 +108,7 @@ export function App() {
     size()
     // Every album at once, or the one picture a link asked for.
     const asked = cat.items.findIndex((it) => it.id === location.hash.slice(1))
-    space.show(timeline(cat), { z: 0, instant: true })
+    space.show(books(cat, 'year'), { z: 0, instant: true })
     if (space.groupOf[asked] >= 0) space.cut(asked)
     else if (location.hash) address(-1)
     listenBack(stepOut, (id) => { const i = space.items.findIndex((it) => it.id === id); if (i < 0 || space.groupOf[i] < 0) return false; stopShow(); space.cut(i); return true })
