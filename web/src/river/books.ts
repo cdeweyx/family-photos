@@ -99,9 +99,10 @@ void main() {
   float weft = noise(vec2(th.x / 17.0, id.y * 7.13)), warp = noise(vec2(id.x * 5.37, th.y / 17.0));
   vec2 dome = over > 0.5 ? f * vec2(1.0, 0.42) : f * vec2(0.42, 1.0);
   float thread = dot(dome, SUN) * 0.23 - dot(f, f) * 0.15 + 0.025 + ((over > 0.5 ? warp : weft) - 0.5) * 0.17;
-  float runs = (noise(vec2(q.x / 26.0, q.y / 1.7)) + noise(vec2(q.x / 1.7 + 40.0, q.y / 26.0)) - 1.0) * (1.0 - smoothstep(0.5, 1.4, px));
+  // Too far off to count threads, what's left is the grain: long ones running up the board, short ones across.
+  float runs = ((noise(vec2(q.x / 0.72 + 40.0, q.y / 21.0)) - 0.5) * 1.3 + (noise(vec2(q.x / 4.0, q.y / 0.72)) - 0.5) * 0.8) * (1.0 - smoothstep(0.5, 1.2, px));
   float cloud = noise(q / 31.0) + 0.5 * noise(q / 11.0 + 9.0) - 0.75;
-  vec3 c = base * (1.0 + thread * fine + runs * 0.045 + cloud * 0.05);
+  vec3 c = base * (1.0 + thread * fine + runs * 0.085 * (1.0 - fine * 0.65) + cloud * 0.03);
   // Cloth is matte: broad light from high on the left, and a faint sheen that slides when the book tilts.
   vec2 u = q / size;
   c *= 1.045 - 0.17 * (u.x * 0.45 + u.y * 0.75);
