@@ -16,7 +16,7 @@ import { each } from './store.ts'
 
 export interface Places { library: string; originals: string; /** Where this keeps its own work. */ out: string }
 /** One file that goes up. `what` is its name before it's scrambled. */
-export interface Made { what: string; address: string; kind: Kind; size: number; bytes(): Promise<Buffer>; /** Not made yet, so the size is a guess. */ guess?: boolean }
+export interface Made { what: string; address: string; kind: Kind; size: number; bytes(): Promise<Buffer>; /** Not made yet, so the size is a guess. */ guess?: boolean; /** Something of the same picture or film isn't made yet, so its name will change. */ early?: boolean }
 export type Kind = 'Small and medium pictures' | 'Large pictures' | 'Films' | 'Flipbooks' | 'Tiny-picture sheets' | 'Spoken words' | 'The page and its list'
 export interface Site { release: string; files: Made[]; notes: string[]; /** Ids that stay home, for checking they did. */ hidden: string[]; films: { secs: number; todo: number } }
 /** The long edge of the largest picture online. */
@@ -77,7 +77,8 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
     if (heard) { const b = Buffer.from(JSON.stringify(heard)); mine.push({ address: `lib/said/${it.id}.json`, kind: 'Spoken words', sum: sha(b), size: b.length, bytes: async () => b }) }
 
     it.z = sha(mine.map((m) => m.sum).join()).slice(0, 12)
-    for (const m of mine) files.push({ what: named(m.address, it.z), address: `${m.address}?z=${it.z}`, kind: m.kind, size: m.size, bytes: m.bytes, ...(m.guess && { guess: true }) })
+    const early = mine.some((m) => m.guess)
+    for (const m of mine) files.push({ what: named(m.address, it.z), address: `${m.address}?z=${it.z}`, kind: m.kind, size: m.size, bytes: m.bytes, ...(m.guess && { guess: true }), ...(early && { early }) })
     if (++done % 50 === 0) say(`Went through ${done} of ${t.cat.items.length} pictures and films`)
 
     /** The page zooms in until a picture has no more to give, so it has to know the size of the file that's here, not the original's. The shape stays exactly as it was: a file is whole dots, so its own can be a hair off. */
@@ -147,17 +148,26 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
 }
 
 /** Waits its turn before each film or large picture: while a file called "pause" sits in the folder, while the Mac is short on memory, or while it's busy. Other work makes that file, waits for the film in progress, and deletes it after.
- *  "resting" is there whenever it's waiting, so they can tell. It stops for good when the disk is nearly full: what's made is kept. */
+ *  "resting" is there whenever it's waiting, so they can tell. Whoever makes "pause" first has the turn: make it so that it fails if it's there already, wait for "resting", and delete it when done. It stops for good when the disk is nearly full: what's made is kept. */
 async function calm(out: string, say: (s: string) => void) {
   const resting = join(out, 'resting')
-  for (let told = ''; ;) {
+  for (let told = '', since = 0; ;) {
     const { bavail, bsize } = statfsSync(out)
     if (bavail * bsize < 25e9) throw new Error('Less than 25 GB is free on this Mac, so it stopped. Run it again when there is room, and it carries on.')
     const paused = existsSync(join(out, 'pause')), short = Number(execFileSync('sysctl', ['-n', 'kern.memorystatus_vm_pressure_level'], { encoding: 'utf8' })) > 1, busy = loadavg()[0] / cpus().length > 1.5
-    if (!paused && !short && !busy) { rmSync(resting, { force: true }); return }
-    const why = paused ? 'paused' : short ? 'the Mac is short on memory' : 'the Mac is busy'
+    if (paused) since = Date.now()
+    // When one turn ends, the next in line has a minute to take theirs.
+    const next = Date.now() - since < 60_000
+    if (!next && !short && !busy) {
+      rmSync(resting, { force: true })
+      // Someone may have taken the turn in that very moment, and they'd be waiting to see "resting".
+      if (!existsSync(join(out, 'pause'))) return
+      told = ''
+      continue
+    }
+    const why = next ? 'paused' : short ? 'the Mac is short on memory' : 'the Mac is busy'
     if (why !== told) { writeFileSync(resting, why); say(`Waiting: ${why} (${new Date().toLocaleTimeString()})`); told = why }
-    await new Promise((r) => setTimeout(r, paused ? 10_000 : 300_000))
+    await new Promise((r) => setTimeout(r, next ? 5_000 : 300_000))
   }
 }
 let turn: Promise<unknown> = Promise.resolve()

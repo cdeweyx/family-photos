@@ -75,17 +75,18 @@ const jobs: Record<string, () => Promise<void>> = {
     const p = await places(), dry = has('--dry-run'), ahead = has('--ahead'), first = !fake && has('--real'), live = join(p.out, 'live'), sentBefore = join(p.out, 'sent.json')
     if (!fake && !dry && !first && !ahead && !existsSync(live)) stop("This would put the family's real pictures online for the first time. If that's a yes, run ./publish --real. To see what would go up, run ./publish --dry-run.")
     if (!dry) fileKey(true)
-    const s = await make(p, { dry, say })
+    // Sending ahead makes nothing, so it can run beside ./publish convert. It sends what's finished, and the next run sends the rest.
+    const s = await make(p, { dry: dry || ahead, say, ...(ahead && { dist: join(root, 'web/public') }) })
     table(s)
     if (dry) return console.log('Nothing was sent.')
     const name = await namer(fileKey()), files = await Promise.all(s.files.map(async (f) => ({ name: await name(f.what), size: f.size, bytes: f.bytes }))), to = await store(), pointer = await name(NOW)
     const before: string[] = existsSync(sentBefore) ? JSON.parse(readFileSync(sentBefore, 'utf8')) : []
     writeFileSync(sentBefore, JSON.stringify([...new Set([...before, ...files.map((f) => f.name), pointer])]))
     // Ahead of time, only pictures and films go. Without the list and the pointer they're nothing but locked files with scrambled names.
-    const r = await send(to, ahead ? files.filter((_, i) => !s.files[i].what.startsWith('page/')) : files, say)
+    const r = await send(to, ahead ? files.filter((_, i) => !s.files[i].what.startsWith('page/') && !s.files[i].early) : files, say)
     if (!quiet) process.stdout.write('\r\x1b[K')
     console.log(`Sent ${r.sent.toLocaleString()} files, ${mb(r.bytes)}.`)
-    if (ahead) return console.log("The site hasn't changed. Nobody can see any of it, signed in or not.")
+    if (ahead) return console.log(`${s.files.filter((f) => f.early).length.toLocaleString()} files are waiting for a film or a large picture that isn't made yet. The site hasn't changed. Nobody can see any of it, signed in or not.`)
     await to.put(pointer, Buffer.from(s.release))
     // The real password, file key and sign-in key go in together, so there's no moment with one and not the others.
     if (first) { secrets({ PASSWORD: password(), FILE_KEY: fileKey(), SESSION_KEY: randomBytes(32).toString('hex') }); writeFileSync(live, '') }

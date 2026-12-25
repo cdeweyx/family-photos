@@ -145,6 +145,9 @@ describe('what goes up', () => {
     const out = join(root, 'dry'); cpSync(join(p.out), out, { recursive: true, filter: () => false }); execFileSync('mkdir', ['-p', out])
     const s = await make({ ...p, out }, { dist, dry: true })
     expect(s.files.filter((f) => f.guess).length).toBeGreaterThan(5)
+    // A name made from a guess would change later, so nothing of that picture goes ahead of the rest.
+    const early = new Set(s.files.filter((f) => f.guess).map((f) => f.address.split('?z=')[1]))
+    expect(s.files.filter((f) => f.address.includes('?z=')).every((f) => !!f.early === early.has(f.address.split('?z=')[1]))).toBe(true)
     expect(readdirSync(out)).toEqual([])
   }, 30_000)
 })
