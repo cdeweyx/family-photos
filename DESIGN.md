@@ -113,7 +113,15 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **The hand moves air.** Prints near the pointer open out and face you, and a quick move carries them a little.
 - **One swipe turns one picture,** however hard it was.
 - **Opening a picture:** a spring of 0.46 to 1.1 s, depending on how much bigger it gets. Escape goes back to the same place.
-- **Play:** a slow push in on each picture, under 5% in all. The one place that's dark, and it fades in and out over most of a second. A new year begins with the front of its album rising over everything, then lifting away. No titles and no dates. What's said in a film is written under it, since old tape is hard to hear. A swear in those words is nearly always the computer mishearing, so that line is left out. A picture marked weak never stops here.
+- **Play is an album, played** (`web/src/river/reel.ts`). The one in the middle comes off the ledge, the lights go down behind it, it opens, and its first picture comes up off the page to fill the screen. It goes through that album in order, photos and films together, then shuts, and the next one slides in and opens. What's in it is 4 to 20 pictures: the ones chosen by eye, or the best of what's there (`stops.ts`). A picture marked weak never stops here.
+  - *Two moves, two kinds of control.* An arrow at either side is one picture. The small ledge along the bottom is every album, with its name under it, and the one that's playing stands taller with a line that fills. Never put an arrow on a year or a year on an arrow. While an album is in the middle, the arrows go: there's no picture for them to mean.
+  - *Nothing covers the picture.* When the controls come, it steps back to make room for them. They come when the mouse moves or on a tap, leave after 2.6 s, and stay while it's paused.
+  - *It's all springs* (`at`, `open`, `p`, `out`), so any press in the middle of a move only gives them somewhere else to go. Three quick presses are three albums on, and it doesn't stop at the ones between.
+  - *The cover's own print goes round with the cover.* The picture that comes up is the one on the page behind it, and it stays there until the cover is out of its way.
+  - *Leaving* puts back the album you were watching, not the one you began with. From an open page or picture, it goes back to that page.
+  - A photo has 5.4 s and a slow push in, under 5% in all. A film has 9 to 20, and stops where nobody's in the middle of a word. Its sound comes up over 0.7 s and leaves over 0.35 s. What's said in it is written under it, since old tape is hard to hear, and a swear in those words is left out, since it's nearly always the computer mishearing.
+  - No titles, dates or counts over a picture. It's the one place that's dark.
+  - With reduced motion nothing travels: it goes dark for a moment, and there's the next picture.
 - **At rest** the columns turn very slowly, and stop after 45 seconds with nobody there. With reduced motion nothing drifts, and a move is a 0.3 s fade.
 
 ## Sound
@@ -124,4 +132,4 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 
 ## Checking it
 
-`scripts/motion.mjs` replays a hand and logs every frame. `scripts/perf.mjs` holds loading, late frames, memory and rest to limits, on a laptop or a phone. `scripts/sound.mjs` records what's really played. `scripts/walk.mjs` goes through everything by keyboard. `scripts/webkit.mjs` runs the main paths in Safari's engine.
+`scripts/motion.mjs` replays a hand and logs every frame. `scripts/perf.mjs` holds loading, late frames, memory and rest to limits, on a laptop or a phone. `scripts/sound.mjs` records what's really played. `scripts/walk.mjs` goes through everything by keyboard. `scripts/play.mjs` does everything Play does, by mouse, trackpad, finger and keys. `scripts/webkit.mjs` runs the main paths in Safari's engine.

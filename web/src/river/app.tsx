@@ -13,10 +13,11 @@ import { One, toggleMute, togglePlay } from './one.tsx'
 import { WAYS, books, current, everythingBack, widen } from './views.ts'
 import { Dock, choosing, seek, up, useGlass } from './dock.tsx'
 import { Show } from './show.tsx'
-import { next, pause, play, show, stop as stopShow } from './play.ts'
+import { end, leave, pause, play, show, step, turn } from './play.ts'
 import { listenIn } from './said.ts'
+import { asked as stillIn } from '../core/shut.ts'
 import { address, follow, listenBack } from './back.ts'
-import { by, cat as shown, center, chrome, full, level, live, muted, narrowed, open, playing, ready, tell, toast } from './store.ts'
+import { by, cat as shown, center, chrome, full, HOSTED, level, live, muted, narrowed, open, playing, ready, tell, toast } from './store.ts'
 import * as Icon from './icons.tsx'
 
 const failed = signal(false)
@@ -35,7 +36,7 @@ export function App() {
     let space: Space
     try { space = new Space(canvas.current!, cat, { small, reduced: reduced.matches }) } catch { return void (failed.value = true) }
     // The graphics card was taken away (a long sleep, another app). Coming back, the page opens again on the same picture.
-    canvas.current!.addEventListener('webglcontextlost', (e) => { e.preventDefault(); space.lost = true })
+    canvas.current!.addEventListener('webglcontextlost', (e) => { e.preventDefault(); end(); space.lost = true })
     canvas.current!.addEventListener('webglcontextrestored', () => location.reload())
     live.space = space
     space.head = 22
@@ -75,6 +76,9 @@ export function App() {
       shelf.place(f, space)
       lab.draw(f, space)
       strip.current?.draw(f)
+      // What's written over the room goes dark with it.
+      const lit = space.reel ? String(1 - Math.min(1, space.reel.dark * 1.6)) : ''
+      if (labels.current!.style.opacity !== lit) labels.current!.style.opacity = lit
       const [left, right] = space.more
       edges.current?.classList.toggle('left', left)
       edges.current?.classList.toggle('right', right)
@@ -91,7 +95,7 @@ export function App() {
       if (!el) return
       muted.value = space.muted
       el.onplay = () => (playing.value = true)
-      el.onerror = () => { if (live.space?.video !== el) return; playing.value = false; tell("This film won't play. Its file may have moved, or be waiting in iCloud.") }
+      el.onerror = () => { if (live.space?.video !== el) return; playing.value = false; void stillIn(); tell(HOSTED.value ? "This film won't play right now. Try it again in a minute." : "This film won't play. Its file may have moved, or be waiting in iCloud.") }
       el.onpause = () => (playing.value = false)
     }
     space.onPlaying = (on) => (playing.value = on)
@@ -100,7 +104,6 @@ export function App() {
     space.onTapOpen = () => { if (space.video) togglePlay(); else full.value = !full.value }
     words.current = lab
     space.onInput = () => {
-      stopShow()
       rest(false)
     }
     addEventListener('pointerdown', () => { if (chrome.value) rest(true) }, { capture: true, passive: true })
@@ -116,7 +119,7 @@ export function App() {
     space.show(books(cat, 'year'), { z: 0, instant: true })
     if (space.groupOf[asked] >= 0) space.cut(asked)
     else if (location.hash) address(-1)
-    listenBack(stepOut, (id) => { const i = space.items.findIndex((it) => it.id === id); if (i < 0 || space.groupOf[i] < 0) return false; stopShow(); space.cut(i); return true })
+    listenBack(stepOut, (id) => { const i = space.items.findIndex((it) => it.id === id); if (i < 0 || space.groupOf[i] < 0) return false; end(); space.cut(i); return true })
     listen(stage.current!, space, { onKey: keys })
     const stop = effect(() => { space.chrome.to = chrome.value && !full.value ? 1 : 0; space.glass.alone = full.value; space.wake() })
     ready.value = true
@@ -131,12 +134,13 @@ export function App() {
   // A saved change can move pictures, so the space starts over with the new order and stays where it was.
   useEffect(() => {
     const s = live.space
-    if (!s || s.cat === cat) return
+    // While it plays, the room behind waits.
+    if (!s || s.cat === cat || show.value) return
     const id = s.items[s.open >= 0 ? s.open : s.centerItem()]?.id
     const groups = current(cat)
     words.current?.clear()
     s.replace(cat, groups, Math.max(0, cat.items.findIndex((i) => i.id === id)))
-  }, [cat])
+  }, [cat, !show.value])
 
   const o = open.value
   const i = o >= 0 ? cat.items[o] : null
@@ -144,18 +148,19 @@ export function App() {
   if (failed.value) return <p class="broken">This browser can't draw the pictures. Try the latest Safari or Chrome.</p>
   return (
     <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full'].filter(Boolean).join(' ')}>
-      <div class="stage" ref={stage} role="application" tabIndex={0} aria-label="The timeline. Arrow keys move through time, up and down move closer and farther, Escape goes back out.">
+      <div class="stage" ref={stage} inert={!!show.value} role="application" tabIndex={0} aria-label="The timeline. Arrow keys move through time, up and down move closer and farther, Escape goes back out.">
         <canvas ref={canvas} style={{ visibility: 'hidden' }} />
         <div class="labels" ref={labels} aria-hidden="true" />
       </div>
-      <div class="top">
+      <div class="top" inert={!!show.value}>
         <Name onClick={() => goHome(cat)} />
         <WayBack />
+        {HOSTED.value && level.value < 0.5 && !up.value && <form class="sign-out" method="post" action="/"><input type="hidden" name="out" value="1" /><button>Sign Out</button></form>}
       </div>
       <Dock cat={cat} />
       {full.value && o >= 0 && <Shut />}
       <One cat={cat} />
-      <div class="edges" ref={edges} inert={level.value < 1 || level.value > 3}>
+      <div class="edges" ref={edges} inert={level.value < 1 || level.value > 3 || !!show.value}>
         <button class="earlier" aria-label="Earlier" onClick={() => live.space!.page(-1)}><Icon.Left /></button>
         <button class="later" aria-label="Later" onClick={() => live.space!.page(1)}><Icon.Right /></button>
       </div>
@@ -195,7 +200,7 @@ function goHome(cat: Catalog) {
 /** One step out from wherever this is: Escape, and the browser's Back. False when there's nowhere further out. */
 function stepOut(): boolean {
   const s = live.space!
-  if (show.value) stopShow(true)
+  if (show.value) leave()
   else if (full.value && s.z.to < 4.2) { full.value = false; chrome.value = true }
   else if (up.value) s.settle()
   else if (s.z.to >= 0.5) { s.back(); s.onInput() }
@@ -210,13 +215,15 @@ function keys(e: KeyboardEvent): boolean {
   if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !e.metaKey)) { seek(); return true }
   if (e.metaKey || e.ctrlKey || e.altKey) return false
   if (show.value) {
-    if (e.key === ' ') pause()
-    else if (e.key === 'ArrowRight') next(1)
-    else if (e.key === 'ArrowLeft') next(-1)
+    if (e.key === ' ') { if ((e.target as Element).closest?.('.show button')) return false; pause() }
+    else if (e.key === 'ArrowRight') step(1)
+    else if (e.key === 'ArrowLeft') step(-1)
+    else if (e.key === 'ArrowDown' || e.key === 'PageDown') turn(1)
+    else if (e.key === 'ArrowUp' || e.key === 'PageUp') turn(-1)
     else if (e.key === 'm') toggleMute()
-    else if (e.key === 'p') stopShow(true)
-    else if (e.key === 'Escape') stepOut()
-    else return false
+    else if (e.key === 'p' || e.key === 'Escape') leave()
+    // Everything behind it is out of reach until it's over.
+    else return e.key !== 'Tab' && !(e.key === 'Enter' && (e.target as Element).closest?.('.show button'))
     return true
   }
   if (e.key === 'p') { play(); return true }
