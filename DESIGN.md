@@ -14,7 +14,7 @@
 **The loud thing.** The pictures. Nothing the interface draws competes with them.
 
 **Mark.** The spine of an album: navy cloth, two gilt bands, the family's name stamped in gold. The family's own drawing lives in the library (`docs/library.md`), never in the repo. Without one, the name is set in Goudy.
-**Voice.** Warm, short, and rare. Title Case for anything you press or choose ("Year", "All Years") and for the names of albums ("On Stage"). The search box is the one exception: "Look for anything". Sentence case for anything it tells you. Never "assets", "media", "content", "library" or "archive" on a button.
+**Voice.** Warm, short, and rare. Title Case for anything you press or choose ("Year", "All Years", "Search") and for the names of albums ("On Stage"). Sentence case for anything it tells you. Never "assets", "media", "content", "library" or "archive" on a button.
 
 **Motion principles.** The hand leads (a move starts within two frames and can be caught at any point). Things keep their identity (the one rule). The room stays put: pictures move, and the wall behind them doesn't change.
 
@@ -36,7 +36,7 @@ Ten cloths, in `web/src/core/look.ts`: claret, straw, navy, chalk, bottle green,
 
 ## Type
 
-- **Goudy** (Sorts Mill Goudy) for the name, titles, covers and every choice made in words.
+- **Goudy** (Sorts Mill Goudy) for the name, titles, covers and every choice made in words, and for all the words in the bar on the ledge, the search box and what's typed in it included.
 - **Hanken Grotesk** for what you read or press, 15px and up.
 - **Five sizes, `--f1` to `--f5`, set once in `web/src/river/style.css`.** Nothing sets a size of its own. All five step down together on a phone and up on a very wide screen.
 
