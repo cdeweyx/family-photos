@@ -1,5 +1,5 @@
 // Fetches and decodes pictures off the main thread, already sized and turned for the graphics card.
-export interface Job { n: number; url: string; w: number; h: number; mips: number; rot: number; fit: 'stretch' | 'none' }
+export interface Job { n: number; url: string; w: number; h: number; mips: number; rot: number; fit: 'stretch' | 'none'; /** With `none`: no longer than this on its long side. */ most?: number }
 export interface Pixels { data: Uint8Array; width: number; height: number }
 const dead = new Set<number>()
 const plain = (b: ImageBitmap): Pixels => {
@@ -11,7 +11,7 @@ const plain = (b: ImageBitmap): Pixels => {
 }
 self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
   if ('cancel' in e.data) return void dead.add(e.data.cancel)
-  const { n, url, w, h, mips, rot, fit } = e.data
+  const { n, url, w, h, mips, rot, fit, most = Infinity } = e.data
   try {
     const res = await fetch(url)
     if (!res.ok) throw new Error(String(res.status))
@@ -29,6 +29,8 @@ self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
       src = c.transferToImageBitmap()
     }
     // Plain pixels, not bitmaps: they can go to the graphics card a strip at a time, and Safari takes them far faster.
+    const long = Math.max(src.width, src.height)
+    if (fit === 'none' && long > most) { const whole = src; src = await createImageBitmap(whole, { resizeWidth: Math.round((whole.width * most) / long), resizeHeight: Math.round((whole.height * most) / long), resizeQuality: 'high' }); whole.close() }
     if (fit === 'none') { const one = plain(src); return self.postMessage({ n, levels: [one] }, { transfer: [one.data.buffer] }) }
     const levels: ImageBitmap[] = []
     let from = src

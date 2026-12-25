@@ -131,7 +131,7 @@ export class Space {
   speed = 0
   private last = 0
   private backs: { z: number; i: number; sx: number }[] = []
-  private full: { i: number; now: Solo | null; before: Solo | null; since: number; job: number; asked: boolean } = { i: -1, now: null, before: null, since: 0, job: 0, asked: false }
+  private full: { i: number; now: Solo | null; before: Solo | null; since: number; job: number; asked: boolean; /** Smaller than its file, since this screen can't show more of it yet. */ less?: boolean } = { i: -1, now: null, before: null, since: 0, job: 0, asked: false }
   video: HTMLVideoElement | null = null
   private videoFor = -1
   private videoTex: Solo | null = null
@@ -672,6 +672,8 @@ export class Space {
     }
   }
 
+  /** Something's on its way somewhere. */
+  get busy() { return this.zooming || this.pinching || !!this.next || this.morph < 1 || Math.abs(this.air.x - this.air.to) > 0.002 }
   /** The books are shut, or not all the way open yet. */
   get home() { return this.z.x < 1 }
   /** The picture at a point, or the closest one. */
@@ -1620,8 +1622,11 @@ export class Space {
       if (i >= 0 && this.items[i].k === 'p') {
         const it = this.items[i]
         const mine = this.full
-        mine.job = gpu.tex.dec.get({ url: mediaUrl(it, 'l'), w: 0, h: 0, mips: 1, rot: it.rot ?? 0, fit: 'none' }, (b) => {
+        // As much of it as this screen can show, with some room to go closer. A whole one is up to 80 MB on the graphics card.
+        const most = Math.round(Math.max(this.W, this.H) * gpu.dpr * 1.25)
+        mine.job = gpu.tex.dec.get({ url: mediaUrl(it, 'l'), w: 0, h: 0, mips: 1, rot: it.rot ?? 0, fit: 'none', most }, (b) => {
           mine.job = 0
+          mine.less = !!b && Math.max(b[0].width, b[0].height) === most
           if (b && this.full === mine) gpu.picture(b[0], (s) => {
             if (this.full !== mine) return gpu.drop(s)
             mine.now = s
@@ -1632,6 +1637,15 @@ export class Space {
           this.wake()
         })
       }
+    }
+    // Closer than that, all of it.
+    if (full.i === i && full.now && full.less && this.cur[i * 4 + 2] * gpu.dpr > full.now.w) {
+      full.less = false
+      full.job = gpu.tex.dec.get({ url: mediaUrl(this.items[i], 'l'), w: 0, h: 0, mips: 1, rot: this.items[i].rot ?? 0, fit: 'none' }, (b) => {
+        full.job = 0
+        if (b && this.full === full) gpu.picture(b[0], (s) => { if (this.full !== full) return gpu.drop(s); gpu.drop(full.now); full.now = s; this.wake() })
+        this.wake()
+      })
     }
     // Video: one real player, for the open scene only.
     const wantsVideo = near && i >= 0 && this.items[i].k === 's' ? i : -1
