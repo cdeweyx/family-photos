@@ -9,6 +9,7 @@ import { applyEdits, spanOf } from '../shared/apply.ts'
 import { buildIndex, find, says } from '../web/src/river/find.ts'
 import { HOLD, cuts, endOf, lamp, opensAt, startOf, stopsOf } from '../web/src/river/stops.ts'
 import { bend, meant, Spring } from '../web/src/core/spring.ts'
+import { among, swell } from '../web/src/river/swell.ts'
 import { say, tapeName } from '../web/src/core/time.ts'
 
 const item = (n: number, d: string, extra: Partial<Item> = {}): Item => {
@@ -347,6 +348,38 @@ describe('the tabs along the bottom', () => {
     expect(bend(-5, own, drawn)).toBe(-5)
     expect(bend(120, own, drawn)).toBe(120)
     expect(bend(5, [], [])).toBe(5)
+  })
+  // Seventeen tabs 18 wide, 3 apart, as on a phone.
+  const row = Array.from({ length: 17 }, (_, n) => [16 + n * 21, 34 + n * 21]).flat()
+  it('grow under a thumb, which stays on the same tab', () => {
+    for (let k = 1; k < 16; k++) {
+      const x = 25 + k * 21, { spans, near } = swell(row, x, k + 0.5)
+      expect(spans[k * 2 + 1] - spans[k * 2]).toBeGreaterThan(k > 3 && k < 13 ? 44 : 32)
+      expect(meant(x, spans, -1)).toBe(k)
+      expect(near.indexOf(Math.max(...near))).toBe(k)
+    }
+  })
+  it('all stay in sight, in order, inside the same row', () => {
+    for (let x = 0; x <= 390; x++) {
+      const { spans } = swell(row, x, among(row, x))
+      expect(spans[0]).toBeCloseTo(row[0])
+      expect(spans[33]).toBeCloseTo(row[33])
+      for (let n = 0; n < 17; n++) expect(spans[n * 2 + 1] - spans[n * 2]).toBeGreaterThan(6)
+      for (let n = 1; n < 17; n++) expect(spans[n * 2] - spans[n * 2 - 1]).toBeCloseTo(3)
+    }
+  })
+  it('follow a slow slide without a jump', () => {
+    let was = swell(row, 16, 0).spans
+    for (let x = 16.25; x <= 370; x += 0.25) {
+      const { spans } = swell(row, x, among(row, x))
+      expect(Math.max(...spans.map((v, n) => Math.abs(v - was[n])))).toBeLessThan(1.5)
+      was = spans
+    }
+  })
+  it('and tabs with room already only make way', () => {
+    const wide = [16, 100, 104, 190, 194, 374]
+    swell(wide, 60, among(wide, 60)).spans.forEach((v, n) => expect(v).toBeCloseTo(wide[n]))
+    expect(swell([], 5, 0).spans).toEqual([])
   })
 })
 
