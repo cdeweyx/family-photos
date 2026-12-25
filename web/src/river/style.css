@@ -56,6 +56,14 @@ ul { list-style: none; }
 .label.gap b { font: 400 var(--f2)/1.06 var(--serif); overflow: visible; }
 .label.gap.tight { white-space: normal; }
 
+/* An iPhone, where the room goes on behind Safari's own bar (core/under.ts). Nothing fixed may be as wide as the window and touch its bottom edge, or Safari lays a flat color over the strip. */
+html.long { height: auto; overflow: visible; }
+.long body { position: relative; height: calc(100dvh + var(--sink)); overflow: visible; background: none; }
+.long #app { height: 100%; overflow: visible; background: none; }
+.long .stage { position: absolute; inset: 0 0 auto; height: calc(100dvh + var(--sink)); }
+.long.pinned .stage { position: fixed; }
+.long:has(.showing) { background: #07090d; }
+
 /* ---- The name, and the way back ---- */
 /* Drawn glass (glass.ts) sits behind the pieces marked below. These are only the words and icons on it, and where it goes. */
 .headline { position: fixed; z-index: 3; left: 40px; top: 24px; font: 400 var(--f1)/1.02 var(--serif); letter-spacing: -0.018em; transition: opacity 0.4s; animation: come 0.6s var(--out) both; }
@@ -263,6 +271,9 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
   .show-out { top: 12px; } .show-keys { bottom: 14px; } .little { bottom: 6px; height: 72px; } .little .mini { width: 24px !important; } .little .here .mini { width: 30px !important; } .show.near .show-said { translate: -50% -62px; }
 }
 @media (min-width: 700px) and (max-width: 860px) and (min-height: 500px) { .top { padding: 14px 40px 0; } }
+/* These were fixed to the whole window, or to its foot. */
+.long :is(.marbles, .show) { position: absolute; inset: 0 0 auto; height: 100dvh; }
+.long .strip { position: absolute; bottom: auto; top: calc(100dvh - 64px); }
 @media (prefers-reduced-transparency: reduce) { :root { --glass: #fff; } .show-out, .pic, .show-keys { background: var(--navy); backdrop-filter: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.12s !important; }

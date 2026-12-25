@@ -15,6 +15,7 @@ import { cuts, lamp, opensAt } from './stops.ts'
 import type { Lent, Reel } from './reel.ts'
 import { rnd } from './air.ts'
 import { type Held, letGo } from '../core/textures.ts'
+import { IPHONE } from '../core/under.ts'
 
 export const PHOTO = 4
 // One room, the same pale wall however close you are. It goes a shade deeper behind an open picture. Only Play turns the lights off (reel.ts).
@@ -94,7 +95,9 @@ export class Space {
   hover = -1
   open = -1
   W = 0
+  /** All of the room that's drawn, and the part of it that's in the window. */
   H = 0
+  R = 0
   top = 84
   bottom = 104
   cur: Float32Array
@@ -303,26 +306,28 @@ export class Space {
 
   // ---- layout ----
 
-  size(w: number, h: number, dpr: number) {
+  /** `sink` is how much of the room is drawn below the window, behind an iPhone's own bar (core/under.ts). */
+  size(w: number, h: number, dpr: number, sink = 0) {
     const i = this.centerItem()
     this.W = w
-    this.H = h
+    this.R = h
+    this.H = h + sink
     this.top = w < 700 ? 112 : h < 500 ? 62 : 84
     this.bottom = w < 700 ? 92 : h < 500 ? 52 : 104
-    this.gpu.resize(w, h, dpr)
+    this.gpu.resize(w, this.H, dpr)
     if (this.groups.length) {
       this.layout()
       this.jumpTo(i)
     }
     this.wake()
   }
-  get stageH() { return this.H - this.top - this.bottom }
+  get stageH() { return this.R - this.top - this.bottom }
   get midY() { return this.top + this.stageH / 2 }
 
   private layout() {
     // An open picture hangs in the middle, clear of what's over it, under it and at its sides.
     const phone = this.W < 700, low = !phone && this.H < 500, over = phone ? 78 : low ? 60 : 96, under = phone ? 96 : low ? 14 : 100, side = phone ? 18 : this.W < 1000 ? 84 : 112
-    const fullH = this.H - over - under
+    const fullH = this.R - over - under
     const s = { head: this.head, w: this.W, h: this.stageH, pad: phone ? 16 : 40, film: low ? 62 : 0, fullW: this.W - side * 2, fullH, top: over + fullH / 2 - this.midY }
     this.layouts = layAll(this.items, this.groups, s)
     this.stripL = thread(this.items, this.groups, s)
@@ -565,7 +570,7 @@ export class Space {
   private rects(l: number) { return l === PHOTO ? this.photo : this.layouts[l].rect }
   /** The open picture's place: on the wall, or as big as the screen. */
   private expose() {
-    const alone = this.fill.x, base = this.layouts[PHOTO].rect, { photo, W, H } = this
+    const alone = this.fill.x, base = this.layouts[PHOTO].rect, { photo, W, R: H } = this
     const pad = W < 700 ? 0 : 22, mid = H / 2 - this.midY
     for (const j of this.order) {
       const o = j * 4, w = base[o + 2], h = base[o + 3]
@@ -579,7 +584,7 @@ export class Space {
   /** How wide a picture is once it has the whole room. */
   widthAlone(i: number) {
     const b = this.layouts[PHOTO].rect, w = b[i * 4 + 2], h = b[i * 4 + 3], pad = this.W < 700 ? 0 : 22
-    return w * Math.max(1, Math.min((this.H - pad * 2) / h, (this.W - pad * 2) / w))
+    return w * Math.max(1, Math.min((this.R - pad * 2) / h, (this.W - pad * 2) / w))
   }
   /** Works out every tile's place for this instant. */
   place() {
@@ -874,8 +879,8 @@ export class Space {
     const cx = this.sx.x - this.pin.lx * w
     const py = r[i * 4 + 1] + this.pin.ly * r[i * 4 + 3]
     const cy = this.midY + py + this.offY.x - this.pin.ly * h
-    const mx = Math.max(0, (w - this.W) / 2), my = Math.max(0, (h - this.H) / 2)
-    const tx = clamp(cx, this.W / 2 - mx, this.W / 2 + mx), ty = clamp(cy, this.H / 2 - my, this.H / 2 + my)
+    const mx = Math.max(0, (w - this.W) / 2), my = Math.max(0, (h - this.R) / 2)
+    const tx = clamp(cx, this.W / 2 - mx, this.W / 2 + mx), ty = clamp(cy, this.R / 2 - my, this.R / 2 + my)
     return [tx - cx, ty - cy]
   }
 
@@ -1372,7 +1377,7 @@ export class Space {
             x = lerp(x, seen[o], e); y = lerp(y, seen[o + 1], e)
             for (let q = 0; q < EXTRA; q++) extra[e6 + q] *= 1 - e
           }
-          y = lerp(y, clamp(y, this.top + h / 2 - 20, H - 24 - h / 2 + 10), e)
+          y = lerp(y, clamp(y, this.top + h / 2 - 20, this.R - 24 - h / 2 + 10), e)
           x = lerp(x, clamp(x, w / 2 + 12, W - w / 2 - 12), e)
           this.fading = true
         }
@@ -1542,8 +1547,9 @@ export class Space {
   private get near() { return smooth(PHOTO - 0.9, PHOTO - 0.05, this.z.x) }
   /** The wall follows that in its own time, so a move that skips the way there never makes it jump. */
   private deep = 0
+  /** On an iPhone it never deepens: what's behind the clock and Safari's bar is one color, and this meets it. */
   private shade(): [number, number, number] {
-    const n = this.deep, f = (k: number) => lerp(WALL[k], DEEP[k], n)
+    const n = IPHONE ? 0 : this.deep, f = (k: number) => lerp(WALL[k], DEEP[k], n)
     return [f(0), f(1), f(2)]
   }
   /** The white paper a picture is printed on. */
@@ -1840,7 +1846,7 @@ export class Space {
       z, center, hover: this.hover, labels, open, settled: !this.zooming && this.morph >= 1 && Math.abs(this.cam.v) < 5,
       window: [toStrip(vis[0]), toStrip(vis[1])] as [number, number],
       openRect: [cur[c], cur[c + 1], cur[c + 2], cur[c + 3]],
-      strip: [this.stripX0(), H - 58, this.stripW(), 36],
+      strip: [this.stripX0(), this.R - 58, this.stripW(), 36],
       scrubbing: this.scrubbing, speed: this.camSpeed, line: v,
     }
   }

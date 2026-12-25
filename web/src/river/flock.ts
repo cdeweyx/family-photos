@@ -190,7 +190,7 @@ export class Flock {
         }
       } else {
         adrift(o, i, W, H)
-        x = W / 2 + o[0]; y = H * 0.5 + o[1]; w = o[3] * g; hh = o[3] / g; d = o[2]; rx = o[4]; ry = o[5]; rz = o[6]
+        x = W / 2 + o[0]; y = s.R * 0.5 + o[1]; w = o[3] * g; hh = o[3] / g; d = o[2]; rx = o[4]; ry = o[5]; rz = o[6]
         haze = 0.5; soft = 0.3
         alpha[i] = 1 - smooth(0.15, 0.7, u)
       }
@@ -208,7 +208,7 @@ export class Flock {
       if (up > 0) {
         inTheAir(o, i, this.rank[i], t, W, H, this.spin)
         const arc = Math.sin(Math.PI * up), way = rnd(i, 12) - 0.5
-        const ax = W / 2 + o[0], ay = H * 0.49 + o[1]
+        const ax = W / 2 + o[0], ay = s.R * 0.49 + o[1]
         x = lerp(x, ax, up) + arc * way * W * 0.16
         y = lerp(y, ay, up) - arc * H * (0.05 + 0.07 * rnd(i, 13))
         w = lerp(w, o[3] * g, up); hh = lerp(hh, o[3] / g, up)
@@ -220,7 +220,7 @@ export class Flock {
         const seat = this.seat ? this.seat[i] : 0, want = this.seat ? (seat ? 1 : -1) : 0, gl = (this.glow[i] += (want - this.glow[i]) * (1 - Math.exp(-dt * (4 + 4 * rnd(i, 24)))))
         const go = (this.gone[i] += ((seat ? fits : 0) - this.gone[i]) * give), S = this.spot
         if (seat && fits > 0) {
-          const far = Math.sqrt(hollow * hollow + (1 - hollow * hollow) * ((seat - 0.5) / many)), out = (far - hollow) / (1 - hollow), a = seat * 2.399963 + t * 0.03, X = W / 2 + Math.cos(a) * lerp(ix, ox, out), Y = H * 0.44 + Math.sin(a) * lerp(iy, oy, out), e = go < 0.1 ? 1 : give
+          const far = Math.sqrt(hollow * hollow + (1 - hollow * hollow) * ((seat - 0.5) / many)), out = (far - hollow) / (1 - hollow), a = seat * 2.399963 + t * 0.03, X = W / 2 + Math.cos(a) * lerp(ix, ox, out), Y = s.R * 0.44 + Math.sin(a) * lerp(iy, oy, out), e = go < 0.1 ? 1 : give
           S[i * 2] += (X - S[i * 2]) * e; S[i * 2 + 1] += (Y - S[i * 2 + 1]) * e
         }
         if (gl > 0) { d += gl * up * (150 + 200 * rnd(i, 25)); w *= 1 + 0.34 * gl * up; hh *= 1 + 0.34 * gl * up; haze *= 1 - gl; ry *= 1 - 0.7 * gl }

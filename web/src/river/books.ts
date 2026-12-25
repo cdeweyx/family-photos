@@ -2,6 +2,7 @@
 // Shut or open, near or far, they're all drawn here, so a cover never changes into something else on the way.
 import { clamp, lerp, smooth } from '../core/spring.ts'
 import { clothOf, rgb } from '../core/look.ts'
+import { IPHONE } from '../core/under.ts'
 import { program } from './gpu.ts'
 import { EYE } from './air.ts'
 import type { Box } from './layout.ts'
@@ -39,7 +40,7 @@ void main() {
   // Cloth round the spine: it turns away from the light.
   if (kind == 4) k.rgb *= 0.50 + 0.42 * smoothstep(-0.1, 1.0, at.x) + 0.16 * exp(-pow((at.x - 0.72) * 4.5, 2.0));
   // The ledge.
-  if (kind == 6) { k.a *= smoothstep(0.0, 0.1, at.y); k.rgb *= mix(vec3(1.0), vec3(0.885, 0.905, 0.925), smoothstep(0.1, 0.95, at.y)); }
+  if (kind == 6) { k.a *= smoothstep(0.0, 0.1, at.y); k.rgb *= mix(vec3(1.0), ${IPHONE ? 'vec3(0.944, 0.952, 0.960), smoothstep(0.02, 0.4, at.y)' : 'vec3(0.885, 0.905, 0.925), smoothstep(0.1, 0.95, at.y)'}); }
   // Satin ribbon, with its end cut on the slant.
   if (kind == 7) {
     float end = at.y, cut = 1.0 - 0.55 * at.x, w = max(fwidth(end), 1e-4);
@@ -150,7 +151,7 @@ float hash(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.545
 void main() {
   vec2 d = (p - vec2(0.5, 0.62)) * vec2(mood.y, 1.0);
   float glow = exp(-dot(d, d) * 2.6);
-  vec3 lit = ground + vec3(0.05, 0.045, 0.04) * (glow * 1.5 - 0.5) * mood.x;
+  vec3 lit = ground + vec3(0.05, 0.045, 0.04) * (glow * 1.5 - 0.5) * mood.x${IPHONE ? ' * smoothstep(0.0, 0.12, 1.0 - p.y) * smoothstep(0.0, 0.3, p.y)' : ''};
   o = vec4(lit + (hash(gl_FragCoord.xy) - 0.5) / 200.0, 1.0);
 }`
 const LAY_FS = `#version 300 es
