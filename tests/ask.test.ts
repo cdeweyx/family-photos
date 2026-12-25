@@ -113,7 +113,7 @@ describe('in the page', () => {
 
 describe('the small text model', () => {
   it('splits words the way it was taught', () => {
-    expect(split("Dad's birthday-cake!")).toEqual(['dad', 'birthday', 'cake'])
+    expect(split("Dad's paper-boat!")).toEqual(['dad', 'paper', 'boat'])
     // A word it doesn't know, in the pieces it does. One that carries on a word has a 0 in front.
     const rows = new Map(['bird', '0house', '0s', 'a'].map((t, i) => [t, i + 1]))
     expect(pieces(['birdhouses', 'a', '?'], rows, 24)).toEqual([1, 2, 3, 4])
