@@ -197,6 +197,15 @@ export class Pool {
   }
 }
 
+/** What's being held decides how much of the graphics card it may use. A phone or tablet closes a page that takes too much, and shows fewer pictures at once. */
+export type Held = 'phone' | 'tablet' | 'desk'
+/** How many of each size are kept: 36 small ones to a layer, one large one, one strip of film. No picture is wider than a phone's screen, so its large ones are smaller too. */
+const KEEP = {
+  phone: { mid: 4, large: 9, cell: 1024, flip: 8 },
+  tablet: { mid: 6, large: 12, cell: 1280, flip: 12 },
+  desk: { mid: 14, large: 30, cell: 1280, flip: 48 },
+}
+
 /** Every size of picture the space needs, from a 64 px cell that's always there to a 1280 px one. */
 export class Textures {
   micro: WebGLTexture
@@ -206,7 +215,8 @@ export class Textures {
   readonly dec = new Decoder()
   readonly can = new Allowance()
   microReady: Promise<void>
-  constructor(gl: WebGL2RenderingContext, cat: Catalog, small = false) {
+  constructor(gl: WebGL2RenderingContext, cat: Catalog, held: Held = 'desk') {
+    const keep = KEEP[held]
     const { page, pages, stamp, cell } = cat.micro
     this.micro = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.micro)
@@ -226,9 +236,9 @@ export class Textures {
     // The page opens even when one of these won't come. It keeps asking, and the sharper pictures arrive on their own.
     const again = (i: number, wait: number) => void setTimeout(() => load(i).then(smooth, () => again(i, Math.min(60000, wait * 2))), wait)
     this.microReady = Promise.all(Array.from({ length: pages }, (_, i) => load(i).catch(() => again(i, 1000)))).then(smooth)
-    this.mid = new Pool(gl, this.dec, this.can, cat.items, { cell: [320, 320], grid: [6, 6], layers: small ? 6 : 14, mips: 4, inflight: 24, url: (it) => mediaUrl(it, 's'), rot: true })
-    this.large = new Pool(gl, this.dec, this.can, cat.items, { cell: [1280, 1280], grid: [1, 1], layers: small ? 9 : 30, mips: 4, inflight: 4, url: (it) => mediaUrl(it, 'm'), rot: true })
-    this.flip = new Pool(gl, this.dec, this.can, cat.items, { cell: [1152, 576], grid: [1, 1], layers: small ? 10 : 48, mips: 2, inflight: 4, url: (it) => (it.flip ? flipUrl(it) : null), rot: false })
+    this.mid = new Pool(gl, this.dec, this.can, cat.items, { cell: [320, 320], grid: [6, 6], layers: keep.mid, mips: 4, inflight: 24, url: (it) => mediaUrl(it, 's'), rot: true })
+    this.large = new Pool(gl, this.dec, this.can, cat.items, { cell: [keep.cell, keep.cell], grid: [1, 1], layers: keep.large, mips: 4, inflight: 4, url: (it) => mediaUrl(it, 'm'), rot: true })
+    this.flip = new Pool(gl, this.dec, this.can, cat.items, { cell: [1152, 576], grid: [1, 1], layers: keep.flip, mips: 2, inflight: 4, url: (it) => (it.flip ? flipUrl(it) : null), rot: false })
   }
   reorder(items: Item[], was: number[]) {
     for (const p of [this.mid, this.large, this.flip]) p.reorder(items, was)

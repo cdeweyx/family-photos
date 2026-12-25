@@ -33,7 +33,7 @@ export function App() {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     const small = Math.min(innerWidth, innerHeight) < 700
     let space: Space
-    try { space = new Space(canvas.current!, cat, { small, reduced: reduced.matches }) } catch { return void (failed.value = true) }
+    try { space = new Space(canvas.current!, cat, { held: small ? 'phone' : matchMedia('(pointer: coarse)').matches ? 'tablet' : 'desk', reduced: reduced.matches }) } catch { return void (failed.value = true) }
     // The graphics card was taken away (a long sleep, another app). Coming back, the page opens again on the same picture.
     canvas.current!.addEventListener('webglcontextlost', (e) => { e.preventDefault(); space.lost = true })
     canvas.current!.addEventListener('webglcontextrestored', () => location.reload())

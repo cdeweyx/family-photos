@@ -12,6 +12,7 @@ import { Books, type Standing } from './books.ts'
 import { EXTRA, Flock } from './flock.ts'
 import { showable } from './groups.ts'
 import { rnd } from './air.ts'
+import type { Held } from '../core/textures.ts'
 
 export const PHOTO = 4
 // One room, the same pale wall however close you are. It goes a shade deeper behind an open picture. Only Play turns the lights off.
@@ -131,6 +132,8 @@ export class Space {
   speed = 0
   private last = 0
   private backs: { z: number; i: number; sx: number }[] = []
+  /** The longest side of a picture you're right inside. A phone can't unpack more than 16 megapixels. */
+  private longest = Infinity
   private full: { i: number; now: Solo | null; before: Solo | null; since: number; job: number; asked: boolean; /** Smaller than its file, since this screen can't show more of it yet. */ less?: boolean } = { i: -1, now: null, before: null, since: 0, job: 0, asked: false }
   video: HTMLVideoElement | null = null
   private videoFor = -1
@@ -246,11 +249,12 @@ export class Space {
   /** Everything went up or is coming down, and whether someone's there to choose what comes down. */
   onAir: (up: boolean, choosing: boolean) => void = () => {}
 
-  constructor(canvas: HTMLCanvasElement, cat: Catalog, opts: { small: boolean; reduced: boolean }) {
+  constructor(canvas: HTMLCanvasElement, cat: Catalog, opts: { held: Held; reduced: boolean }) {
     this.cat = cat
     this.items = cat.items
     this.n = cat.items.length
-    this.gpu = new Gpu(canvas, cat, opts.small)
+    this.gpu = new Gpu(canvas, cat, opts.held)
+    if (opts.held !== 'desk') this.longest = 4096
     this.reduced = opts.reduced
     this.cur = new Float32Array(this.n * 4)
     this.was = new Float32Array(this.n * 4)
@@ -1399,11 +1403,12 @@ export class Space {
 
     // Ask for sharper pictures, nearest the middle first. At full speed, only what can arrive in time.
     const fast = this.camSpeed > W * 7
-    const mid: number[] = [], large: number[] = [], flip: number[] = []
+    const mid: number[] = [], tiny: number[] = [], large: number[] = [], flip: number[] = [], tight = visible.length > tex.mid.capacity
     for (const { i } of visible) {
       const o = i * 4
       const size = (home ? Math.max(seen[o + 2], seen[o + 3], cur[o + 2]) : Math.max(cur[o + 2], cur[o + 3])) * dpr * (lift[i] > 0.1 ? 1.6 : 1)
-      if (mid.length < 380) mid.push(i)
+      // With room for fewer than are in sight, the ones the tiny copy is enough for come last.
+      if (mid.length < 380) (tight && size <= 64 ? tiny : mid).push(i)
       if (size > 420 && !fast && large.length < 26) large.push(i)
       if (items[i].flip && cur[o + 2] > 64 && flip.length < 40 && (z > 1.3 || (home && (this.flock.near(i) > 0.1 || i === this.hover)))) flip.push(i)
     }
@@ -1415,6 +1420,7 @@ export class Space {
         if (j !== undefined && !large.includes(j)) large.push(j)
       }
     }
+    mid.push(...tiny)
     mid.unshift(...this.flock.handful)
     if (this.glass.marbles.length) mid.unshift(...this.glass.marbles.map((m) => m.item))
     tex.can.fresh()
@@ -1641,7 +1647,7 @@ export class Space {
     // Closer than that, all of it.
     if (full.i === i && full.now && full.less && this.cur[i * 4 + 2] * gpu.dpr > full.now.w) {
       full.less = false
-      full.job = gpu.tex.dec.get({ url: mediaUrl(this.items[i], 'l'), w: 0, h: 0, mips: 1, rot: this.items[i].rot ?? 0, fit: 'none' }, (b) => {
+      full.job = gpu.tex.dec.get({ url: mediaUrl(this.items[i], 'l'), w: 0, h: 0, mips: 1, rot: this.items[i].rot ?? 0, fit: 'none', most: this.longest }, (b) => {
         full.job = 0
         if (b && this.full === full) gpu.picture(b[0], (s) => { if (this.full !== full) return gpu.drop(s); gpu.drop(full.now); full.now = s; this.wake() })
         this.wake()

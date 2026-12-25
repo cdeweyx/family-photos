@@ -18,6 +18,9 @@ self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
     const blob = await res.blob()
     if (dead.delete(n)) return self.postMessage({ n, dead: true })
     let src: ImageBitmap = await createImageBitmap(blob, { colorSpaceConversion: 'default' })
+    // Made smaller before it's turned: a phone's canvas comes out empty past 16 megapixels.
+    const long = Math.max(src.width, src.height)
+    if (fit === 'none' && long > most) { const whole = src; src = await createImageBitmap(whole, { resizeWidth: Math.round((whole.width * most) / long), resizeHeight: Math.round((whole.height * most) / long), resizeQuality: 'high' }); whole.close() }
     if (rot) {
       const swap = rot % 180 !== 0
       const c = new OffscreenCanvas(swap ? src.height : src.width, swap ? src.width : src.height)
@@ -29,8 +32,6 @@ self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
       src = c.transferToImageBitmap()
     }
     // Plain pixels, not bitmaps: they can go to the graphics card a strip at a time, and Safari takes them far faster.
-    const long = Math.max(src.width, src.height)
-    if (fit === 'none' && long > most) { const whole = src; src = await createImageBitmap(whole, { resizeWidth: Math.round((whole.width * most) / long), resizeHeight: Math.round((whole.height * most) / long), resizeQuality: 'high' }); whole.close() }
     if (fit === 'none') { const one = plain(src); return self.postMessage({ n, levels: [one] }, { transfer: [one.data.buffer] }) }
     const levels: ImageBitmap[] = []
     let from = src

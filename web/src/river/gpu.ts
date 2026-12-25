@@ -1,6 +1,6 @@
 // Draws every tile in one go. Each tile picks the sharpest picture that has arrived, and fades it in over the last.
 import type { Catalog } from '../core/types.ts'
-import { Textures } from '../core/textures.ts'
+import { type Held, Textures } from '../core/textures.ts'
 import type { Pixels } from '../core/decode.worker.ts'
 import { EYE } from './air.ts'
 
@@ -229,14 +229,14 @@ export class Gpu {
   cssW = 0
   cssH = 0
   dpr = 1
-  constructor(canvas: HTMLCanvasElement, cat: Catalog, small: boolean) {
+  constructor(canvas: HTMLCanvasElement, cat: Catalog, held: Held) {
     this.canvas = canvas
     this.cat = cat
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance', desynchronized: false })
     if (!gl) throw new Error("This browser can't draw the timeline (it needs WebGL 2).")
     this.gl = gl
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
-    this.tex = new Textures(gl, cat, small)
+    this.tex = new Textures(gl, cat, held)
     this.tile = program(gl, VS, FS)
     this.solo = program(gl, VS, SOLO_FS)
     this.matte = program(gl, VS, MAT_FS)
