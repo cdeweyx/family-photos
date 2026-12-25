@@ -10,9 +10,9 @@ export interface Cut { item: string; tape: string; from: number; to: number; com
 export interface Trimmed { cat: Catalog; lines: Map<string, Line[]>; cuts: Cut[]; hidden: string[]; notes: string[] }
 
 const ITEM = ['id', 'k', 'w', 'h', 'd', 't', 't2', 'conf', 'q', 'c', 'r', 'rot', 'face', 'fx', 'fy', 'ns', 'star', 'pl', 'dmg', 'quiet', 'db', 'mono', 'trim', 'flip', 'fs', 'loved', 'v'] as const
-const FEW = '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)'
+const FEW = '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty)', SOON = '(?:only |almost |nearly |already |just |now )?'
 /** The page's own rule, and the ways of saying it that only matter in a file someone could read through: "53 days old", "I'm three". */
-const MORE = new RegExp(`\\b${FEW}(?:[ -]and[ -]a[ -]half)?[ -]?(?:years?|yrs?|months?|weeks?|days?)[ -]?olds?\\b|\\bi(?:['’]?m| am) (?:only |almost |now )?${FEW}\\b(?! (?:of|or|and|hundred|thousand|minutes?|hours?|miles?|feet))|\\b(?:he|she)(?:['’]s| is) ${FEW}(?: now| today)?[.!?]?$|sweet sixteen|\\bage (?:of )?\\d`, 'i')
+const MORE = new RegExp(`\\b${FEW}(?:[ -]and[ -]a[ -]half)?[ -]?(?:years?|yrs?|months?|weeks?|days?)[ -]?olds?\\b|\\bi(?:['’]?m| am) ${SOON}${FEW}\\b(?! (?:of|or|and|hundred|thousand|minutes?|hours?|miles?|feet))|\\b(?:he|she|who)(?:['’]s| is| was) ${SOON}${FEW}(?: now| today| already)?(?=[.,!?]|$)|\\bis (?:almost|nearly|already|now) ${FEW}\\b(?! (?:o['’]?clock|of|feet|miles|hours|minutes))|sweet sixteen|\\bage (?:of )?\\d`, 'i')
 export const tellsAge = (words: string) => tells(words) || MORE.test(words)
 const DIGIT = '(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|double)', TENS = '(?:Ten|Eleven|Twelve|[A-Z][a-z]+teen|Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety|One|Two|Three|Four|Five|Six|Seven|Eight|Nine)'
 const NUMBERS = [

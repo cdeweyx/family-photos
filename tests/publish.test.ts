@@ -118,8 +118,8 @@ describe('what goes up', () => {
     for (const x of [{ label: 'He turns 5' }, { key: 'turns-5' }]) expect(audit(JSON.stringify({ places: [x] }), raw, []), JSON.stringify(x)).toHaveLength(1)
   })
   it('knows the many ways to say an age', () => {
-    for (const s of ['a 53-day-old', 'He is 53 days old.', "I'm three", 'I am almost four!', 'She is four.', "He's two now", 'two and a half years old', 'at age 7', 'turning six', 'Born in May']) expect(tellsAge(s), s).toBe(true)
-    for (const s of ["I'm one of them", 'Two dogs on a lawn', 'The old barn', "He's one of the best", 'Three days at the lake', "I'm ten feet up", 'She is up on the hill']) expect(tellsAge(s), s).toBe(false)
+    for (const s of ['a 53-day-old', 'He is 53 days old.', "I'm three", 'I am almost four!', 'She is four.', "He's two now", 'two and a half years old', 'at age 7', 'turning six', 'Born in May', 'turning fifteen', "I'm nearly fourteen", "He's seventeen, you know", 'Otis is almost five', 'She was nineteen.']) expect(tellsAge(s), s).toBe(true)
+    for (const s of ["I'm one of them", 'Two dogs on a lawn', 'The old barn', "He's one of the best", 'Three days at the lake', "I'm ten feet up", 'It is almost two o\'clock', "She's seven feet away", 'She is up on the hill']) expect(tellsAge(s), s).toBe(false)
   })
   it('knows an address, a phone number, an email address and a number off a card', () => {
     for (const s of ['12 Elm Street', 'We are at 1408 North Maple Dr.', 'Fourteen Maple Drive', 'We live at 12 now', 'PO Box 9', 'Call 555-0142', '(212) 555-0142', '212 555 0142', 'five five five, oh one four two', '078-05-1120', '4111 1111 1111 1111', 'otis@example.com', 'otis at example dot com', 'The account number is 88']) expect(reaches(s), s).toBe(true)
@@ -158,7 +158,7 @@ describe('search', () => {
   /** Two rows a film, one a picture. Every number in a row is that picture's place in the library, so it's plain whose they are. */
   const pack = (ids: string[], change: (p: { items: string[]; rows: number[]; times: (number | null)[]; [k: string]: unknown }) => void = () => {}) => {
     const raw = new Map((JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog).items.map((i, n) => [i.id, { ...i, n }])), rows = ids.flatMap((id, i) => (raw.get(id)?.k === 's' ? [i, i] : [i]))
-    const s = { shape: { dim: 4, heads: 1, layers: 1, long: 16, letters: 8, space: 4, parts: { word: { at: 0, n: 4, byte: 1 }, '0.n1.w': { at: 4, n: 1 } }, note: 'made-up' }, scale: 0.01, items: ids, rows, times: rows.map((r, n) => { const it = raw.get(ids[r]); return it?.k === 's' ? it.a! + (rows[n - 1] === r ? 6 : 2) : null }), usual: ids.map((_, i) => i / 100), path: '/Users/made-up' }
+    const s = { shape: { dim: 4, heads: 1, layers: 1, long: 16, letters: 8, space: 4, parts: { word: { at: 0, n: 8, bits: 4 }, '0.n1.w': { at: 4, n: 1 } }, note: 'made-up' }, scale: 0.01, items: ids, rows, times: rows.map((r, n) => { const it = raw.get(ids[r]); return it?.k === 's' ? (rows[n - 1] === r ? 6 : 2) : null }), usual: ids.map((_, i) => i / 100), path: '/Users/made-up' }
     change(s)
     rmSync(join(lib, 'search'), { recursive: true, force: true }); mkdirSync(join(lib, 'search'), { recursive: true })
     writeFileSync(join(lib, 'search/search.json'), JSON.stringify(s)); writeFileSync(join(lib, 'search/pictures.bin'), Buffer.concat(rows.map((r) => Buffer.alloc(4, raw.get(ids[r])?.n ?? 0))))
@@ -168,7 +168,7 @@ describe('search', () => {
   const all = () => (JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog).items.map((i) => i.id)
   beforeAll(() => cpSync(p.library, lib, { recursive: true }))
   it('goes without when there are no files yet', () => { expect(site.files.some((f) => f.address.includes('search'))).toBe(false); expect(search(p.library, new Set(), [], new Map())).toEqual([]) })
-  it("drops what's hidden from the list and from the numbers, and counts a film's seconds from its own start", async () => {
+  it("drops what's hidden from the list and from the numbers, and leaves a film's seconds as they are", async () => {
     // The hidden one is packed on purpose, as if someone hid it afterwards.
     const raw = pack(all().reverse()), s = await make({ ...p, library: lib }, { dist }), get = async (f: string) => s.files.find((x) => x.address === `lib/search/${f}`)!.bytes()
     expect(String(read('search.json'))).toContain(secret)
@@ -188,6 +188,7 @@ describe('search', () => {
     pack(ids.filter((i) => i !== cat.items[3].id)); await expect(go()).rejects.toThrow(/1 shown pictures or films aren't in them/)
     pack([...ids, 'pffffffffff']); await expect(go()).rejects.toThrow(/no longer has/)
     pack(ids, (s) => { s.times = s.times.map((t) => t && t + 900) }); await expect(go()).rejects.toThrow(/isn't inside the film/)
+    pack(ids, (s) => { (s.shape as { parts: object }).parts = { word: { at: 0, n: 4, byte: 1 } } }); await expect(go()).rejects.toThrow(/isn't in the form/)
     pack(ids, (s) => { s.rows.pop() }); await expect(go()).rejects.toThrow(/don't match each other/)
     pack(ids); rmSync(join(lib, 'search/words.bin')); await expect(go()).rejects.toThrow(/some of the four are missing/)
   }, 60_000)
