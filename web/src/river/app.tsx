@@ -152,7 +152,7 @@ export function App() {
       <Dock cat={cat} />
       {full.value && o >= 0 && <Shut />}
       <One cat={cat} />
-      <div class="edges" ref={edges} inert={level.value < 1 || level.value > 3}>
+      <div class="edges" ref={edges} inert={level.value < 1 || level.value > 3 || !!show.value}>
         <button class="earlier" aria-label="Earlier" onClick={() => live.space!.page(-1)}><Icon.Left /></button>
         <button class="later" aria-label="Later" onClick={() => live.space!.page(1)}><Icon.Right /></button>
       </div>

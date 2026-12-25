@@ -91,6 +91,7 @@ await p.keyboard.press('p'); await settled(3, 0); await p.keyboard.press('ArrowD
 
 // From inside.
 await s(() => window.space.openYear(4)); await wait(2200); await p.keyboard.press('p'); check('from an open album, that album', await settled(4, 0))
+check('with nothing of the page left over it', await s(() => getComputedStyle(document.querySelector('.edges')).opacity === '0' && document.querySelector('.edges').inert))
 await p.keyboard.press('Escape'); await out(); check('and back to its page', await s(() => window.space.z.x === 1 && window.space.bandOfItem[window.space.centerItem()] === 4))
 const pic = await s(() => { const s = window.space, i = s.order.find((i) => s.bandOfItem[i] === 4 && s.items[i].k === 'p' && !s.items[i].pl && s.items[i].star !== -1); s.go(i, 4); return i }); await wait(2600)
 await p.keyboard.press('p'); check('from an open picture, that very one', await until((r) => r && r.i === pic && r.open > 0.97)); await wait(900)

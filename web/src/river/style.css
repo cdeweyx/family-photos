@@ -165,6 +165,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 .strip { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; height: 64px; cursor: ew-resize; touch-action: none; opacity: 0; }
 .strip:focus-visible { outline-offset: -6px; }
 .showing .strip { visibility: hidden; }
+.edges { transition: opacity 0.25s; } .showing .edges { opacity: 0; pointer-events: none; }
 .strip-years { position: absolute; left: 0; right: 0; bottom: 14px; height: 32px; pointer-events: none; }
 .strip-years span { position: absolute; left: 0; bottom: 0; width: var(--w); height: 32px; transform: translateX(var(--x)); overflow: hidden; white-space: nowrap; text-align: center; font: 400 var(--f5)/32px var(--serif); background: linear-gradient(90deg, rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.16) 5px, transparent 12px, transparent calc(100% - 8px), rgb(0 0 0 / 0.16)), var(--cloth); color: var(--foil); border-radius: 2px; box-shadow: 0 1px 2px rgb(20 35 55 / 0.25); transition: translate 0.18s var(--out), box-shadow 0.18s, width 0.18s var(--out), transform 0.18s var(--out); }
 .strip-years .here { translate: 0 -4px; height: 36px; box-shadow: 0 4px 10px rgb(20 35 55 / 0.3); z-index: 1; }
@@ -196,8 +197,8 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 @media (hover: hover) { .show-keys button:hover { background: rgb(255 255 255 / 0.16); } :is(.pic, .show-out):hover { background: rgb(48 60 84 / 0.8); } }
 /* Every album again, small, on its own ledge. */
 .little { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; max-width: calc(100vw - 292px); height: 102px; display: flex; align-items: flex-end; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
-.little button { position: relative; flex: none; width: 54px; display: grid; justify-items: center; gap: 6px; padding-bottom: 8px; }
-.little:not(.years) button { width: 86px; }
+.little button { position: relative; flex: none; width: 54px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px; padding-bottom: 8px; }
+.little:not(.years) button { width: auto; min-width: 86px; max-width: 168px; padding-inline: 9px; }
 .little .mini { width: 38px !important; display: block; border-radius: 1.5px; filter: brightness(0.7); transition: width 0.3s var(--out), filter 0.2s; }
 .little span { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font: 400 18px/1.05 var(--serif); color: rgb(255 255 255 / 0.88); font-variant-numeric: lining-nums; transition: color 0.2s; }
 .little .here .mini { width: 50px !important; filter: none; } .little .here span { color: #fff; }
