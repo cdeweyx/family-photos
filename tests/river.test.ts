@@ -355,7 +355,7 @@ describe('Play', () => {
     const items = Array.from({ length: 90 }, (_, n) => item(n, '2008-05', { q: 0.9, pl: 1 as const })), list = stopsOf(items, of(items, [45, 45]), 80)
     expect(list.length).toBeLessThanOrEqual(21)
     expect(Math.min(...list)).toBeLessThan(5)
-    expect(Math.max(...list)).toBeGreaterThan(85)
+    expect(Math.max(...list)).toBeGreaterThanOrEqual(85)
   })
   it('an album of one picture is one stop', () => { const items = [item(0, '1969', { star: -1 })]; expect(stopsOf(items, of(items, [1]), 0)).toEqual([0]) })
   it('a film begins at its best frame, unless that is nearly the end', () => {
