@@ -33,7 +33,7 @@
 | Dates carry a confidence and a reason in plain words | A guess that looks certain would spoil every date that is |
 | Only people the family has named appear as people | Matching faces is guessing, and a stranger's face with a made-up description isn't family |
 | Birthdays are saved and never shown | They're there to work out dates with, not to read |
-| Play goes year by year on its own, starting with the season it is now | It's how a family would actually watch: sit down, press one button. In December it opens on Christmas |
+| Play goes year by year on its own, starting with the season it is now | It's how a family would actually watch: sit down, press one button. In December it opens on Christmas. A person, a place or an occasion opens on its cover, or on a still when the cover is a film, since old tape swings about |
 | Restoration only changes color, contrast and dust, and the original scan is kept (press and hold the picture to see it) | Anything invented would make it a different picture |
 | Cloth albums, picked from three live looks (a green room and bare white were the others) | The bright toy-box brand was wrong for a family. Fun belongs in the motion |
 | Every picture is one loose print, and the first version's swarm is prints between albums | It joins the two things that worked, and turns moving between years, people, places and occasions into the same move |

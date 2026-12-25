@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { Catalog, Item, Moment } from '../web/src/core/types.ts'
-import { close, everything, moments, single, years } from '../web/src/river/layout.ts'
+import { close, everything, moments, opens, single, years } from '../web/src/river/layout.ts'
 import { bound } from '../web/src/river/binding.ts'
 import { ageless, captionOf, filed, tellsAge, timeline, unfit, when } from '../web/src/river/groups.ts'
 import { applyEdits, spanOf } from '../shared/apply.ts'
 import { buildIndex, find, says } from '../web/src/river/find.ts'
-import { bend, Spring } from '../web/src/core/spring.ts'
+import { bend, meant, Spring } from '../web/src/core/spring.ts'
 import { say, tapeName } from '../web/src/core/time.ts'
 
 const item = (n: number, d: string, extra: Partial<Item> = {}): Item => {
@@ -76,6 +76,23 @@ describe('layouts', () => {
     for (const i of shown) { expect(Math.abs(l.rect[i * 4 + 1]) + l.rect[i * 4 + 3] / 2).toBeLessThan(s.h / 2); expect(l.rect[i * 4 + 3]).toBeGreaterThan(s.h * 0.5) }
     const xs = shown.map((i) => [l.rect[i * 4] - l.rect[i * 4 + 2] / 2, l.rect[i * 4] + l.rect[i * 4 + 2] / 2]).sort((p, q) => p[0] - q[0])
     for (let k = 1; k < xs.length; k++) expect(xs[k][0]).toBeGreaterThan(xs[k - 1][1])
+  })
+  it('hangs the second picture right under the first on a phone, whatever shape they are', () => {
+    const c = made(Array.from({ length: 24 }, (_, n) => [`2008-${String(1 + (n >> 1)).padStart(2, '0')}-${n % 2 ? 20 : 10}`, 1 + n % 5]))
+    for (const w of [360, 390, 430]) for (const h of [540, 630, 720]) {
+      const s = { w, h, pad: 16, fullW: w, fullH: h, top: 0 }, l = years(c.items, timeline(c), s), r = l.rect, shown = c.items.map((_, i) => i).filter((i) => l.alpha[i])
+      const cols = new Map<number, number[]>()
+      for (const i of shown) { const x = Math.round(r[i * 4] - r[i * 4 + 2] / 2); cols.set(x, [...(cols.get(x) ?? []), i]) }
+      const pairs = [...cols.values()].filter((c) => c.length === 2).map((c) => c.sort((a, b) => r[a * 4 + 1] - r[b * 4 + 1]))
+      expect(pairs.length).toBeGreaterThan(2)
+      for (const [a, b] of pairs) {
+        const gap = r[b * 4 + 1] - r[b * 4 + 3] / 2 - (r[a * 4 + 1] + r[a * 4 + 3] / 2)
+        expect(gap).toBeGreaterThan(40)
+        // Its words, one line or two, and no more than the little that lines it up with the next column.
+        expect(gap).toBeLessThan(44 + 10 + 22 + 41)
+        expect(r[b * 4 + 1] + r[b * 4 + 3] / 2).toBeLessThan(h / 2 + 2)
+      }
+    }
   })
   it('gives a film room for its controls when they would be over it', () => {
     const c = made([['2002', 2]]); c.items[1].k = 's'
@@ -302,9 +319,25 @@ describe('the tabs along the bottom', () => {
     expect(bend(62, drawn, own)).toBeGreaterThan(50)
     for (const v of [0, 7, 33, 47, 71, 90]) expect(bend(bend(v, own, drawn), drawn, own)).toBeCloseTo(v)
   })
+  it('a press goes to the nearest one, and the one you are at gives a little room to its neighbors', () => {
+    const spans = [0, 20, 24, 62, 66, 86]
+    expect([10, 21, 26, 43, 60, 64, 200].map((x) => meant(x, spans, 1))).toEqual([0, 0, 0, 1, 2, 2, 2])
+    expect(meant(26, spans, 0)).toBe(1)
+  })
   it('and leave what is past either end alone', () => {
     expect(bend(-5, own, drawn)).toBe(-5)
     expect(bend(120, own, drawn)).toBe(120)
     expect(bend(5, [], [])).toBe(5)
+  })
+})
+
+describe('Play', () => {
+  const film = (n: number) => item(n, '2003-06', { k: 's', a: 0, b: 60, v: 'v' })
+  const items = [film(0), item(1, '2008-07', { star: 2 }), film(2), item(3, '2009-08')]
+  it("opens a book on its front, then goes on in time order", () => expect(opens(items, [0, 2, 3], 1)).toEqual([1, 0, 2, 3]))
+  it('opens on a still when the front is a film, and on the front when there are no stills', () => {
+    expect(opens(items, [0, 1, 2, 3], 2)).toEqual([1, 0, 2, 3])
+    expect(opens(items, [0, 2], 2)).toEqual([2, 0])
+    expect(opens(items, [])).toEqual([])
   })
 })
