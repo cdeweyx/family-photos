@@ -18,7 +18,7 @@ Everything made from the originals lives in one folder, set by `FAMILY_LIBRARY` 
 | `analysis/vision/<id>.json` | Apple Vision results for a photo or a poster frame | `fp.vision` |
 | `analysis/clip/{ids.json,vectors.npy}` | Image embeddings, float16, unit length | `fp.embed` |
 | `analysis/clip/films/<vid>.npz` | The same for films: a frame every four seconds or so, near-repeats dropped, with its scene and second | `fp.video.vectors` |
-| `analysis/clip/small/` | What the small text model learned from and its weights. Safe to delete once `search` exists | `fp.small` |
+| `analysis/clip/small/` | The small text model and what it learned from. `fp.small pack` reads it, so keep it | `fp.small` |
 | `search/{search.json,words.txt,words.bin,pictures.bin}` | What search loads in the page: every picture and film moment as numbers, and the small text model | `fp.small pack` |
 | `analysis/faces/{faces.json,vectors.npy,clusters.json}` | Every face, its embedding, and unnamed groups. A group someone has answered about in `edits.jsonl` or `notes.json` stays exactly as it is when faces are found or sorted again. Some faces in them were added by hand, so don't delete these to start over | `fp.faces` |
 | `analysis/faces/notes.json` | Written by whoever looked: plain labels, birthday guesses, groups to join, questions to ask. Points at faces, so it survives regrouping | by hand |

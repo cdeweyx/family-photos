@@ -89,6 +89,10 @@ describe('answering', () => {
     expect(await of('wren marlow')).toEqual(['p3'])
   })
   it('joins a word typed as two', async () => { expect(await ask('har bor', null)).toEqual(['p1']); expect(meant('at the harbor').what).toBe('harbor') })
+  it("doesn't guess at an uncle nobody here is called", async () => {
+    expect(await ask('uncle zed', seeing({ 'uncle zed p1': 0.3 }))).toEqual([])
+    expect(await ask('uncle skating', seeing({ 'uncle skating p1': 0.3 }))).toEqual(['p1'])
+  })
   it('gives nothing for nothing', async () => { for (const q of ['', '   ', 'the', '???']) expect(await ask(q, seeing({}))).toEqual([]) })
 })
 

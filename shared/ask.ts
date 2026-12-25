@@ -40,6 +40,8 @@ const PLAIN = new Set('that this these those when where what which while with we
 const TALK = /^(?:(?:show me|find|remember|look for)\s+)?(?:all |some )?(?:the |our |my |those |that |a |any )?(?:(?:pictures?|photos?|pics?|images?|shots?|time|times|day|one|ones|part)\s+(?:of|with|from|where|when|that|we|i|they)?\s*)?(?:(?:where|when)\s+)?(?:(?:we|they|i|you|he|she|everyone|the kids)\s+)?(?:(?:all )?(?:went|go|got|took|were|was|had|did|saw)\s+)?/
 /** Words for when someone was small, and how many years that lasts. */
 const SMALL = /\b(?:as|when|was|were|he|she|they|a|an|\s)*\b(little|young|small|baby|toddler|kid|child|boy|girl)(?: (?:kid|child|boy|girl))?\b/
+/** "Uncle Zed", when nobody here is called that: a name nobody can look for in a picture. */
+const KIN = new Set(['uncle', 'aunt', 'auntie', 'cousin'])
 const FILMS = /\b(?:home (?:movies?|videos?)|movies?|videos?|films?|tapes?|footage|clips?)\b/
 
 /** The pictures whose own words have all of these. */
@@ -178,7 +180,8 @@ export async function answer(w: World, typed: string, look: Look | null, real?: 
   const last = m.rest.length - 1, unfinished = !w.known.has(stem(m.rest[last])) && !real?.(m.rest[last])
   const says = m.rest.map((t, n) => { const s = new Set(w.ix.text.get(stem(t))); if (n === last && unfinished && t.length > 1) for (const [v, of] of w.ix.text) if (v.startsWith(t)) of.forEach((i) => s.add(i)); return s })
   const lanes = m.rest.map((t) => w.lanes.get(stem(t))), about = lanes.every((l) => l) ? lanes as Set_[] : null
-  const like = unfinished && says[last].size ? null : await look?.(m.what)
+  const stranger = m.rest.some((t, n) => n > 0 && KIN.has(m.rest[n - 1]) && !w.known.has(stem(t)) && !t.endsWith('ing'))
+  const like = stranger || (unfinished && says[last].size) ? null : await look?.(m.what)
   const out: { i: number; s: number }[] = []
   let top = 0, backed = false
   if (like) for (const i of pool) { top = Math.max(top, like[i]); backed ||= like[i] >= k.words && says.every((s) => s.has(i)) }
