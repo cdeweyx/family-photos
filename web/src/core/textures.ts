@@ -203,7 +203,7 @@ export type Held = 'phone' | 'tablet' | 'desk'
 const KEEP = {
   phone: { mid: 4, large: 9, cell: 1024, flip: 8 },
   tablet: { mid: 6, large: 12, cell: 1280, flip: 12 },
-  desk: { mid: 14, large: 30, cell: 1280, flip: 48 },
+  desk: { mid: 12, large: 26, cell: 1280, flip: 16 },
 }
 
 /** Every size of picture the space needs, from a 64 px cell that's always there to a 1280 px one. */
