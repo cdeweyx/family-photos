@@ -209,12 +209,12 @@ function Bar({ cat }: { cat: Catalog }) {
     <>
       <nav ref={(el) => s.glass.setDock(el)} inert={level.value >= 0.5 && !asking} class={'dock' + (asking ? ' asking' : '')} aria-label="Choose what to look at, and which books it's in" onPointerDownCapture={(e) => { mouse.current = e.pointerType === 'mouse' }}>
         {asking
-          ? <label class="find" ref={look as never}><Icon.Search /><input ref={input} value={text} placeholder={words[took]?.text ?? 'Look for Anything'} aria-label="Look for anything. A name, a place, a year, or something in the picture" spellcheck={false} autocomplete="off" enterkeyhint="search"
+          ? <label class="find" ref={look as never}><Icon.Search /><input ref={input} value={text} placeholder={words[took]?.text ?? 'Look for anything'} aria-label="Look for anything. A name, a place, a year, or something in the picture" spellcheck={false} autocomplete="off" enterkeyhint="search"
               onInput={(e) => type(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') enter(); if (e.key === 'Escape') { if (text) type(''); else s.settle(); e.stopPropagation() } }} />
               <button aria-label={text ? 'Clear' : 'Put them back'} onClick={(e) => { e.preventDefault(); if (text) { type(''); input.current?.focus() } else s.settle() }}><Icon.Close /></button></label>
           : set
             ? <div class="find set" ref={look as never}><button class="what" onClick={() => s.throwUp()} aria-label={`Showing ${set.label}. Look for something else`}><Icon.Search /><span>{set.label}</span></button><button aria-label="Show everything again" onClick={() => widen(cat)}><Icon.Close /></button></div>
-            : <button class="find" ref={look as never} aria-label="Look for someone, somewhere or something" onClick={() => s.throwUp()}><Icon.Search /><span>Look for Anything</span></button>}
+            : <button class="find" ref={look as never} aria-label="Look for anything" onClick={() => s.throwUp()}><Icon.Search /><span>Look for anything</span></button>}
         <div class="bar" ref={main as never} role="group" aria-label="Books by"
           onPointerDown={(e) => { if (e.button) return; grab.current = { x: e.clientX, on: true, moved: false, id: e.pointerId } }}
           onPointerMove={(e) => {
