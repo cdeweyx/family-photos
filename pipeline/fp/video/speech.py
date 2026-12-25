@@ -118,7 +118,7 @@ def main():
             continue
         loud = np.load(VIDEO / v / "sig.npz")["loud"]
         index, words = {}, 0
-        # a camera left running in a bag records private talk nobody meant to keep: no transcript, no lines in the app
+        # footage marked as junk can hold private talk nobody meant to keep: no transcript, no lines in the app
         junk = {i for i, t in read_json(VIDEO / "titles.json", {}).items() if t.get("junk")}
         for i in junk & {s["id"] for s in sc}:
             (SAID / f"{i}.json").unlink(missing_ok=True)
