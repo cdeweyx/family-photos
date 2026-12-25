@@ -10,3 +10,5 @@ export function shut(status?: number) {
 }
 /** For a film, which doesn't say why it stopped. */
 export const asked = () => fetch('/lib/settings.json', { method: 'HEAD' }).then((r) => shut(r.status), () => {})
+/** Whether the sign-in still counts, asked fresh. Only a plain yes is one. A library with no settings (404) has let you in to say so. Throws when nobody answers. */
+export const signedIn = async () => { const r = await fetch('/lib/settings.json', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(20_000) }); shut(r.status); return r.ok || r.status === 404 }

@@ -4,11 +4,14 @@ Someone types "kids flying kites" and gets the pictures that show it, films incl
 
 ## How a search is answered
 
-1. **What's exact is looked up** (`shared/ask.ts`): people the family has named, places, years, decades, months, seasons, "home movies", and "when Sam was little". A misspelling is put right only when it isn't a word of its own. A picture has to match all of these.
+1. **What's exact is looked up** (`shared/ask.ts`): people the family has named, places, years, decades, months, seasons, "home movies", and "when Sam was little". A holiday is the same one however it's written ("July 4", "Fourth of July", "Xmas", "Bday": `same` in `web/src/river/find.ts`), and one with a date of its own also finds what was taken that day, when the date is sure. A misspelling is put right only when it isn't a word of its own. A picture has to match all of these.
 2. **What's left is looked for in the pictures** (`shared/pictures.ts`). A small text model turns the words into a place among the pictures, and the likeness to each one is a multiplication. A film is as like as its best moment, and opens there.
-3. **Captions and occasions help, but don't decide.** A caption that says it lets a weaker likeness through. Being in the occasion always counts.
-4. **Nothing beats junk.** Everything looks a little like anything, so unless one picture is a clear match (`there` in `TUNED`), or its words agree, nothing shows. Then films where someone says it.
-   A word for someone's own relative ("grandma", "my brother") never goes by looks, since that would be guessing who it is. Until the family has said, only words count. "A mother and her baby" could be anyone, so that does.
+3. **What people wrote or said beats a guess.** A title, a note or a story counts by itself. A moment's title finds every picture in it, the one it was named for first. A few words someone says together in a film rank above the best guess. A computer's caption only lets a weaker likeness through. Being in the occasion always counts.
+4. **A name isn't something to see.** Pictures can't show what a dog is called, and asking them brings back hundreds. The archive's own capitals say which words could be names. If the likeness to one is flat, or doesn't agree with where the word is written (`stands` and `agree` in `TUNED`), only written and spoken words count. In the same way, "field trip" isn't a picture of a field: when a moment's title has all the words and its pictures don't look like them, nothing else is guessed at.
+5. **Nothing beats junk.** Everything looks a little like anything, so unless one picture is a clear match (`there`), or its words agree, nothing shows. Then films where someone says it.
+   A word for someone's own relative ("grandma", "my brother") never goes by looks, since that would be guessing who it is. Until the family has said, only words count, and "Grandma" with a surname isn't everyone called that. "A mother and her baby" could be anyone, so that does.
+
+**The copy online** keeps birthdays out of what can be looked at, so a birthday picture there is found by its words and its occasion: "birthday cake" gives the birthdays, and "cake" alone doesn't.
 
 `shared/finder.ts` puts these together. The first time someone opens the search field, the page reads the files into a worker (`web/src/river/find.worker.ts`), once, and keeps only the packed numbers. Until they're here, words answer at once, and what the pictures show joins behind them, so nothing moves from under a finger. If the files are missing, it's words from then on.
 

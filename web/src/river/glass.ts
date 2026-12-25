@@ -179,13 +179,13 @@ void main() {
   o = vec4(clamp(c, 0.0, 1.0) * a + gl, a);
 }`
 
-export type Slot = 'main' | 'find' | 'play' | 'more'
+export type Slot = 'main' | 'find' | 'play' | 'more' | 'save'
 interface Piece { at: number[]; v: number[]; ink: number; seen: boolean }
 export interface Marble { el: HTMLElement | null; item: number; crop: number[]; /** Where it rests, and how large. */ x: number; y: number; r: number; at: number[]; v: number[]; wait: number; on: boolean; hot: boolean; lit: boolean; bob: number; bobbed?: number }
-const ORDER: Slot[] = ['main', 'find', 'play', 'more']
+const ORDER: Slot[] = ['main', 'find', 'play', 'more', 'save']
 
 /** The element each piece of glass is under, wherever the page put it. */
-export const held: Record<Slot, HTMLElement | null> = { main: null, find: null, play: null, more: null }
+export const held: Record<Slot, HTMLElement | null> = { main: null, find: null, play: null, more: null, save: null }
 
 export class Glass {
   private gl: WebGL2RenderingContext
@@ -216,7 +216,7 @@ export class Glass {
     this.none = gl.createVertexArray()!
     this.words = gl.createTexture()!
     const piece = (ink = 0): Piece => ({ at: [0, 0, 0, 0], v: [0, 0, 0, 0], ink, seen: false })
-    this.pieces = { main: piece(), find: piece(), play: piece(1), more: piece() }
+    this.pieces = { main: piece(), find: piece(), play: piece(1), more: piece(), save: piece() }
   }
 
   /** Takes a copy of what's on the screen inside a box, half as fine, so glass can bend it. Only as much as is needed: on a large screen the whole room is most of a frame's work.
@@ -322,7 +322,7 @@ export class Glass {
     let mr: DOMRect | null = null
     const shape = new Float32Array(PIECES * 4), ink = new Float32Array(PIECES)
     ORDER.forEach((s, n) => {
-      const p = pieces[s], r = held[s]?.getBoundingClientRect(), up = s === 'more' ? high : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
+      const p = pieces[s], r = held[s]?.getBoundingClientRect(), up = s === 'more' ? high : s === 'save' ? 0 : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
       if (s === 'main' && r) mr = r
       const press = held[s]?.matches(':active') && s !== 'main' ? 0.93 : 1
       const to = on ? [r!.left + r!.width / 2, r!.top - up + r!.height / 2, (r!.width / 2) * press, (r!.height / 2) * press] : [p.at[0], p.at[1], 0, 0]
