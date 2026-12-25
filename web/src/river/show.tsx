@@ -6,6 +6,7 @@ import { toggleMute } from './one.tsx'
 import { live, muted, said } from './store.ts'
 import { mediaUrl } from '../core/catalog.ts'
 import { album } from './material.ts'
+import { titleOf, when } from './groups.ts'
 import * as Icon from './icons.tsx'
 
 /** A small album: the cover that's on the ledge, too small for the words on it. */
@@ -126,7 +127,7 @@ export function Show() {
   const up = on && (near || now.paused) && !now.leaving
   useEffect(() => room(up), [up])
   if (!now) return null
-  const { albums, k, paused, sound } = now
+  const { albums, k, paused, sound } = now, { cat } = live.space!, it = cat.items[now.i], title = titleOf(cat, it, now.i)
   return (
     <div class={'show' + (up ? ' near' : '')} ref={root} inert={now.leaving}>
       {said.value && <p class="show-said">{said.value}</p>}
@@ -138,7 +139,7 @@ export function Show() {
         <button class="sound" aria-label={muted.value ? 'Turn sound on' : 'Turn sound off'} disabled={!sound} onClick={toggleMute}><Icon.Sound off={muted.value} /></button>
       </div>
       <Ledge albums={albums} k={k} />
-      <div class="sr" aria-live="polite">{albums[k].label}</div>
+      <div class="sr" aria-live="polite">{[albums[k].label, title, when(title, it.d, it.conf)].filter((x, n, all) => x && all.indexOf(x) === n).join(', ')}</div>
     </div>
   )
 }

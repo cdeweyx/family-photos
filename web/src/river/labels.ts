@@ -15,6 +15,15 @@ export class Labels {
     for (const p of this.pool.values()) p.el.remove()
     this.pool.clear()
   }
+  /** Whose words are at a point, with a little room around them for a finger. */
+  at(x: number, y: number): string {
+    for (const [key, { el }] of this.pool) {
+      if (!el.classList.contains('moment') || Number(el.style.opacity) < 0.5) continue
+      const r = el.getBoundingClientRect()
+      if (x > r.left - 8 && x < r.right + 8 && y > r.top - 9 && y < r.bottom + 11) return key
+    }
+    return ''
+  }
   draw(f: Frame, space: Space) {
     this.n++
     // Drawing a new line of words costs the browser a few milliseconds, so a fast scrub gets a few per frame and each fades in.

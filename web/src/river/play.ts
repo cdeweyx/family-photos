@@ -9,7 +9,7 @@ import { stopsOf } from './stops.ts'
 import { by, chrome, full, live } from './store.ts'
 
 /** `k` is the album it's in, or on its way to. */
-export const show = signal<{ paused: boolean; /** It's a film with something to hear. */ sound: boolean; albums: Album[]; k: number; leaving: boolean } | null>(null)
+export const show = signal<{ paused: boolean; /** It's a film with something to hear. */ sound: boolean; albums: Album[]; k: number; /** The picture that's up. */ i: number; leaving: boolean } | null>(null)
 
 /** Every album on the ledge, with what plays in it. */
 export function albumsOf(s: Space): Album[] {
@@ -45,9 +45,9 @@ export function play() {
     if (n < 0 && showable(s.items[i])) { n = stops.findIndex((j, m) => m > 0 && s.order.indexOf(j) > at); if (n < 0) n = stops.length; stops.splice(n, 0, i) }
   } else k = middle(s, albums)
   const reel = new Reel(s, albums, k, n, inside ? 'page' : 'ledge')
-  const tell = () => { show.value = { paused: reel.paused, sound: reel.film && !s.items[reel.item].quiet, albums, k: reel.want, leaving: reel.leaving } }
+  const tell = () => { show.value = { paused: reel.paused, sound: reel.film && !s.items[reel.item].quiet, albums, k: reel.want, i: reel.item, leaving: reel.leaving } }
   reel.onChange = tell
-  reel.onCurrent = (i) => void listenIn(s.items[i])
+  reel.onCurrent = (i) => { void listenIn(s.items[i]); tell() }
   reel.onDone = () => { last = albums[reel.k].id; end() }
   s.reel = reel
   s.pointer.inside = false

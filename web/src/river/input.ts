@@ -145,6 +145,8 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
   el.addEventListener('pointerleave', () => { if (!pts.size) space.setPointer(-1e4, -1e4, false) })
 
   let lastTap = 0
+  /** What's under a finger: a picture, or the words about one, or a picture close by. */
+  const at = (x: number, y: number) => { const on = space.at(x, y); if (on >= 0) return on; const said = space.about(x, y); return said >= 0 ? said : space.at(x, y, 24) }
   function tap(e: PointerEvent) {
     const z = space.z.to
     if (z >= PHOTO) {
@@ -172,7 +174,7 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
     }
     const year = space.onNumber(e.clientX, e.clientY)
     if (year >= 0 && space.air.to < 0.5) return space.enter(year)
-    const i = space.hover >= 0 && !space.moved && e.pointerType === 'mouse' ? space.hover : space.at(e.clientX, e.clientY, 24)
+    const i = space.hover >= 0 && !space.moved && e.pointerType === 'mouse' ? space.hover : at(e.clientX, e.clientY)
     if (i >= 0) space.go(i)
     else if (space.air.to > 0.5) space.settle()
   }
@@ -186,13 +188,15 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
     const k = e.key
     if (onControl && (k === 'Enter' || k === ' ')) return
     if (t.closest('[role=slider]') && k.startsWith('Arrow')) return
-    if (k === 'ArrowRight') space.step(1, e.shiftKey)
-    else if (k === 'ArrowLeft') space.step(-1, e.shiftKey)
+    const d = k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0
+    if (d && e.shiftKey) space.step(d, true)
+    else if (d) space.nudge(d)
+    else if (k === 'Enter' && (space.keyed || space.hover < 0)) { space.openMark(); space.keyed = true }
+    else if (k === 'PageDown' || k === 'PageUp') { if (space.z.to < 0.5 || space.z.to >= PHOTO) space.step(k === 'PageDown' ? 1 : -1); else space.page(k === 'PageDown' ? 1 : -1) }
     else if (k === 'ArrowUp' || k === '+' || k === '=' || k === 'Enter') space.stepLevel(1)
     else if (k === 'ArrowDown' || k === '-') space.stepLevel(-1)
     else if (k === 'Escape') { if (!space.back()) return }
-    else if (k === 'Home') space.travel(space.order[0])
-    else if (k === 'End') space.travel(space.order[space.order.length - 1])
+    else if (k === 'Home' || k === 'End') { const i = space.order[k === 'Home' ? 0 : space.order.length - 1]; if (space.z.to < PHOTO) { space.keyed = true; space.goTo(i) } space.travel(i) }
     else if (k === '0') space.go(space.centerItem(), 0, { remember: false })
     else return
     any()

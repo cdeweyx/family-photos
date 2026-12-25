@@ -16,6 +16,16 @@ const brief = (m: Mark, tight: boolean) => (YEAR.test(m.label) ? (!tight ? m.lab
 /** The tab you're at says its whole name, and the others move over to make room for it. */
 const wide = (m: Mark, tight: boolean) => (brief(m, tight) === m.label ? m.w : Math.max(m.w, YEAR.test(m.label) ? 38 : Math.min(innerWidth * 0.5, m.label.length * 8 + 16)))
 
+/** A tab with no room for its name has its cover picture instead, so you can tell whose it is. The same part of it that's in the cover's window. */
+function Face({ cat, n, w }: { cat: Catalog; n: number; w: number }) {
+  const s = live.space!, i = s.frontAt(n)
+  if (i === undefined || w < 10) return null
+  const it = cat.items[i], [l, t, r, b] = s.cropOf(i) ?? [0, 0, 0, 0], a = it.w / it.h, W = w - 4, H = FACE, tall = Math.max(H / (1 - t - b), W / a / (1 - l - r)), wide = tall * a
+  const x = l * wide + (wide * (1 - l - r) - W) / 2, y = t * tall + (tall * (1 - t - b) - H) / 2
+  return <i class="face-of" style={{ backgroundImage: `url("${mediaUrl(it, 's')}")`, backgroundSize: `${wide.toFixed(1)}px ${tall.toFixed(1)}px`, backgroundPosition: `${(-x).toFixed(1)}px ${(-y).toFixed(1)}px` }} />
+}
+const FACE = 36
+
 /** How far a press can wander and still be a press. A fingertip rolls as it lifts, a mouse doesn't. */
 const SLOP = { touch: 14, other: 4 }
 
@@ -81,7 +91,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
     const half = 78
     bubble.current!.style.transform = `translate3d(${clamp(e.clientX, half + 12, innerWidth - half - 12)}px,0,0)`
   }
-  const tight = marks.some((m) => m.w < 36)
+  const tight = marks.some((m) => m.w < 36), faces = marks.some((m) => !YEAR.test(m.label) && !brief(m, tight))
   const aimed = aim >= 0 ? live.space?.frontAt(aim) : undefined
   const it = aimed !== undefined ? cat.items[aimed] : over === null ? null : cat.items[over]
   const me = marks[big], grown = me ? wide(me, tight) : 0, first = marks[0]?.x ?? 0, end = marks.length ? marks[marks.length - 1].x + marks[marks.length - 1].w : 0
@@ -122,7 +132,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         s.travel(s.groups[g].hero)
       }}>
       <div class="strip-window" ref={win} />
-      <div class="strip-years" ref={years}>{marks.map((m, n) => { const c = clothOf(m.id), on = n === (aim >= 0 ? aim : here); return <span key={m.id + m.x} class={on ? 'here' : ''} style={{ '--x': `${shift(m, n).toFixed(1)}px`, '--w': `${size(m, n).toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil }}>{n === big ? m.label : brief(m, tight)}</span> })}</div>
+      <div class={'strip-years' + (faces ? ' faces' : '')} ref={years}>{marks.map((m, n) => { const c = clothOf(m.id), on = n === (aim >= 0 ? aim : here); return <span key={m.id + m.x} class={on ? 'here' : ''} style={{ '--x': `${shift(m, n).toFixed(1)}px`, '--w': `${size(m, n).toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil }}>{n === big ? m.label : brief(m, tight) || (faces && <Face cat={cat} n={n} w={size(m, n)} />)}</span> })}</div>
       <div class={'strip-bubble' + (it ? ' on' : '')} ref={bubble}>
         {it && <div><img src={mediaUrl(it, 's')} alt="" style={it.rot ? { transform: `rotate(${it.rot}deg)` } : undefined} /><b>{aimed !== undefined ? marks[aim]?.label : when(titleOf(cat, it, cat.items.indexOf(it)), it.d, it.conf)}</b></div>}
       </div>

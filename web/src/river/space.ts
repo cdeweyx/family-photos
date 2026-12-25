@@ -126,6 +126,13 @@ export class Space {
   onInput: () => void = () => {}
   /** The year whose number is at a point on the screen, or -1. */
   onNumber: (x: number, y: number) => number = () => -1
+  /** The moment whose words are at a point on the screen, by its name, or nothing. */
+  onWords: (x: number, y: number) => string = () => ''
+  /** The picture those words are about. */
+  about(x: number, y: number): number {
+    const key = this.onWords(x, y), g = key ? this.groups.find((g) => g.key === key) : undefined, z = clamp(Math.round(this.z.to), 0, PHOTO)
+    return g ? (this.layouts[z].alpha[g.hero] > 0.5 ? g.hero : g.items.find((i) => this.layouts[z].alpha[i] > 0.5) ?? -1) : -1
+  }
   /** A single tap on the picture that's already open. */
   onTapOpen: () => void = () => {}
   /** A second tap right after it, on a film. */
@@ -1001,6 +1008,7 @@ export class Space {
   /** Dive to a picture (or rise to any level) in one move, and remember the way back. */
   go(i: number, z = PHOTO, opts: { remember?: boolean; response?: number } = {}) {
     if (this.groupOf[i] < 0) return
+    this.marked = i
     this.whole()
     const ends = (q: number) => q < 1.001 || q > PHOTO - 0.001
     if (ends(z) && (this.straight || ends(this.z.x))) { if (i !== this.pin.i) this.byStep(); this.straight = true } else this.byStep()
@@ -1077,10 +1085,58 @@ export class Space {
     }
     return false
   }
+  /** Keys are doing the moving, so what Enter opens has a ring around it. */
+  keyed = false
+  /** Where the keys have got to. On the ledge it stands for its whole book. */
+  private marked = -1
+  /** What Enter opens: a book on the ledge, a picture in an album. */
+  mark(): { i: number; band: number } | null {
+    const z = clamp(Math.round(this.z.to), 0, PHOTO)
+    if (z === PHOTO || this.air.to > 0.5 || this.reel || !this.order.length) return null
+    const had = this.marked >= 0 && this.groupOf[this.marked] >= 0
+    if (!z) {
+      const band = had ? this.bandOfItem[this.marked] : Math.max(0, this.books.findIndex((b) => b.x + b.w * 0.5 > 0))
+      return { i: this.frontAt(band)!, band }
+    }
+    // Not every picture is out at every closeness. One that's in a stack is opened from the picture on top of it.
+    const out = this.layouts[z].alpha, i = !had ? this.centerItem() : out[this.marked] > 0.5 ? this.marked : this.groups[this.groupOf[this.marked]].items.find((j) => out[j] > 0.5) ?? this.centerItem()
+    return { i, band: this.bandOfItem[i] }
+  }
+  /** Where that is on the screen, once things are still. */
+  ring(): [number, number, number, number] | null {
+    const m = this.keyed && !this.busy ? this.mark() : null
+    if (!m) return null
+    if (this.z.to < 0.5) { const b = this.books[m.band]; return b ? [b.x, b.top, b.w, b.h] : null }
+    const { cur } = this, o = m.i * 4, g = Math.sqrt(cur[o + 2] * cur[o + 3]) * rim(this.items[m.i])[0], w = cur[o + 2] + g * 2, h = cur[o + 3] + g * 2
+    return [cur[o] - w / 2, cur[o + 1] - h / 2, w, h]
+  }
+  /** The arrow keys: one book along the ledge, one picture along an album. The first press only shows where you are. */
+  nudge(d: number) {
+    const m = this.mark(), z = Math.round(this.z.to), shown = this.keyed || this.marked >= 0
+    this.keyed = true
+    if (!m) return this.step(d)
+    let i = m.i
+    if (shown && !z) i = this.frontAt(clamp(m.band + d, 0, this.bandStart.length - 1))!
+    else if (shown) { const out = this.layouts[z].alpha, list = this.order; let k = list.indexOf(i) + d; while (k >= 0 && k < list.length && out[list[k]] <= 0.5) k += d; if (k >= 0 && k < list.length) i = list[k] }
+    this.goTo(i)
+  }
+  /** The keys go to this one, and the room moves over if it's near an edge. */
+  goTo(i: number) {
+    this.marked = i
+    const z = Math.round(this.z.to), b = z ? null : this.layouts[0].boxes![this.bandOfItem[i]], r = this.layouts[z].rect, w = b ? b.w : r[i * 4 + 2], x = (b ? b.x + w / 2 : r[i * 4]) - this.cam.to
+    if (this.zooming || x - w / 2 < this.inset || x + w / 2 > this.W - this.inset * 1.5) this.travel(i)
+    this.wake()
+  }
+  /** Enter. */
+  openMark() {
+    const m = this.mark()
+    if (!m) return this.stepLevel(1)
+    if (this.z.to < 0.5) this.enter(m.band); else this.go(m.i)
+  }
   stepLevel(d: number) {
     if (d < 0 && this.z.to < 0.5) return this.throwUp()
     if (d > 0 && this.z.to < 0.5 && this.air.to > 0.5) return this.settle()
-    const i = this.pointer.inside && this.hover >= 0 && d > 0 && this.z.x < PHOTO ? this.hover : this.centerItem()
+    const i = this.keyed && this.mark() ? this.mark()!.i : this.pointer.inside && this.hover >= 0 && d > 0 && this.z.x < PHOTO ? this.hover : this.centerItem()
     this.go(i, clamp(Math.round(this.z.to) + d, 0, PHOTO), { remember: false })
   }
   /** Into a year, from its number: its beginning, with the number still in view. */
@@ -1114,6 +1170,7 @@ export class Space {
     const b = this.bandStart[band]
     if (!b) return
     const i = this.coverOf(b)
+    this.marked = i
     if (this.z.to > 0.5 && this.z.to < 1.5 && !this.zooming) {
       const L = this.layouts[1], [lo, hi] = this.bounds(1), to = clamp(L.boxes![band].x - this.inset, lo, hi)
       if (!this.reduced) return this.slide(to, 0.42)
@@ -1224,6 +1281,8 @@ export class Space {
     return this.nearestAlong(PHOTO, x)
   }
 
+  /** A hand took over from the keys. */
+  letGoOfKeys() { this.marked = -1; if (this.keyed) { this.keyed = false; this.wake() } }
   setPointer(x: number, y: number, inside: boolean) {
     // Pressing where you already are isn't a move: a quick tap opens the picture that's up.
     if (Math.hypot(x - this.pointer.x, y - this.pointer.y) > 2 || inside !== this.pointer.inside) { this.moved = true; this.lookAway = false }
@@ -1341,7 +1400,7 @@ export class Space {
     this.deep = Math.abs(more) < 0.002 ? this.near : this.deep + more * (1 - Math.exp(-dt * 12))
     if (this.deep !== this.near) this.fading = true
     this.ground = this.shade()
-    if (this.reel?.covers) { gpu.begin(this.ground); tex.can.fresh(); this.sight.fill(0); if (tex.develop(this.sight, 1, now)) this.dirty = 2; this.reel.draw(now); return this.onFrame(this.report(-1)) }
+    if (this.reel?.covers) { gpu.begin(this.ground); tex.can.fresh(); tex.flip.clear(now); this.sight.fill(0); if (tex.develop(this.sight, 1, now)) this.dirty = 2; this.reel.draw(now); return this.onFrame(this.report(-1)) }
     const home = z < 1
     this.look(dt, home)
 
@@ -1580,6 +1639,8 @@ export class Space {
   private coverOf(b: { from: number; to: number }) { return frontOf(this.items, [this.groups[this.groupOf[this.order[b.from]]]], Array.from(this.order.subarray(b.from, b.to))) }
   /** The name on the book a picture's in. */
   bookOf(i: number) { return this.bandStart[this.bandOfItem[i]]?.label ?? '' }
+  /** Which one of its book's pictures this is, and how many there are. */
+  placeOf(i: number): [number, number] { const b = this.bandStart[this.bandOfItem[i]]; return b ? [this.order.indexOf(i) - b.from + 1, b.to - b.from] : [0, 0] }
   private vis = new Float32Array(6 * 20000)
   private fading = false
   private held = -1
