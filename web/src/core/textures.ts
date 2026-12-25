@@ -16,6 +16,9 @@ export class Allowance {
   }
 }
 
+/** Gives a picture's memory back now, not whenever the browser next tidies up. Safari can be hundreds of megabytes behind. */
+export const letGo = (...all: Pixels[]) => { for (const x of all) (x.data.buffer as { transfer?: (n: number) => unknown }).transfer?.(0) }
+
 /** A few workers share the decoding. */
 export class Decoder {
   private workers: Worker[]
@@ -130,7 +133,9 @@ export class Pool {
       this.pending.delete(it)
     }
     for (const it of this.failed.keys()) if (!keep.has(it)) this.failed.delete(it)
-    for (let i = 0; i < max && this.pending.size < this.spec.inflight; i++) {
+    // Nor is there any use for one that's here but was scrolled past before its turn.
+    this.ready = this.ready.filter((r) => { const ok = r.slot >= 0 || keep.has(r.item); if (!ok) letGo(...r.levels); return ok })
+    for (let i = 0; i < max && this.pending.size + this.ready.length < this.spec.inflight; i++) {
       const it = list[i]
       if (this.slotOf[it] >= 0 || this.pending.has(it) || (this.failed.get(it)?.at ?? 0) > performance.now()) continue
       if (this.ready.some((r) => r.item === it)) continue
@@ -144,7 +149,8 @@ export class Pool {
         if (wanted) this.pending.delete(it)
         if (levels) this.failed.delete(it)
         if (levels && this.items[it]?.id === id) this.ready.push({ item: it, levels, slot: -1, level: 0, row: 0 })
-        else if (!levels && wanted) { const n = (this.failed.get(it)?.n ?? 0) + 1; this.failed.set(it, { n, at: performance.now() + Math.min(60000, 1000 * 2 ** n) }) }
+        else if (levels) letGo(...levels)
+        else if (wanted) { const n = (this.failed.get(it)?.n ?? 0) + 1; this.failed.set(it, { n, at: performance.now() + Math.min(60000, 1000 * 2 ** n) }) }
       })
       this.pending.set(it, job)
     }
@@ -163,7 +169,7 @@ export class Pool {
     for (const job of this.pending.values()) this.dec.cancel(job)
     this.pending.clear()
     this.failed.clear()
-    for (const r of this.ready) if (r.slot >= 0) { this.used[r.slot] = 0; this.free.push(r.slot) }
+    for (const r of this.ready) { letGo(...r.levels); if (r.slot >= 0) { this.used[r.slot] = 0; this.free.push(r.slot) } }
     this.ready = []
   }
   forget(item: number) {
@@ -181,7 +187,7 @@ export class Pool {
     while (ready.length) {
       const r = ready[0]
       if (r.slot < 0) {
-        if (this.slotOf[r.item] >= 0 || (r.slot = this.take()) < 0) { ready.shift(); continue }
+        if (this.slotOf[r.item] >= 0 || (r.slot = this.take()) < 0) { letGo(...r.levels); ready.shift(); continue }
         // Nobody else gets this place while it's being filled.
         this.used[r.slot] = Infinity
       }
@@ -190,7 +196,7 @@ export class Pool {
         const i = r.level, { data, width, height } = r.levels[i], n = this.can.rows(width, height - r.row)
         if (n <= 0) return
         gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, i, (cx * spec.cell[0]) >> i, ((cy * spec.cell[1]) >> i) + r.row, layer, width, n, 1, gl.RGBA, gl.UNSIGNED_BYTE, data, r.row * width * 4)
-        if ((r.row += n) >= height) { r.level++; r.row = 0 }
+        if ((r.row += n) >= height) { letGo(r.levels[i]); r.level++; r.row = 0 }
       }
       ready.shift()
       this.slotOf[r.item] = r.slot

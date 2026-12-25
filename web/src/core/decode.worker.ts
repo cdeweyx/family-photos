@@ -1,5 +1,5 @@
 // Fetches and decodes pictures off the main thread, already sized and turned for the graphics card.
-export interface Job { n: number; url: string; w: number; h: number; mips: number; rot: number; fit: 'stretch' | 'none'; }
+export interface Job { n: number; url: string; w: number; h: number; mips: number; rot: number; fit: 'stretch' | 'none' }
 export interface Pixels { data: Uint8Array; width: number; height: number }
 const dead = new Set<number>()
 /** One canvas, used again for every picture. A new one each time piles up faster than it's cleared away. */
@@ -24,6 +24,7 @@ self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
     const blob = await res.blob()
     if (dead.delete(n)) return self.postMessage({ n, dead: true })
     let src: ImageBitmap = await createImageBitmap(blob, { colorSpaceConversion: 'default' })
+    if (dead.delete(n)) { src.close(); return self.postMessage({ n, dead: true }) }
     // Whole, and no larger than it's asked for. Made smaller before it's turned: a phone's canvas comes out empty past 16 megapixels.
     if (fit === 'none' && w) {
       const side = rot % 180 !== 0, k = Math.min(1, w / (side ? src.height : src.width), h / (side ? src.width : src.height))

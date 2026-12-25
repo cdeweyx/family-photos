@@ -1,6 +1,6 @@
 // Draws every tile in one go. Each tile picks the sharpest picture that has arrived, and fades it in over the last.
 import type { Catalog } from '../core/types.ts'
-import { type Held, Textures } from '../core/textures.ts'
+import { type Held, letGo, Textures } from '../core/textures.ts'
 import type { Pixels } from '../core/decode.worker.ts'
 import { EYE } from './air.ts'
 
@@ -392,7 +392,7 @@ export class Gpu {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     const f = { src, row: 0, solo: { tex, w, h }, done }
     this.filling.push(f)
-    return () => { const at = this.filling.indexOf(f); if (at >= 0) { this.filling.splice(at, 1); gl.deleteTexture(tex) } }
+    return () => { const at = this.filling.indexOf(f); if (at >= 0) { this.filling.splice(at, 1); gl.deleteTexture(tex); letGo(src) } }
   }
   private filling: { src: Pixels; row: number; solo: Solo; done: (s: Solo) => void }[] = []
   /** The next strips of whichever big pictures are on their way. True while there's more to come. */
@@ -407,6 +407,7 @@ export class Gpu {
       if ((f.row += n) >= height) {
         gl.generateMipmap(gl.TEXTURE_2D)
         this.filling.shift()
+        letGo(f.src)
         f.done(f.solo)
       }
     }

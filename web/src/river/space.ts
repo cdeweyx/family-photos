@@ -13,7 +13,7 @@ import { EXTRA, Flock } from './flock.ts'
 import { showable } from './groups.ts'
 import type { Lent, Reel } from './reel.ts'
 import { rnd } from './air.ts'
-import type { Held } from '../core/textures.ts'
+import { type Held, letGo } from '../core/textures.ts'
 
 export const PHOTO = 4
 // One room, the same pale wall however close you are. It goes a shade deeper behind an open picture. Only Play turns the lights off (reel.ts).
@@ -1641,6 +1641,7 @@ export class Space {
         mine.job = gpu.tex.dec.get({ url: mediaUrl(it, 'l'), w: most, h: most, mips: 1, rot: it.rot ?? 0, fit: 'none' }, (b) => {
           mine.job = 0
           mine.less = !!b && Math.max(b[0].width, b[0].height) === most
+          if (b && this.full !== mine) letGo(...b)
           if (b && this.full === mine) gpu.picture(b[0], (s) => {
             if (this.full !== mine) return gpu.drop(s)
             mine.now = s
@@ -1657,6 +1658,7 @@ export class Space {
       full.less = false
       full.job = gpu.tex.dec.get({ url: mediaUrl(this.items[i], 'l'), w: this.longest, h: this.longest, mips: 1, rot: this.items[i].rot ?? 0, fit: 'none' }, (b) => {
         full.job = 0
+        if (b && this.full !== full) letGo(...b)
         if (b && this.full === full) gpu.picture(b[0], (s) => { if (this.full !== full) return gpu.drop(s); gpu.drop(full.now); full.now = s; this.wake() })
         this.wake()
       })
