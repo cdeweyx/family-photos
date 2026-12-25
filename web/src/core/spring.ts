@@ -135,3 +135,12 @@ export const smooth = (a: number, b: number, x: number) => {
 }
 /** Past an edge, follow less and less. */
 export const rubber = (over: number, size: number, c = 0.55) => (over * size * c) / (size + c * Math.abs(over))
+/** The tab a press is meant for: the nearest one. The one you're already at gives a little of its room to its neighbors. */
+export function meant(x: number, spans: number[], lit: number): number {
+  let best = 0, near = Infinity
+  for (let n = 0; n * 2 < spans.length; n++) {
+    const give = n === lit ? Math.min(10, (spans[n * 2 + 1] - spans[n * 2]) / 4) : 0, off = Math.max(0, spans[n * 2] + give - x, x - spans[n * 2 + 1] + give)
+    if (off < near) { near = off; best = n }
+  }
+  return best
+}

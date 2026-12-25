@@ -1,8 +1,9 @@
 // Sit back and it plays: one picture, a breath, then on through the years. Films run with their sound.
 import { signal } from '@preact/signals'
 import { clamp } from '../core/spring.ts'
+import { opens } from './layout.ts'
 import { PHOTO, type Space } from './space.ts'
-import { cat, chrome, live, narrowed } from './store.ts'
+import { by, cat, chrome, live, narrowed } from './store.ts'
 
 export const show = signal<{ paused: boolean; dark: boolean; year: string } | null>(null)
 const NOTHING = { paused: false, dark: false, year: '' }
@@ -35,6 +36,14 @@ export function picks(space: Space): number[] {
   return [...years].flatMap(([band, l]) => (few || chosen.has(band) ? l : [...l].sort((a, b) => worth(b) - worth(a)).slice(0, Math.min(14, Math.max(3, Math.ceil(l.length * 0.6))))).sort((a, b) => space.order.indexOf(a) - space.order.indexOf(b)))
 }
 
+/** Every stop, in order, for the books that are out. */
+function stops(s: Space): number[] {
+  const l = picks(s)
+  // Whole years play from January on. A few pictures picked out of them open with the best of those.
+  if (by.value === 'year') return narrowed.value ? opens(s.items, l) : l
+  return s.stripMarks.flatMap((_, band) => opens(s.items, l.filter((i) => s.bandOfItem[i] === band), s.frontAt(band)))
+}
+
 /** The time of year decides what comes first: Christmases in December, Halloweens at the end of October. */
 export function inSeason(day = new Date()): string | null {
   const m = day.getMonth(), d = day.getDate()
@@ -52,17 +61,24 @@ function seasonFirst(s: Space, l: number[]): number[] {
   return [...first, ...l.filter((i) => !taken.has(i))]
 }
 
+/** The stop to start at from here: this very picture, or the next one along in the same book. */
+function nearest(s: Space, i: number): number {
+  const band = s.bandOfItem[i], mine = list.filter((j) => s.bandOfItem[j] === band), place = s.order.indexOf(i)
+  // With a book just opened, its front is in the middle, and that's its beginning.
+  const to = by.value !== 'year' && i === s.frontAt(band) ? mine[0] : mine.includes(i) ? i : mine.find((j) => s.order.indexOf(j) >= place) ?? mine.at(-1)
+  return Math.max(0, list.indexOf(to ?? list.find((j) => s.order.indexOf(j) >= place)!))
+}
+
 /** Where Play was started from, to go back there. */
 let from: { i: number; z: number } | null = null
 export function play() {
   const s = live.space!
-  list = picks(s)
+  list = stops(s)
   if (!list.length) return
   chrome.value = false
   // From where you are. With the whole life in view, from the start.
-  const here = s.order.indexOf(s.centerItem())
-  if (s.z.to < 0.5 && !narrowed.value) list = seasonFirst(s, list)
-  at = s.z.to < 0.5 ? 0 : Math.max(0, list.findIndex((i) => s.order.indexOf(i) >= here))
+  if (s.z.to < 0.5 && by.value === 'year' && !narrowed.value) list = seasonFirst(s, list)
+  at = s.z.to < 0.5 ? 0 : nearest(s, s.centerItem())
   from = { i: s.centerItem(), z: Math.round(s.z.to) }
   show.value = NOTHING
   s.touring = true

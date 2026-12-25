@@ -99,6 +99,12 @@ export function bandsOf(groups: Group[]) {
 }
 /** The picture on the front of a year's box. */
 export const cover = (items: Item[], list: number[]) => best(items, list)
+/** Where Play begins. A person, a place or an occasion opens on the picture on its front. When that's a film it's the best still it stops at, since old tape swings about, or the front after all when there are none. */
+export function opens(items: Item[], list: number[], front?: number): number[] {
+  const still = (i?: number): i is number => i !== undefined && items[i].k === 'p', stills = list.filter(still)
+  const first = still(front) ? front : stills.length ? (still(list[0]) ? list[0] : cover(items, stills)) : front ?? list[0]
+  return first === undefined ? list : [first, ...list.filter((i) => i !== first)]
+}
 
 /** How far in from the side the ledge starts when it's wider than the page, so its first book lines up with the name. */
 export const ledgeEdge = (w: number) => (w < 700 ? 10 : 32)
@@ -243,11 +249,10 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
       if (s.w >= 700) return foot + (v.label.length * (s.w >= 1800 ? 12 : 10) > w - 12 ? (s.w >= 1800 ? 30 : 25) : 0)
       return foot + 10 + (v.label.length * 9 > w - 12 ? 22 : 0)
     }
-    const place = (list: number[], w: number, most?: (n: number) => number) => {
+    const place = (list: number[], w: number, most?: (n: number) => number, second = 0) => {
       let y = top
       for (const n of list) {
-        // On a phone the second row starts at the same height in every column.
-        if (s.w < 700 && n === list[1] && list.length === 2) y = Math.max(y, top + tall / 2)
+        if (n === list[1]) y = Math.max(y, top + second)
         const i = heads[n], h = hold(out, items, i, x, y, most ? Math.min(w, most(n) * outer(items[i])) : w)
         behind(out, b.groups[n].items, i)
         words.set([x, y + h, w], (first + n) * 3)
@@ -276,17 +281,24 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
       const w = s.w * 0.69
       const tight = new Map<number, number>()
       const most = (n: number) => tight.get(n) ?? (n === at ? tall - under(b.groups[n], w) : Math.min(tall * 0.405, tall / 2 - under(b.groups[n], w)))
+      const cols: number[][] = []
+      const tallOf = (n: number) => Math.min(w / outer(items[heads[n]]), most(n)) + under(b.groups[n], w)
       let c: number[] = [], used = 0
       for (const n of [at, ...rest]) {
-        const i = heads[n], spare = tall - used - under(b.groups[n], w)
+        const spare = tall - used - under(b.groups[n], w)
         // Under the cover there's sometimes room for a smaller one.
         if (c.length === 1 && c[0] === at && spare > 96 && spare < most(n)) tight.set(n, spare)
-        const h = Math.min(w / outer(items[i]), most(n)) + under(b.groups[n], w)
-        if (c.length && used + h > tall + 14) { place(c, w, most); c = []; used = 0 }
+        const h = tallOf(n)
+        if (c.length && used + h > tall + 14) { cols.push(c); c = []; used = 0 }
         c.push(n)
         used += h
       }
-      if (c.length) place(c, w, most)
+      if (c.length) cols.push(c)
+      // The second picture sits right under the first. Where two columns come out nearly the same, they line up.
+      const firsts = cols.filter((l) => l.length === 2).map((l) => tallOf(l[0])).filter((h) => h <= tall / 2 + 1).sort((a, b) => b - a)
+      const lines: number[] = []
+      for (const h of firsts) if (!lines.length || lines[lines.length - 1] - h > 40) lines.push(h)
+      for (const l of cols) place(l, w, most, lines.findLast((y) => y >= tallOf(l[0]) && y - tallOf(l[0]) <= 40))
       return x - g
     }
     for (let n = 0; n < rest.length;) {

@@ -1437,6 +1437,8 @@ export class Space {
     gpu.mat(x + (r - l) / 2, y + (b - t) / 2, w + l + r, h + t + b, [x - (x + (r - l) / 2), y - (y + (b - t) / 2), off ? 0 : w, off ? 0 : h],
       g, v[p + 5] * held * (1 - this.dim.x), dim, lies, n)
   }
+  /** The picture on the front of a book. */
+  frontAt(band: number): number | undefined { const b = this.bandStart[band]; return b && this.coverOf(b) }
   private coverOf(b: { from: number; to: number }) { return frontOf(this.items, [this.groups[this.groupOf[this.order[b.from]]]], Array.from(this.order.subarray(b.from, b.to))) }
   /** The name on the book a picture's in. */
   bookOf(i: number) { return this.bandStart[this.bandOfItem[i]]?.label ?? '' }
