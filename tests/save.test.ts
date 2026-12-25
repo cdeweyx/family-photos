@@ -100,13 +100,23 @@ describe('getting the file', () => {
   it('makes a JPEG of any other kind, turned the way it shows', async () => {
     const made = new Uint8Array(await camera()), calls: unknown[] = []
     const pen = new Proxy({} as Record<string, unknown>, { get: (o, k: string) => o[k] ?? ((...a: unknown[]) => calls.push([k, ...a])), set: (o, k: string, v) => { o[k] = v; return true } })
-    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    vi.stubGlobal('matchMedia', () => ({ matches: false })); vi.stubGlobal('navigator', { userAgent: '', platform: 'MacIntel', maxTouchPoints: 0 })
     vi.stubGlobal('fetch', async () => answer(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), 'image/png'))
     vi.stubGlobal('createImageBitmap', async () => ({ width: 60, height: 40, close() {} }))
     vi.stubGlobal('OffscreenCanvas', class { width: number; height: number; constructor(w: number, h: number) { this.width = w; this.height = h; calls.push(['size', w, h]) } getContext() { return pen } async convertToBlob(o: unknown) { calls.push(['as', o]); return new Blob([made], { type: 'image/jpeg' }) } })
     const file = await fetchPhoto(photo({ rot: 90 }), 'a.jpg'), b = Buffer.from(await file.arrayBuffer())
     expect(calls).toContainEqual(['size', 40, 60]); expect(calls).toContainEqual(['rotate', Math.PI / 2]); expect(calls).toContainEqual(['as', { type: 'image/jpeg', quality: 0.95 }])
     expect((await sharp(b).metadata()).format).toBe('jpeg'); expect(b.toString('latin1')).not.toMatch(SECRETS)
+  })
+  it("keeps a phone's or a tablet's canvas under 16 megapixels", async () => {
+    const made = new Uint8Array(await camera()); let size = 0
+    vi.stubGlobal('fetch', async () => answer(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), 'image/png'))
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 8000, height: 6000, close() {} }))
+    vi.stubGlobal('OffscreenCanvas', class { constructor(w: number, h: number) { size = w * h } getContext() { return new Proxy({}, { get: () => () => {}, set: () => true }) } async convertToBlob() { return new Blob([made], { type: 'image/jpeg' }) } })
+    const on = async (platform: string, maxTouchPoints: number, coarse: boolean) => { vi.stubGlobal('navigator', { userAgent: '', platform, maxTouchPoints }); vi.stubGlobal('matchMedia', () => ({ matches: coarse })); await fetchPhoto(photo(), 'a.jpg'); return size }
+    expect(await on('Linux armv81', 5, true), 'an Android').toBeLessThanOrEqual(16.01e6)
+    expect(await on('MacIntel', 5, false), 'an iPad with a mouse, saying it is a Mac').toBeLessThanOrEqual(16.01e6)
+    expect(await on('MacIntel', 0, false), 'a Mac').toBe(48e6)
   })
   it('gives nothing when it was refused, or the sign-in has ended', async () => {
     vi.stubGlobal('location', { reload: vi.fn() }); vi.stubGlobal('sessionStorage', { getItem: () => null, setItem() {} })
@@ -139,13 +149,19 @@ describe('how it gets to you', () => {
   const file = new File(['x'], '1974 Kites.jpg', { type: 'image/jpeg' }), clicks: { download: string }[] = []
   const page = () => { clicks.length = 0; vi.stubGlobal('document', { body: { append() {} }, createElement: () => { const a = { download: '', href: '', click: () => clicks.push(a), remove() {} }; return a } }) }
   const no = (name: string) => vi.stubGlobal('navigator', { share: async () => { throw new DOMException('', name) } })
-  it('goes to the share sheet only on a phone or tablet that takes files', () => {
-    const on = (coarse: boolean, nav: object) => { vi.stubGlobal('matchMedia', () => ({ matches: coarse })); vi.stubGlobal('navigator', { maxTouchPoints: 0, platform: '', ...nav }); return shares() }, takes = { canShare: () => true }
-    expect(on(true, takes)).toBe(true)
-    expect(on(false, { ...takes, platform: 'MacIntel', maxTouchPoints: 5 })).toBe(true)
-    expect(on(false, { ...takes, platform: 'MacIntel' })).toBe(false)
-    expect(on(false, { ...takes, platform: 'Win32', maxTouchPoints: 10 })).toBe(false)
-    expect(on(true, {})).toBe(false); expect(on(true, { canShare: () => false })).toBe(false)
+  it('goes to the share sheet only on an iPhone or an iPad that takes files', () => {
+    const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15', takes = { canShare: () => true }
+    const on = (userAgent: string, platform: string, maxTouchPoints: number, more: object = takes) => { vi.stubGlobal('navigator', { userAgent, platform, maxTouchPoints, ...more }); return shares() }
+    const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1', ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'
+    expect(on(IPHONE, 'iPhone', 5), 'an iPhone').toBe(true)
+    expect(on(IPHONE.replace('Version/26.0', 'CriOS/143.0.0.0'), 'iPhone', 5), 'Chrome on an iPhone').toBe(true)
+    expect(on(IPHONE.replace('iPhone;', 'iPad;'), 'iPad', 5), 'an iPad that says so').toBe(true)
+    expect(on(MAC, 'MacIntel', 5), 'an iPad that says it is a Mac').toBe(true)
+    expect(on(MAC, 'MacIntel', 0), 'a Mac').toBe(false)
+    expect(on(ANDROID, 'Linux armv81', 5), 'an Android').toBe(false)
+    expect(on('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36', 'Linux armv81', 5), 'an Android asked for the desktop site').toBe(false)
+    expect(on('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36', 'Win32', 10), 'a Windows tablet').toBe(false)
+    expect(on(IPHONE, 'iPhone', 5, {}), 'one too old to share').toBe(false); expect(on(IPHONE, 'iPhone', 5, { canShare: () => false }), 'one that takes no files').toBe(false)
   })
   it('says it was shared, and that closing the sheet is nothing', async () => {
     const given: unknown[] = []
