@@ -121,6 +121,8 @@ export class Pool {
     this.slotOf.fill(-1); this.itemIn.fill(-1); this.used.fill(0)
     this.free = Array.from({ length: this.capacity }, (_, i) => this.capacity - 1 - i)
   }
+  /** Hands it back now, when something else needs the room more. */
+  clear(now: number) { if (this.spec.rare && this.tex) { this.want([], now); this.last = -Infinity; this.rest(now) } }
   /** Ask for these, best first. Call every frame. Returns true while something is still on its way. */
   want(list: number[], now: number, inflight = this.spec.inflight): boolean {
     if (list.length) { this.last = now; if (!this.tex) this.make() } else this.rest(now)
