@@ -9,11 +9,16 @@ import type { Files } from './store.ts'
 const CODE = `const same = async (a, b) => { const k = crypto.getRandomValues(new Uint8Array(32)), key = await crypto.subtle.importKey('raw', k, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']), t = new TextEncoder(); return crypto.subtle.verify('HMAC', key, await crypto.subtle.sign('HMAC', key, t.encode(a)), t.encode(b)) }
 export default { async fetch(req, env) {
   if (!env.WORD || Date.now() > Number(env.UNTIL) || !(await same(req.headers.get('x-word') ?? '', env.WORD))) return new Response(null, { status: 404 })
-  const name = new URL(req.url).pathname.slice(1), ssecKey = req.headers.get('x-lock') || undefined
+  const { pathname, searchParams: ask } = new URL(req.url), name = pathname.slice(1), id = ask.get('id'), ssecKey = req.headers.get('x-lock') || undefined
   try {
     if (req.method === 'GET' && !name) { const out = []; let cursor; do { const l = await env.FILES.list({ cursor }); for (const o of l.objects) out.push([o.key, o.size]); cursor = l.truncated ? l.cursor : undefined } while (cursor); return Response.json(out) }
     if (!/^[0-9a-f]{40}$/.test(name)) return new Response(null, { status: 400 })
-    if (req.method === 'PUT') { if (!ssecKey) return new Response(null, { status: 400 }); await env.FILES.put(name, req.body, { ssecKey }); return new Response('ok') }
+    if ((req.method === 'PUT' || req.method === 'POST') && !ssecKey) return new Response(null, { status: 400 })
+    // A big film comes in parts, since one request can only carry 100 MB.
+    if (req.method === 'POST' && !id) return Response.json((await env.FILES.createMultipartUpload(name, { ssecKey })).uploadId)
+    if (req.method === 'POST') return Response.json((await env.FILES.resumeMultipartUpload(name, id).complete(await req.json())).size)
+    if (req.method === 'PUT' && id) return Response.json(await env.FILES.resumeMultipartUpload(name, id).uploadPart(Number(ask.get('part')), await req.arrayBuffer(), { ssecKey }))
+    if (req.method === 'PUT') { await env.FILES.put(name, req.body, { ssecKey }); return new Response('ok') }
     if (req.method === 'DELETE') { await env.FILES.delete(name); return new Response('ok') }
     // Only says whether a file opens. It never sends one back.
     if (req.method === 'GET') { try { const o = await env.FILES.get(name, { ssecKey, range: { offset: 0, length: 1 } }); await o?.body.cancel(); return Response.json(!!o) } catch { return Response.json(false) } }
@@ -21,6 +26,8 @@ export default { async fetch(req, env) {
   return new Response(null, { status: 405 })
 } }`
 
+/** How much of a big file goes in one request. The storage wants every part but the last the same size. */
+const PART = 32 * 1024 * 1024
 export interface Dock extends Files { close(): void }
 export async function dock(o: { root: string; account: string; bucket: string; fileKey: string }): Promise<Dock> {
   const dir = mkdtempSync(join(tmpdir(), 'dock-')), word = randomBytes(32).toString('hex'), name = `${o.bucket}-dock-${randomBytes(3).toString('hex')}`, config = join(dir, 'wrangler.json')
@@ -54,7 +61,13 @@ export async function dock(o: { root: string; account: string; bucket: string; f
     }
   }
   return {
-    put: async (n, b) => void (await ask('PUT', n, b)), remove: async (n) => void (await ask('DELETE', n)),
+    put: async (n, b) => {
+      if (b.length <= PART * 2) return void (await ask('PUT', n, b))
+      const id = encodeURIComponent((await (await ask('POST', n)).json()) as string), parts: unknown[] = []
+      for (let at = 0; at < b.length; at += PART) parts.push(await (await ask('PUT', `${n}?id=${id}&part=${parts.length + 1}`, b.subarray(at, at + PART))).json())
+      const size = await (await ask('POST', `${n}?id=${id}`, Buffer.from(JSON.stringify(parts)))).json()
+      if (size !== b.length) throw new Error('A film arrived with a different size than it left with.')
+    }, remove: async (n) => void (await ask('DELETE', n)),
     list: async () => new Map((await (await ask('GET', '')).json()) as [string, number][]),
     opens: async (n, lock) => (await (await ask('GET', n, undefined, lock)).json()) as boolean,
     close,

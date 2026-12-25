@@ -6,7 +6,7 @@ import { cpus, loadavg } from 'node:os'
 import { join } from 'node:path'
 
 export const NAME = 'conversion'
-const LONG = 20 * 60_000, LEAVE = 60_000, AGAIN = 5 * 60_000
+const LONG = 20 * 60_000, LEAVE = 6 * 60_000, AGAIN = 5 * 60_000
 /** Why the Mac can't take more work right now, if it can't. */
 function trouble(): string {
   if (Number(execFileSync('sysctl', ['-n', 'kern.memorystatus_vm_pressure_level'], { encoding: 'utf8' })) > 1) return 'the Mac is short on memory'
@@ -40,7 +40,7 @@ export class Turns {
   /** Comes back when it's all right to make the next film or large picture. It stops for good when the disk is nearly full: what's made is kept. */
   async ready(): Promise<void> {
     const { bavail, bsize } = statfsSync(this.dir)
-    if (bavail * bsize < 25e9) { this.done(); throw new Error('Less than 25 GB is free on this Mac, so it stopped. Run it again when there is room, and it carries on.') }
+    if (bavail * bsize < 30e9) { this.done(); throw new Error('Less than 30 GB is free on this Mac, so it stopped. Run it again when there is room, and it carries on.') }
     if (this.since) {
       const why = this.mac.trouble()
       if (!why && this.mac.now() - this.since < LONG) return
@@ -51,7 +51,7 @@ export class Turns {
       const who = this.owner(), now = this.mac.now()
       // The turn this very run was started in isn't a reason to wait.
       if (who && who !== process.env.FAMILY_TURN) { this.other = true; this.rest(`${who} has the turn`); continue }
-      // After its own turn, one waiting chat goes first. If nobody wants it within a minute, it carries on.
+      // After its own turn, one waiting chat goes first. Some of them look again only every few minutes while the Mac is busy, so it leaves them time. If nobody comes, it carries on.
       if (this.takes && !this.other && now - this.ended < LEAVE) continue
       if (now < this.checkAt) continue
       const why = this.mac.trouble()

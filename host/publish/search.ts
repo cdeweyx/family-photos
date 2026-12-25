@@ -17,7 +17,8 @@ export function search(library: string, known: Set<string>, shown: string[], fil
   if (!SIZES.every((k) => Number.isInteger(pack.shape?.[k])) || !Array.isArray(pack.items) || !numbers(pack.rows) || !numbers(pack.usual) || !Number.isFinite(pack.scale) || !Array.isArray(pack.times)) throw old("search.json isn't in the form this knows")
   if (pack.usual.length !== pack.items.length || pack.times.length !== pack.rows.length || dots.length !== pack.rows.length * wide || pack.rows.some((r) => !(r in pack.items))) throw old("the files don't match each other")
   if (!/^[a-z0-9]+(?:\n[a-z0-9]+)*$/.test(words)) throw old('words.txt has something in it besides plain words')
-  if (/\d{5}/.test(words)) throw old('words.txt has a long number in it')
+  // A line that starts with 0 is a piece that carries on a word, so that 0 isn't part of any number.
+  if (words.split('\n').some((w) => /\d{5}/.test(w.replace(/^0/, '')))) throw old('words.txt has a long number in it')
   if (pack.items.some((id) => !known.has(id))) throw old('they have a picture the library no longer has')
   const has = new Set(pack.items), missing = shown.filter((id) => !has.has(id)).length
   if (missing) throw old(`${missing} shown pictures or films aren't in them`)
