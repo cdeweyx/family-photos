@@ -53,7 +53,8 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
   const json = (f: string) => JSON.parse(readFileSync(join(lib, f), 'utf8'))
   if (!existsSync(join(lib, 'edits.jsonl'))) throw new Error("edits.jsonl is missing, so there's no way to know what's hidden. Nothing was published.")
   const raw: Catalog = json('catalog.json'), originals: Record<string, string> = json('files.json')
-  const t = trim(raw, readEdits(readFileSync(join(lib, 'edits.jsonl'), 'utf8')), (id): Line[] => { const f = join(lib, 'said', `${id}.json`); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : [] })
+  const t = trim(raw, readEdits(readFileSync(join(lib, 'edits.jsonl'), 'utf8')), (id): Line[] => { const f = join(lib, 'said', `${id}.json`); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : [] },
+    (id) => { const f = join(lib, 'analysis/vision', `${id}.json`); return existsSync(f) ? ((JSON.parse(readFileSync(f, 'utf8')).ocr ?? []) as { text: string }[]).map((x) => x.text).join(' ') : '' })
   const book = new Notebook(join(out, 'notebook.json')), files: Made[] = [], cuts = new Map(t.cuts.map((c) => [c.item, c])), films = { secs: 0, todo: 0, made: 0 }, as = online(p.key)
   const original = (id: string) => { const f = originals[id] && resolve(orig, originals[id]); if (!f || !within(f, orig)) throw new Error("A picture's original isn't where the library says."); return f }
   /** The Worker's own list of addresses decides what each file is called, so nothing goes up that it can't serve. */

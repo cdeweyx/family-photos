@@ -110,10 +110,12 @@ describe('what goes up', () => {
   it('cuts the date to the year when the words told an age without saying birthday', () => {
     const raw = JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog, edits = [{ type: 'hide' as const, item: secret, hidden: true }], m = raw.moments[0], [a, b] = raw.items.slice(m.from, m.to)
     for (const i of raw.items) delete i.said
-    const run = (change: () => void) => { a.cap = b.cap = 'A lawn.'; m.title = 'A Picnic'; change(); const t = trim(raw, edits, () => []).cat; return [a, b].map((x) => t.items.find((i) => i.id === x.id)!.d.length) }
+    const run = (change: () => void) => { a.cap = b.cap = 'A lawn.'; m.title = 'A Picnic'; change(); const t = trim(raw, edits, () => []).cat; return [a, b].map((x) => t.items.find((i) => i.id === x.id)?.d.length ?? 0) }
     expect(run(() => {})).toEqual([10, 10])
     expect(run(() => { a.cap = 'He is four years old here.' })).toEqual([4, 4])
-    expect(run(() => { a.cap = 'Otis turns five.' })).toEqual([4, 4])
+    // It was his birthday, and nothing left in it could say so, so it isn't there to wonder about.
+    expect(run(() => { a.cap = 'Otis turns five.' })).toEqual([0, 0])
+    expect(run(() => { a.cap = "Otis turns five on his birthday." })).toEqual([4, 4])
     expect(run(() => { m.title = 'Just Born' })).toEqual([4, 4])
     a.cap = 'He is four years old here.'
     expect(audit(JSON.stringify({ items: [{ id: a.id, d: '1971-06-12' }] }), raw, [])).toHaveLength(1)
@@ -279,6 +281,28 @@ describe("where something sits never says when it was", () => {
     const t = trim(raw, [...edits(), { type: 'date', item: film.id, date: '1971-06-12' }], none)
     expect(t.cat.items.some((i) => i.id === film.id)).toBe(false); expect(t.cuts.some((c) => c.item === film.id)).toBe(false); expect(JSON.stringify(t.cat)).not.toContain(film.id)
     expect(trim(other, edits(), none).cat.items.some((i) => i.id === film.id)).toBe(true)
+  })
+  it('keeps a picture from a known birthday home when nothing in it says so', () => {
+    const raw = library(), m = raw.moments[7], list = raw.items.slice(m.from, m.to); m.title = 'A Lawn'; for (const i of list) { i.d = '1990-03-02'; i.cap = 'A lawn.'; i.name = undefined; delete i.said }
+    const go = (born?: string) => { raw.people[0].born = born; const c = trim(raw, edits(), none).cat; return list.filter((l) => c.items.some((i) => i.id === l.id)).length }
+    expect(go()).toBe(list.length); expect(go('1962-03-02')).toBe(0)
+    m.title = "Otis's Birthday"; expect(go('1962-03-02')).toBe(list.length)
+  })
+  it('says nothing of a baby on the way, which is a birthday to come', () => {
+    for (const s of ['Three months to go.', 'She is pregnant.', 'We are expecting a boy.', 'The baby is due in March.', 'Mom and future Otis.', 'My due date', "Kicking inside my tummy", 'before you were born']) expect(tellsAge(s), s).toBe(true)
+    for (const s of ['The library book is due.', 'I was expecting rain.', 'A bright future', 'The bus is coming.', 'Two miles to go.']) expect(tellsAge(s), s).toBe(false)
+    const lines = [[0, 1, 'Only three'], [1, 2, 'months to go.'], [2, 3, 'Look at the kite.']] as Line[]; expect(telling(lines)).toEqual([true, true, false])
+  })
+  it("doesn't let a tape's loudness, or how sure a date was, lead from a birthday to the days around it", () => {
+    const raw = library(), film = raw.items.filter((i) => i.k === 's'); for (const i of raw.items) { i.db = 3.7; i.mono = 1; i.conf = 5 }
+    film[0].cap = 'Happy birthday.'
+    const c = trim(raw, edits(), none).cat, i = c.items.find((x) => x.id === film[0].id)!, m = c.moments.find((x) => c.items.slice(x.from, x.to).includes(i))!
+    expect([i.d.length, i.db, i.mono, i.conf, m.conf]).toEqual([4, undefined, undefined, 2, 2]); expect(c.items.some((x) => x.db === 3.7)).toBe(true)
+  })
+  it('holds back a picture of a sign that says what grade someone is in, and calls a toddler a child', () => {
+    const raw = library(), id = raw.items[0].id; raw.items[0].cap = 'A toddler waves. Two toddlers sleep.'; raw.items[0].tags = ['toddler']
+    const go = (sign: string) => trim(raw, edits(), none, (i) => (i === id ? sign : '')).cat.items.find((i) => i.id === id)
+    expect(go('Welcome to the Fifth Grade Play')).toBeUndefined(); const i = go('50th Street')!; expect([i.cap, i.tags]).toEqual(['A child waves. Two children sleep.', ['child']])
   })
   it('calls a kindergarten a school', () => {
     const raw = library(); raw.items[0].name = 'Kindergarten Graduation'; raw.items[0].cap = 'A preschool stage. Two kindergartners wave.'
