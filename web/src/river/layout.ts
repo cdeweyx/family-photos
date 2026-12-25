@@ -81,7 +81,7 @@ function hold(out: { rect: Float32Array; alpha: Float32Array }, items: Item[], i
 }
 
 /** How much a picture deserves to be large. Ones picked by eye come first, in the order they were picked. */
-const worth = (it: Item) => it.q + (it.face ?? 0) * 0.5 + Math.max(0, it.star ?? 0) * 2 - (it.dmg ? 1 : 0) - (it.star === -1 ? 1 : 0)
+export const worth = (it: Item) => it.q + (it.face ?? 0) * 0.5 + Math.max(0, it.star ?? 0) * 2 - (it.dmg ? 1 : 0) - (it.star === -1 ? 1 : 0)
 const best = (items: Item[], list: number[]) => list.reduce((a, b) => (worth(items[b]) > worth(items[a]) ? b : a))
 /** Everything a picture stands for waits behind it. */
 function behind(out: Layout, list: number[], front: number) {

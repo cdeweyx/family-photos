@@ -24,7 +24,6 @@ export function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const labels = useRef<HTMLDivElement>(null)
-  const front = useRef<HTMLCanvasElement>(null)
   const strip = useRef<StripHandle | null>(null)
   const words = useRef<Labels | null>(null)
   const edges = useRef<HTMLDivElement>(null)
@@ -45,7 +44,7 @@ export function App() {
     const paint = (t: number) => { space.tick(t); requestAnimationFrame(paint) }
     const size = () => space.size(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, small ? 2.5 : 2))
     const lab = new Labels(labels.current!)
-    const shelf = new Shelf(front.current!)
+    const shelf = new Shelf()
     space.onNumber = (x, y) => shelf.at(x, y)
     let idle = 0
     const rest = (reach: boolean) => {
@@ -67,12 +66,12 @@ export function App() {
       if (was <= 4.2 && level.value > 4.2) chrome.value = false
       follow()
       if (f.center !== center.value) center.value = f.center
-      shelf.draw(f, space)
+      shelf.place(f, space)
       lab.draw(f, space)
       strip.current?.draw(f)
       // What's written over the room goes dark with it.
       const lit = space.reel ? String(1 - Math.min(1, space.reel.dark * 1.6)) : ''
-      for (const el of [labels.current!, front.current!]) if (el.style.opacity !== lit) el.style.opacity = lit
+      if (labels.current!.style.opacity !== lit) labels.current!.style.opacity = lit
       const [left, right] = space.more
       edges.current?.classList.toggle('left', left)
       edges.current?.classList.toggle('right', right)
@@ -144,7 +143,6 @@ export function App() {
     <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full'].filter(Boolean).join(' ')}>
       <div class="stage" ref={stage} role="application" tabIndex={0} aria-label="The timeline. Arrow keys move through time, up and down move closer and farther, Escape goes back out.">
         <canvas ref={canvas} style={{ visibility: 'hidden' }} />
-        <canvas ref={front} class="front" aria-hidden="true" />
         <div class="labels" ref={labels} aria-hidden="true" />
       </div>
       <div class="top">
@@ -168,13 +166,13 @@ export function App() {
 
 /** The way out of a picture that has the whole screen. It's always there. */
 function Shut() {
-  const ref = useGlass('main')
+  const ref = useGlass('more')
   return <button class="shut" ref={ref as never} aria-label="Close" onClick={() => { if (level.value > 4.2) live.space!.back(); full.value = false; chrome.value = true }}><Icon.Close /></button>
 }
 
 /** One plain way back, always in the same place, that says where it goes. */
 function WayBack() {
-  const ref = useGlass('main'), z = level.value, at = open.value >= 0 ? open.value : center.value, s = live.space
+  const ref = useGlass('more'), z = level.value, at = open.value >= 0 ? open.value : center.value, s = live.space
   if (!s || full.value || z < 0.5) return null
   const all = narrowed.value ? 'All of These' : WAYS.find((w) => w.id === by.value)!.all, book = s.bookOf(at)
   const [say, go] = z > 4.2 ? ['Zoom Out', () => s.back()]
@@ -188,6 +186,7 @@ function goHome(cat: Catalog) {
   const s = live.space!
   if (by.value !== 'year' || narrowed.value) everythingBack(cat)
   else if (s.z.to > 0.5) s.go(s.centerItem(), 0, { remember: false })
+  else if (up.value) s.settle()
 }
 
 /** One step out from wherever this is: Escape, and the browser's Back. False when there's nowhere further out. */

@@ -12,7 +12,6 @@ import { linesFor } from './said.ts'
 import { FilmSound } from './sound.ts'
 import { TORN, type Space } from './space.ts'
 import { HOLD, endOf, startOf } from './stops.ts'
-import type { Pixels } from '../core/decode.worker.ts'
 
 export interface Album { band: number; id: string; label: string; stops: number[] }
 export interface Lent { el: HTMLVideoElement; sound: FilmSound; tex: Solo | null }
@@ -45,8 +44,8 @@ class Shot {
   from = 0
   private fresh = false
   private job = 0
-  /** A large one goes to the graphics card a few rows at a time. */
-  private coming: ReturnType<Space['gpu']['slowly']> | null = null
+  /** Calls off a large one that's on its way to the graphics card. */
+  private stop: (() => void) | null = null
   private on = false
   /** Seconds a film keeps moving after its turn, while it slides away. */
   private tail = 0
@@ -58,9 +57,9 @@ class Shot {
     this.it = s.items[i]
     if (this.it.k === 's') this.film(front, lent)
     // As sharp as this screen can show, and a little over for the slow push in.
-    else this.job = s.gpu.tex.dec.get({ url: mediaUrl(this.it, 'l'), w: Math.ceil(s.W * s.gpu.dpr * 1.09), h: Math.ceil(s.H * s.gpu.dpr * 1.09), mips: 1, rot: this.it.rot ?? 0, fit: 'none', raw: true }, (b) => {
+    else this.job = s.gpu.tex.dec.get({ url: mediaUrl(this.it, 'l'), w: Math.ceil(s.W * s.gpu.dpr * 1.09), h: Math.ceil(s.H * s.gpu.dpr * 1.09), mips: 1, rot: this.it.rot ?? 0, fit: 'none' }, (b) => {
       this.job = 0
-      if (b && !this.gone) this.coming = s.gpu.slowly(b[0] as unknown as Pixels)
+      if (b && !this.gone) this.stop = s.gpu.picture(b[0], (t) => { this.tex = t; this.stop = null; this.since = performance.now() / 1000; s.wake() })
       s.wake()
     })
   }
@@ -131,19 +130,16 @@ class Shot {
     this.ran = 0
     if (this.el && this.el.currentTime > this.from + 1) this.el.currentTime = this.from
   }
-  /** Hands what has arrived to the graphics card. True when that was part of a large one. */
+  /** Hands a film's newest frame to the graphics card. */
   feed(now: number) {
     const { gpu } = this.s, { el } = this
-    if (this.coming) { const t = this.coming.more(); if (t) { this.tex = t; this.coming = null; this.since = now } return true }
     if (el && this.fresh && el.readyState >= 2 && !el.seeking) { this.fresh = false; const first = !this.tex; this.tex = gpu.video(this.tex, el); if (first) this.since = now }
-    return false
   }
-  get waiting() { return !!this.coming }
   drop() {
     this.gone = true
     const { el, sound } = this, { gpu } = this.s
     if (this.job) gpu.tex.dec.cancel(this.job)
-    this.coming?.drop()
+    this.stop?.()
     gpu.drop(this.tex)
     this.tex = null
     if (el) void (el.paused || !sound ? Promise.resolve() : sound.to(0, 250)).then(() => { el.pause(); el.removeAttribute('src'); el.load(); sound?.close() })
@@ -253,7 +249,7 @@ export class Reel {
     if (k === this.want) { if (k === this.k && this.n) { this.p.response = 0.7; this.step(-this.n) } return }
     this.want = k
     this.entry = end ? this.albums[k].stops.length - 1 : 0
-    this.open.response = auto ? 1.3 : 0.55
+    this.open.response = auto ? 1.45 : 0.7
     this.at.response = auto ? 0.95 : 0.42 + 0.05 * Math.min(8, Math.abs(k - this.at.x))
     this.beat = auto ? 0.75 : 0.42
     this.slow = auto
@@ -351,7 +347,7 @@ export class Reel {
       if (open.x < SHUT) this.turnTo(this.want)
     } else {
       at.to = this.k
-      if (open.to < 1 && Math.abs(at.x - this.k) < 0.05 && (out.x > 0.86 || this.page >= 0) && (this.beat -= dt) <= 0) { open.to = 1; open.response = this.slow ? 1.8 : 1.15 }
+      if (open.to < 1 && Math.abs(at.x - this.k) < 0.05 && (out.x > 0.86 || this.page >= 0) && (this.beat -= dt) <= 0) { open.to = 1; open.response = this.slow ? 1.9 : 1.35 }
     }
     let moving: boolean
     if (s.reduced) moving = this.still(dt)
@@ -430,25 +426,24 @@ export class Reel {
       const b = s.books[this.albums[k].band], e = clamp(this.out.x, 0, 1.2)
       if (b) { x = lerp(b.x, x, e); top = lerp(b.top, top, e); w = lerp(b.w, w, e); h = lerp(b.h, h, e); rise = lerp(b.rise, 0, e) }
     }
-    const u = 0.93 * clamp((o - SHUT) / (0.72 - SHUT), 0, 1), turn = u > 0 ? smooth(0.03, 0.95, u) : 0, big = 1 + 0.3 * smooth(SHUT, 1, o)
+    const u = 0.93 * clamp((o - SHUT) / (0.62 - SHUT), 0, 1), turn = u > 0 ? smooth(0.03, 0.94, u) : 0, big = 1 + 0.3 * smooth(SHUT, 1, o)
     // Open, it's twice as wide, so the fold comes to the middle.
     const cx0 = x + w / 2, cy = top + h / 2
     w *= big; h *= big; x = cx0 - w / 2 - (w * turn) / 2; top = cy - h / 2
-    const f = w / box.w, gone = Math.max(mine ? smooth(0.55, 0.9, o) : 0, k === this.k ? 1 - this.bound.x : 0)
-    return { box: { ...box, thick: (box.thick ?? 14) * f }, to: s.layouts[1].boxes![this.albums[k].band], u, x, w, top, h, rise, gone, opening: mine && u > 0, lit, yaw: tilt(rise) * (1 - turn), turn, cx: x + w / 2 + w * turn, f }
+    const f = w / box.w, gone = Math.max(mine ? smooth(0.68, 0.92, o) : 0, k === this.k ? 1 - this.bound.x : 0)
+    return { box: { ...box, thick: (box.thick ?? 14) * f }, inside: s.layouts[1].boxes![this.albums[k].band], on: 1, still: true, u, x, w, top, h, rise, gone, opening: mine && u > 0, lit, yaw: tilt(rise) * (1 - turn), turn, cx: x + w / 2 + w * turn, f }
   }
   /** The print in the window of a cover, wherever the cover is. Null once it's facing away. */
-  private pane(k: number, b = this.standing(k), held = true): Place | null {
+  private pane(k: number, b = this.standing(k)): Place | null {
     const { s } = this, i = this.front(k) * 4, r = s.layouts[0].rect, box = this.box(k), z = s.layouts[0].pose![i] * b.f + 0.4
     const X = (r[i] - (box.x + box.w / 2)) * b.f, y = b.top + (r[i + 1] - box.lid) * b.f - RAISE * b.rise, ca = Math.cos(b.yaw), sa = Math.sin(b.yaw)
     const w = r[i + 2] * b.f, h = r[i + 3] * b.f
-    // On its way out, it leaves from where the cover was before it began to swing.
-    const q = held ? b.turn * Math.PI : 0, away = X + b.w / 2, half = ((b.box.thick ?? 14) * (1 - smooth(0.4, 1, b.u))) / 2, lean = z - (b.box.thick ?? 14) / 2
+    const q = b.turn * Math.PI, away = X + b.w / 2, half = ((b.box.thick ?? 14) * (1 - smooth(0.4, 0.95, b.u))) / 2, lean = z - (b.box.thick ?? 14) / 2
     const lx = -b.w / 2 + Math.cos(q) * away - Math.sin(q) * lean, ld = half + Math.sin(q) * away + Math.cos(q) * lean, ry = b.yaw - q
     if (ry < -1.4) return null
     return { x: b.cx + lx * ca + ld * sa, y, w, h, d: lift(b.rise) * (1 - b.u) + ld * ca - lx * sa, ry }
   }
-  /** The right-hand page, where a picture that isn't on the cover lies. */
+  /** The right-hand page, where a picture lies until the cover is out of its way. */
   private leaf(i: number, b: ReturnType<Reel['standing']>): Place {
     const it = this.s.items[i], a = it.w / it.h, w = Math.min(b.w * 0.78, b.h * 0.7 * a)
     return { x: b.cx, y: b.top + b.h / 2, w, h: w / a, d: 1, ry: b.yaw }
@@ -466,8 +461,7 @@ export class Reel {
       const { cur } = this.s, n = i * 4, e = smooth(0, 1, o)
       return { ...between({ x: cur[n], y: cur[n + 1], w: Math.max(8, cur[n + 2]), h: Math.max(8, cur[n + 3]), d: 0, ry: 0 }, full, e), e }
     }
-    const b = this.standing(this.k), cover = i === this.front(this.k), e = cover ? smooth(0.1, 1, o) : smooth(0.4, 1, o)
-    const a = cover ? this.pane(this.k, b, false)! : this.leaf(i, b), at = between(a, full, e)
+    const b = this.standing(this.k), e = smooth(0.5, 1, o), at = between(this.leaf(i, b), full, e)
     // It comes up toward you before it settles.
     at.d += Math.sin(Math.PI * e) * 90
     return { ...at, e }
@@ -476,7 +470,7 @@ export class Reel {
   // ---- drawing ----
 
   draw(now: number) {
-    const { s, at, open, out } = this, { gpu } = s, { gl } = gpu
+    const { s, at, open, out } = this, { gpu } = s
     const eye = gpu.eye, still = clamp(1 - out.x, 0, 1)
     gpu.eye = [s.eye[0] * still, s.eye[1] * still]
     this.shade(clamp(out.x, 0, 1) >= 0.985 ? 1 : smooth(0, 1, out.x))
@@ -488,15 +482,10 @@ export class Reel {
     }
     const stands = row.map((k) => this.standing(k)).map((b, n) => ({ ...b, k: row[n] })).filter((b) => b.gone < 0.99 && b.x < s.W + 80 && b.x + b.w * 2 > -80)
     if (stands.length) {
-      s.shelf.begin()
-      gl.clearColor(0, 0, 0, 0)
-      gl.clear(gl.COLOR_BUFFER_BIT)
-      s.shelf.draw(stands, [s.W, s.H], gpu.eye, 0, 1)
-      s.shelf.end()
-      gl.activeTexture(gl.TEXTURE0)
+      s.shelf.prepare(stands, [s.W, s.H], gpu.eye, 0, 1)
+      s.shelf.draw()
       for (const b of stands.sort((p, q) => Number(p.k === this.k) - Number(q.k === this.k))) {
-        const i = this.front(b.k), up = b.k === this.k && this.albums[this.k].stops[Math.round(this.p.x)] === i
-        const w = up ? null : this.pane(b.k, b)
+        const i = this.front(b.k), w = this.pane(b.k, b)
         if (w) this.print(i, w, 0, now, { light: b.lit! * (0.86 + 0.14 * Math.cos(w.ry)), alpha: 1 - b.gone })
       }
     }
@@ -507,12 +496,13 @@ export class Reel {
       if (i === undefined) continue
       const { e, ...r } = this.path(i, open.x), d = j - x, main = j === Math.round(x)
       if (!main && open.x < 0.6) continue
-      const inside = this.page !== i && i !== this.front(this.k)
+      const inside = this.page !== i
       let cut = 0
       if (inside && open.x < 0.9) {
         // It's under the cover until the cover has swung past it.
-        const b = this.standing(this.k), q = b.turn * Math.PI
-        if (q < Math.PI / 2) { const X = b.cx - b.w / 2 + Math.cos(q) * b.w, D = Math.sin(q) * b.w, edge = s.W / 2 + (X - s.W / 2) / (1 - D / EYE); cut = clamp((edge - (r.x - r.w / 2)) / r.w, 0, 1) }
+        const b = this.standing(this.k), q = b.turn * Math.PI, ca = Math.cos(b.yaw), sa = Math.sin(b.yaw)
+        const seen = (x: number, d: number) => s.W / 2 + (b.cx + x * ca + d * sa - s.W / 2) / (1 - (d * ca - x * sa) / EYE)
+        cut = clamp((seen(-b.w / 2 + Math.cos(q) * b.w, Math.sin(q) * b.w + (b.box.thick ?? 0) / 2) - (r.x - r.w / 2)) / r.w, 0, 1)
       }
       if (cut >= 1) continue
       if (main && this.slip.x > 0.001) { const f = this.slip.x, o = this.off; r.x += o.x * f; r.y += o.y * f; r.w *= Math.pow(o.w, f); r.h *= Math.pow(o.h, f); r.d += o.d * f; r.ry += o.ry * f }
@@ -539,18 +529,16 @@ export class Reel {
     // While the room shows too, it asks for both of them (space.ts). Asking twice would have each call off the other's.
     const a = this.covers && tex.mid.want(want.concat(this.albums.map((_, j) => this.front(j))), now), b = this.covers && tex.large.want(want, now)
     const calm = Math.abs(open.x - open.to) < 0.01 && Math.abs(p.x - p.to) < 0.01 && Math.abs(at.x - at.to) < 0.01 && this.out.x > 0.98
-    // One large one at a time, the one on the screen first.
-    const mine = this.shots.get(this.item), all = [...this.shots.values()].sort((x, y) => Number(y === mine) - Number(x === mine))
-    let one = false
-    for (const h of all) if (!one || h.el) one = h.feed(now) || one
-    // Every cover that could be next is printed while nothing moves.
-    if (calm && !one) for (const j of [this.k, this.k + 1, this.k - 1]) if (this.albums[j] && s.shelf.ready(this.box(j), s.layouts[1].boxes![this.albums[j].band])) { one = true; break }
-    if (a || b || one || [...this.shots.values()].some((h) => h.waiting)) s.wake()
+    for (const h of this.shots.values()) h.feed(now)
+    let more = this.covers && s.gpu.fill()
+    // The stamps of every cover that could be next are cut while nothing moves.
+    if (calm && !more) more = s.shelf.ahead([this.k, this.k + 1, this.k - 1].filter((j) => this.albums[j]).map((j) => this.standing(j)))
+    if (a || b || more) s.wake()
   }
   /** One picture: the best copy that has come, over the ones before it. `e` is how far it is from its window to all of itself. */
   private print(i: number, r: Place, e: number, now: number, o: { light: number; alpha: number; cut?: number; paper?: number; big?: boolean }) {
     const { s } = this, { gpu } = s, it = s.items[i], { mid, large } = gpu.tex, h = o.big ? this.shots.get(i) : undefined
-    const crop = o.big && (this.page === i || i !== this.front(this.k)) ? undefined : s.cropOf(i)
+    const crop = o.big ? undefined : s.cropOf(i)
     const first = gpu.count
     if (o.paper! > 0.01) {
       const g = Math.sqrt(r.w * r.h), [a, b, c, d] = rim(it).map((q) => q * g)

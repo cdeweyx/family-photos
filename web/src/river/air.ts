@@ -36,7 +36,8 @@ export function adrift(o: Pose, i: number, rank: number, t: number, W: number, H
   return o
 }
 /** A print's share of a move everyone is making, so they leave in a stream and not all at once. */
-export const turnOf = (all: number, i: number, rank: number) => { const late = rank * 0.34 + rnd(i, 8) * 0.2; const p = clamp(all * 1.54 - late, 0, 1); return p * p * (3 - 2 * p) }
+/** The picture on a cover leaves last and is the first one home, so a book is hardly ever without its face. */
+export const turnOf = (all: number, i: number, rank: number, front = false) => { const late = front ? 0.54 : rank * 0.34 + rnd(i, 8) * 0.2; const p = clamp(all * 1.54 - late, 0, 1); return p * p * (3 - 2 * p) }
 
 /** The shape a book's pictures rise in: close together where they leave it, wider and looser as they climb, a few strays at the top. */
 export function plume(k: number, n: number, sw: number, tall: number) {

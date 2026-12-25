@@ -1,8 +1,8 @@
 // Fetches and decodes pictures off the main thread, already sized and turned for the graphics card.
-export interface Job { n: number; url: string; w: number; h: number; mips: number; rot: number; fit: 'stretch' | 'none'; raw?: boolean }
+export interface Job { n: number; url: string; w: number; h: number; mips: number; rot: number; fit: 'stretch' | 'none' }
 export interface Pixels { data: Uint8Array; width: number; height: number }
 const dead = new Set<number>()
-const pixels = (b: ImageBitmap): Pixels => {
+const plain = (b: ImageBitmap): Pixels => {
   const g = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true })!
   g.drawImage(b, 0, 0)
   const d = g.getImageData(0, 0, b.width, b.height)
@@ -11,7 +11,7 @@ const pixels = (b: ImageBitmap): Pixels => {
 }
 self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
   if ('cancel' in e.data) return void dead.add(e.data.cancel)
-  const { n, url, w, h, mips, rot, fit, raw } = e.data
+  const { n, url, w, h, mips, rot, fit } = e.data
   try {
     const res = await fetch(url)
     if (!res.ok) throw new Error(String(res.status))
@@ -28,13 +28,13 @@ self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
       src.close()
       src = c.transferToImageBitmap()
     }
+    // Plain pixels, not bitmaps: they can go to the graphics card a strip at a time, and Safari takes them far faster.
     if (fit === 'none') {
       // Whole, and no larger than it's asked for.
       const k = w ? Math.min(1, w / src.width, h / src.height) : 1
       if (k < 0.98) { const b = await createImageBitmap(src, { resizeWidth: Math.round(src.width * k), resizeHeight: Math.round(src.height * k), resizeQuality: 'high' }); src.close(); src = b }
-      if (!raw) return self.postMessage({ n, levels: [src] }, { transfer: [src] })
-      const p = pixels(src)
-      return self.postMessage({ n, levels: [p] }, { transfer: [p.data.buffer] })
+      const one = plain(src)
+      return self.postMessage({ n, levels: [one] }, { transfer: [one.data.buffer] })
     }
     const levels: ImageBitmap[] = []
     let from = src
@@ -44,11 +44,8 @@ self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
       from = b
     }
     src.close()
-    if (raw) {
-      const all = levels.map(pixels)
-      return self.postMessage({ n, levels: all }, { transfer: all.map((x) => x.data.buffer) })
-    }
-    self.postMessage({ n, levels }, { transfer: levels })
+    const pixels = levels.map(plain)
+    self.postMessage({ n, levels: pixels }, { transfer: pixels.map((x) => x.data.buffer) })
   } catch (err) {
     self.postMessage({ n, error: String(err) })
   }
