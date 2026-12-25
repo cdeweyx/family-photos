@@ -33,9 +33,9 @@ const open = (ids: string[]) => new Promise<Eyes | null>((done) => {
 
 /** `wake` starts reading, the first time someone goes looking. `ask` gives the pictures for some words, by number, best first. `now` hears them as soon as there are any to show.
  *  Should better ones come after that, they join behind the ones already there, so nothing moves from under a finger. */
-export function asker(cat: Catalog, ix: Index) {
+export function asker(cat: Catalog, index: () => Index) {
   let eyes: Eyes | null = null, opening: Promise<unknown> | null = null, world: World | null = null, last: { q: string; hits: Promise<Set<number>> } | null = null
-  const wake = () => (opening ??= Promise.all([open(cat.items.map((it) => it.id)), fetch('/lib/settings.json').then((r) => r.json()).then((s) => s.family).catch(() => undefined)]).then(([e, family]) => { world = worldOf(cat, family, ix); eyes = e }))
+  const wake = () => (opening ??= Promise.all([open(cat.items.map((it) => it.id)), fetch('/lib/settings.json').then((r) => r.json()).then((s) => s.family).catch(() => undefined)]).then(([e, family]) => { world = worldOf(cat, family, index()); eyes = e }))
   const look = (q: string) => {
     if (last?.q === q) return last.hits
     const hits = wake().then(() => search(world!, q, eyes)).then((f) => {
@@ -49,7 +49,7 @@ export function asker(cat: Catalog, ix: Index) {
   const ask = async (typed: string, now?: (hits: Set<number>) => void): Promise<Set<number>> => {
     const q = typed.trim(), better = look(q), slow = new Promise<null>((r) => setTimeout(() => r(null), eyes ? PATIENCE : 0)), first = await Promise.race([better, slow])
     if (first) { now?.(first); return first }
-    const words = byWords(cat, ix, q)
+    const words = byWords(cat, index(), q)
     now?.(words)
     if (now) void better.then((h) => { if ([...h].some((i) => !words.has(i))) now(new Set([...words, ...h])) })
     // Nothing written about it. Whoever pressed Enter would rather wait than be told there's nothing.

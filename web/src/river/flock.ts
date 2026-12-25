@@ -189,9 +189,9 @@ export class Flock {
           rz += Math.sin(t * 0.47 + i * 0.7) * 0.05 * loose * calm
         }
       } else {
-        adrift(o, i, this.rank[i], t, W, H, this.spin)
+        adrift(o, i, W, H)
         x = W / 2 + o[0]; y = H * 0.5 + o[1]; w = o[3] * g; hh = o[3] / g; d = o[2]; rx = o[4]; ry = o[5]; rz = o[6]
-        haze = 0.9; soft = 0.62
+        haze = 0.5; soft = 0.3
         alpha[i] = 1 - smooth(0.15, 0.7, u)
       }
       // The books changed under it: from the place it had to the place it has, up and over.

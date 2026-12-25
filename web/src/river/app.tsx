@@ -34,7 +34,7 @@ export function App() {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     const small = Math.min(innerWidth, innerHeight) < 700
     let space: Space
-    try { space = new Space(canvas.current!, cat, { small, reduced: reduced.matches }) } catch { return void (failed.value = true) }
+    try { space = new Space(canvas.current!, cat, { held: small ? 'phone' : matchMedia('(pointer: coarse)').matches ? 'tablet' : 'desk', reduced: reduced.matches }) } catch { return void (failed.value = true) }
     // The graphics card was taken away (a long sleep, another app). Coming back, the page opens again on the same picture.
     canvas.current!.addEventListener('webglcontextlost', (e) => { e.preventDefault(); end(); space.lost = true })
     canvas.current!.addEventListener('webglcontextrestored', () => location.reload())
@@ -43,7 +43,13 @@ export function App() {
     reduced.addEventListener('change', () => (space.reduced = reduced.matches))
     space.muted = muted.value
     const paint = (t: number) => { space.tick(t); requestAnimationFrame(paint) }
-    const size = () => space.size(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, small ? 2.5 : 2))
+    let later = 0
+    const size = () => {
+      clearTimeout(later)
+      // A phone's address bar comes and goes. That never cuts a move short: the room is measured again once it's over.
+      if (small && innerWidth === space.W && space.busy) return void (later = window.setTimeout(size, 120))
+      space.size(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, small ? 2.5 : 2))
+    }
     const lab = new Labels(labels.current!)
     const shelf = new Shelf()
     space.onNumber = (x, y) => shelf.at(x, y)

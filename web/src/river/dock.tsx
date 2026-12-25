@@ -1,6 +1,6 @@
 // What you steer with: one bar of glass on the ledge. Slide the lens and the pictures go into other books.
 // Look for something and they all go up, with the people, places and occasions in marbles in the middle.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { computed, signal } from '@preact/signals'
 import type { Catalog, Item } from '../core/types.ts'
 import { held, type Marble, type Slot } from './glass.ts'
@@ -89,8 +89,12 @@ function seats(words: Word[], W: number, H: number) {
   return out
 }
 
+/** Reading every word takes a while, so it's done once for a catalog, and the first time while nobody's doing anything. */
+const once = <T,>(make: (cat: Catalog, key: string) => T) => { const had = new WeakMap<Catalog, Map<string, T>>(); return (cat: Catalog, key = '') => { let m = had.get(cat); if (!m) had.set(cat, (m = new Map())); let v = m.get(key); if (v === undefined) m.set(key, (v = make(cat, key))); return v } }
+const indexOf = once((cat) => buildIndex(cat)), askOf = once((cat) => asker(cat, () => indexOf(cat))), offered = once((cat, _shape) => wordsOf(cat, innerWidth < 700, isLow()))
+
 function Bar({ cat }: { cat: Catalog }) {
-  const set = narrowed.value, asking = choosing.value, index = useMemo(() => buildIndex(cat), [cat]), [shape, setShape] = useState(shapeOf), words = useMemo(() => wordsOf(cat, innerWidth < 700, isLow()), [cat, shape])
+  const set = narrowed.value, asking = choosing.value, [shape, setShape] = useState(shapeOf), words = offered(cat, shape)
   const main = useGlass('main'), look = useGlass('find'), go = useGlass('play')
   const [text, setText] = useState(''), q = useRef(''), [n, setN] = useState(-1), [took, setTook] = useState(-1), [balls, setBalls] = useState<Marble[]>([])
   const setQ = (v: string) => { q.current = v; setText(v) }
@@ -98,6 +102,7 @@ function Bar({ cat }: { cat: Catalog }) {
   const mouse = useRef(true), asked = useRef(false)
   const s = live.space!
 
+  useEffect(() => { const t = setTimeout(() => indexOf(cat), 1200); return () => clearTimeout(t) }, [cat])
   useEffect(() => { const turn = () => setShape(shapeOf()); addEventListener('resize', turn); return () => removeEventListener('resize', turn) }, [])
   const [going, setGoing] = useState<string | null>(null)
   // The lens sits on the word that's true. While everything's in the air and you're looking for something, none of them is.
@@ -162,7 +167,7 @@ function Bar({ cat }: { cat: Catalog }) {
     s.wake()
     later.current = window.setTimeout(() => land(w.text, keepIds(w.ids), w.first), s.reduced ? 500 : 1250)
   }
-  const { ask, wake } = useMemo(() => asker(cat, index), [cat])
+  const { ask, wake } = askOf(cat)
   const type = (v: string) => {
     setQ(v)
     clearTimeout(later.current)
