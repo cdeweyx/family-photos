@@ -52,7 +52,7 @@ await wait(2600)
 await open(plain.i)
 if (touch) {
   await s(() => (window.sheet = 'closes')); await press(); await wait(400); check('closing the sheet says nothing', (await says()) === 'Save Photo' )
-  await s(() => (window.sheet = 'late')); await press(); await wait(400); check('too late, it asks for one more tap', (await says()) === 'Tap Again'); await shot('again'); await save(); check('and that one works', true); await wait(2600)
+  await s(() => (window.sheet = 'late')); await press(); await wait(400); check('too late, it asks for one more tap', (await says()) === 'Tap to Save'); await shot('again'); await save(); check('and that one works', true); await wait(2600)
   await s(() => { window.takes = navigator.canShare; navigator.canShare = undefined }); { const [d] = await Promise.all([p.waitForEvent('download'), press()]); check("where there's no sheet, it downloads", /\.jpg$/.test(d.suggestedFilename())) } await s(() => { navigator.canShare = window.takes }); await wait(2600)
 } else {
   let n = 0; const count = () => n++; p.on('download', count); await button.dblclick(); await wait(1200); check('a double press saves once', n === 1, String(n)); p.off('download', count); await wait(2000)
@@ -63,7 +63,7 @@ quiet = true
 await s(() => document.activeElement?.blur()); const other = all.filter((x) => x.k === 'p' && !x.r && x.id !== plain.id && !/birthday/i.test(x.name)).at(-1)
 await p.route('**/original/**', async (r) => { await new Promise((f) => setTimeout(f, 2500)); await r.continue().catch(() => {}) })
 await open(other.i); await press(); await wait(600); check('while it waits, it says so', (await says()) === 'One Moment'); await shot('waiting'); await p.waitForFunction((t) => document.querySelector('.save').innerText === t, landed, { timeout: 15000 }); check('and it still comes', true); await wait(2600)
-await p.unroute('**/original/**'); await p.route('**/lib/settings.json', (r) => r.abort()); await press(); await wait(900); check('when nothing answers, it says so plainly', (await says()) === "Didn't Save", await p.innerText('.one [role=status]')); await shot('failed'); await p.unroute('**/lib/settings.json'); await wait(5200)
+await p.unroute('**/original/**'); await p.route('**/lib/settings.json', (r) => r.abort()); await press(); await wait(900); check('when nothing answers, it says so plainly', (await says()) === "Didn't Save", await p.innerText('.one [role=status]')); await shot('failed'); await wait(2300); check('then offers another try', (await says()) === 'Try Again'); await p.unroute('**/lib/settings.json'); await save(); check('and that one works', true); await wait(2600)
 // Films, the whole screen and Play go without.
 await open(film.i); check('a film has none', !(await button.count())); await open(plain.i); await s(() => window.space.onTapOpen()); await wait(700); check('nor does a picture with the whole screen', !(await button.count())); await s(() => window.space.onTapOpen()); await wait(700); check('and it comes back after', await button.isVisible())
 await s(() => { window.space.z.to = 5; window.space.wake() }); await wait(1200); check('nor does one you are close up to', !(await button.count())); await s(() => window.space.back()); await wait(1200); check('and going back out brings it again', await button.count() === 1 && (await says()) === 'Save Photo')

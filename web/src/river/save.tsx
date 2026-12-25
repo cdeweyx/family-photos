@@ -10,7 +10,7 @@ const ready = new Ready()
 /** On a phone it's between the two arrows, so it's their kind of glass. Anywhere else it's across from the way back, in the glass that's drawn. The same line is in style.css. */
 const LOW = matchMedia('(max-width: 700px), (max-width: 860px) and (min-height: 500px)')
 /** All about as long as each other, so the control hardly changes size. A share sheet doesn't say what was done with the photo, so after one it's only "All Done". */
-type Says = 'Save Photo' | 'One Moment' | 'Tap Again' | 'Photo Saved' | 'All Done' | "Didn't Save"
+type Says = 'Save Photo' | 'One Moment' | 'Tap to Save' | 'Photo Saved' | 'All Done' | "Didn't Save" | 'Try Again'
 
 export function Save({ cat, it, i, on }: { cat: Catalog; it: Item; i: number; on: boolean }) {
   const [says, say] = useState<Says>('Save Photo'), here = useRef(''), busy = useRef(''), back = useRef(0), name = nameOf(cat, it, i), landed = says === 'Photo Saved' || says === 'All Done'
@@ -33,8 +33,8 @@ export function Save({ cat, it, i, on }: { cat: Catalog; it: Item; i: number; on
       clearTimeout(slow)
       // The sheet is for the photo you're looking at. A download can finish behind you.
       if (sheet && here.current !== mine) return
-      const went = sheet ? await share(file, says === 'Tap Again') : download(file)
-      if (went !== 'closed') next = went === 'again' ? 'Tap Again' : went === 'shared' ? 'All Done' : 'Photo Saved'
+      const went = sheet ? await share(file, says === 'Tap to Save') : download(file)
+      if (went !== 'closed') next = went === 'again' ? 'Tap to Save' : went === 'shared' ? 'All Done' : 'Photo Saved'
     } catch {
       next = "Didn't Save"
     } finally {
@@ -43,7 +43,7 @@ export function Save({ cat, it, i, on }: { cat: Catalog; it: Item; i: number; on
       if (here.current === mine) {
         say(next)
         clearTimeout(back.current)
-        if (next !== 'Save Photo' && next !== 'Tap Again') back.current = window.setTimeout(() => say('Save Photo'), next === "Didn't Save" ? 4500 : 2200)
+        if (next !== 'Save Photo' && next !== 'Tap to Save') back.current = window.setTimeout(() => say(next === "Didn't Save" ? 'Try Again' : 'Save Photo'), 2200)
       }
     }
   }
@@ -64,6 +64,6 @@ function Glass({ says, landed, press, on }: { says: Says; landed: boolean; press
   }, [says])
   return <>
     <button class={'save' + (landed ? ' landed' : '')} ref={(b) => { el.current = b; drawn.current = low || !on ? null : b }} aria-busy={says === 'One Moment'} onClick={press}><Icon.Save /><span class="say" key={says}>{says}</span></button>
-    <span class="sr" role="status">{landed ? 'Photo saved' : says === 'Tap Again' ? 'Ready. Tap to save.' : says === "Didn't Save" ? "That photo didn't save. Try again in a minute." : ''}</span>
+    <span class="sr" role="status">{landed ? 'Photo saved' : says === 'Tap to Save' ? 'The photo is ready.' : says === "Didn't Save" ? "That photo didn't save. Try again in a minute." : ''}</span>
   </>
 }
