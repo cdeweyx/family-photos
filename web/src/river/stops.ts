@@ -1,4 +1,5 @@
 // What Play stops at in one album, and for how long. Pure functions, so they can be tested without a screen.
+import { clamp, smooth } from '../core/spring.ts'
 import type { Item } from '../core/types.ts'
 import type { Line } from './said.ts'
 import type { Group } from './layout.ts'
@@ -37,6 +38,12 @@ export function stopsOf(items: Item[], groups: Group[], front: number): number[]
 
 /** Films begin at their best frame, or a little before it when there'd be nothing left to see. The one on a cover begins at the very frame that's in the window. */
 export const startOf = (it: Item, front = false) => front && it.pt !== undefined && it.b! - it.pt >= 5 ? it.pt : Math.min(it.pt ?? it.a!, Math.max(it.a!, it.b! - FILM))
+/** Opened by hand, a film begins at its still, so the picture you touched simply starts to move. With only a few seconds left there, it begins at the top. */
+export const opensAt = (it: Item) => it.pt !== undefined && it.b! - it.pt > 8 ? it.pt : it.a!
+/** Whether that's another shot than the still. */
+export const cuts = (it: Item, from: number) => it.pt === undefined || Math.abs(from - it.pt) > 0.5
+/** How a film takes over from its still, `t` seconds after its first frame: how much of it covers the still, and how bright it is. Another shot never mixes with the still: the picture goes dark and the film comes up out of it, like a projector starting. */
+export const lamp = (t: number, cut: boolean, quick = 0.14): [cover: number, light: number] => (cut ? [clamp(t / 0.2, 0, 1), smooth(0.24, 0.62, t)] : [clamp(t / quick, 0, 1), 1])
 /** Where a film stops: at a breath in what's being said, if there's one near enough. */
 export function endOf(it: Item, from: number, lines: Line[]): number {
   const last = it.b! - 0.1

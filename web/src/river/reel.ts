@@ -12,7 +12,7 @@ import { rim } from './layout.ts'
 import { linesFor } from './said.ts'
 import { blocked, FilmSound } from './sound.ts'
 import { TORN, type Space } from './space.ts'
-import { HOLD, endOf, startOf } from './stops.ts'
+import { HOLD, cuts, endOf, lamp, startOf } from './stops.ts'
 
 export interface Album { band: number; id: string; label: string; stops: number[] }
 export interface Lent { el: HTMLVideoElement; sound: FilmSound; tex: Solo | null }
@@ -43,6 +43,8 @@ class Shot {
   el: HTMLVideoElement | null = null
   sound: FilmSound | null = null
   from = 0
+  /** It begins at another shot than its still. */
+  cut = false
   private fresh = false
   private job = 0
   /** Calls off a large one that's on its way to the graphics card. */
@@ -71,17 +73,17 @@ class Shot {
     if (lent) { this.tex = lent.tex; this.sound = lent.sound; this.from = clamp(el.currentTime, it.a!, it.b! - 1); this.on = !el.paused }
     else {
       this.from = startOf(it, front)
+      this.cut = cuts(it, this.from)
       el.playsInline = true
       el.muted = s.muted
       el.preload = 'auto'
       el.src = `${videoUrl(it)}#t=${this.from}`
       el.addEventListener('loadedmetadata', () => { if (Math.abs(el.currentTime - this.from) > 0.5) el.currentTime = this.from })
-      // Its first frame is ready to be seen before it moves.
-      for (const e of ['loadeddata', 'seeked']) el.addEventListener(e, () => { this.fresh = true; s.wake() })
       el.addEventListener('error', () => { this.broken = true; if (!this.gone) void asked() })
     }
     this.long = Math.min(it.b! - this.from, 14)
     void linesFor(it).then((l) => { this.long = endOf(it, this.from, l) - this.from })
+    // Only once there's really a frame, which can be before it moves. Asked any sooner, on 'loadeddata' or 'seeked', Safari can stop the whole page for a second. Until then the still stays up.
     const tick = () => { if (this.gone) return; this.fresh = true; s.wake(); el.requestVideoFrameCallback(tick) }
     el.requestVideoFrameCallback(tick)
   }
@@ -588,7 +590,7 @@ export class Reel {
     }
     const torn = it.comb ? TORN : [0, 0, 0, 0]
     // With the whole of it already there, the smaller copies underneath would only be drawn to be covered.
-    const full = h?.tex ? clamp((now - h.since) / 0.28, 0, 1) : 0
+    const [full, light] = h?.tex ? lamp(now - h.since, h.cut, 0.28) : [0, 1]
     if (full < 1 || e < 0.9) {
       const a = gpu.count, n = push(torn, false), d = gpu.data
       const m = mid.slotOf[i], l = large.slotOf[i]
@@ -599,8 +601,9 @@ export class Reel {
     if (h?.tex) {
       const tape = !!h.el, [l, t, R, B] = tape ? it.trim ?? [0, 0, 0, 0] : [0, 0, 0, 0], a = gpu.count
       push(tape ? [l + torn[0] * (1 - l - R), t + torn[1] * (1 - t - B), R + torn[2] * (1 - l - R), B + torn[3] * (1 - t - B)] : torn, true)
+      gpu.data[a * 32 + 17] *= light
       gpu.one(a, h.tex, full, null, 0, tape && it.comb ? h.tex.h : 0)
-      if (full < 1) s.wake()
+      if (full < 1 || light < 1) s.wake()
     }
   }
   end() { for (const h of this.shots.values()) h.drop(); this.shots.clear(); }
