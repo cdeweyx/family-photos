@@ -92,8 +92,8 @@ const words = async (press) => {
     await s(() => window.space.back()); await still(900); await wait(600)
   }
   // Closer in there are several to a moment.
-  await s(() => window.space.go(window.space.centerItem(), 3)); await still(900); await wait(700)
-  const deep = await s(() => { const S = window.space, e = [...document.querySelectorAll('.label.moment')].map((e) => e.getBoundingClientRect()).find((r) => r.left > 8 && r.left < innerWidth - 60 && r.bottom < innerHeight - 40); if (!e) return true; const i = S.about(e.left + 20, e.bottom - 6), o = i * 4; return i >= 0 && Math.abs(S.cur[o] - e.left - 20) < S.cur[o + 2] / 2 + 30 })
+  await s(() => { const S = window.space; S.go(S.groups[S.groupOf[S.centerItem()]].items[0], 3) }); await still(900); await wait(700)
+  const deep = await s(() => { const S = window.space, e = [...document.querySelectorAll('.label.moment')].filter((e) => e.style.opacity > 0.9).map((e) => e.getBoundingClientRect()).find((r) => r.left > 0 && r.left < innerWidth - 60); /* A phone leaves out words that run off its side. */ if (!e) return innerWidth < 700; const i = S.about(e.left + 20, e.bottom - 6), o = i * 4; return i >= 0 && Math.abs(S.cur[o] - e.left - 20) < S.cur[o + 2] / 2 + 30 })
   if (!deep) ok = false
   return [ok, `${at.length} of them`]
 }
