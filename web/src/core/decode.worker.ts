@@ -2,12 +2,18 @@
 export interface Job { n: number; url: string; w: number; h: number; mips: number; rot: number; fit: 'stretch' | 'none'; }
 export interface Pixels { data: Uint8Array; width: number; height: number }
 const dead = new Set<number>()
+/** One canvas, used again for every picture. A new one each time piles up faster than it's cleared away. */
+let pen: OffscreenCanvasRenderingContext2D | null = null
 const plain = (b: ImageBitmap): Pixels => {
-  const g = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true })!
+  const { width, height } = b, g = (pen ??= new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!), c = g.canvas
+  if (c.width < width || c.height < height) { c.width = Math.max(c.width, width); c.height = Math.max(c.height, height) }
+  g.globalCompositeOperation = 'copy'
   g.drawImage(b, 0, 0)
-  const d = g.getImageData(0, 0, b.width, b.height)
+  const d = g.getImageData(0, 0, width, height)
   b.close()
-  return { data: new Uint8Array(d.data.buffer), width: d.width, height: d.height }
+  // A whole picture is far bigger than the rest, so its room isn't kept.
+  if (c.width * c.height > 2e6) c.width = c.height = 1
+  return { data: new Uint8Array(d.data.buffer), width, height }
 }
 self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
   if ('cancel' in e.data) return void dead.add(e.data.cancel)
