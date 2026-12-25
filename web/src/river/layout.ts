@@ -88,6 +88,17 @@ function behind(out: Layout, list: number[], front: number) {
   const f = front * 4
   for (const i of list) if (i !== front) put(out, i, out.rect[f], out.rect[f + 1], out.rect[f + 2] * 0.5, out.rect[f + 3] * 0.5, 0)
 }
+/** How far across the screen a picture of this moment comes to rest, with the whole moment in the middle if it fits. */
+export function restAt({ rect, alpha }: Layout, moment: number[], i: number, W: number): number {
+  let x0 = Infinity, x1 = -Infinity
+  for (const j of moment) if (alpha[j] > 0) { x0 = Math.min(x0, rect[j * 4] - rect[j * 4 + 2] / 2); x1 = Math.max(x1, rect[j * 4] + rect[j * 4 + 2] / 2) }
+  // A moment with nothing worth showing large waits behind its year's cover, so there's none of it to see from there. Then the cover takes the middle.
+  if (x1 < x0) return W / 2
+  const off = rect[i * 4] - (x0 + x1) / 2
+  // Too wide to fit: lean toward the rest of it, with this picture still well inside.
+  const most = x1 - x0 <= W - 96 ? Infinity : Math.max(0, Math.min(W * 0.2, W / 2 - rect[i * 4 + 2] / 2 - 48))
+  return W / 2 + Math.max(-most, Math.min(most, off))
+}
 const yearOfBand = (band: string) => band.split('|').pop()!
 export function bandsOf(groups: Group[]) {
   const out: { band: string; groups: Group[]; items: number[]; gap?: Group['gap'] }[] = []
