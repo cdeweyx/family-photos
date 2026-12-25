@@ -5,7 +5,7 @@ import type { Catalog, Item } from '../core/types.ts'
 import { mediaUrl, videoUrl } from '../core/catalog.ts'
 import { Spring, Zoom, clamp, lerp, rubber, smooth } from '../core/spring.ts'
 import { Gpu, type Solo } from './gpu.ts'
-import { asRead, frontOf, layAll, layOne, ledgeEdge, restAt, rim, thread, type Box, type Group, type Layout } from './layout.ts'
+import { asRead, frontOf, layAll, ledgeEdge, restAt, rim, thread, type Box, type Group, type Layout } from './layout.ts'
 import { Glass } from './glass.ts'
 import { ROOM as TONE, rgb } from '../core/look.ts'
 import { Books, type Standing } from './books.ts'
@@ -347,26 +347,12 @@ export class Space {
   get stageH() { return this.H - this.top - this.bottom }
   get midY() { return this.top + this.stageH / 2 }
 
-  /** The books that are coming, worked out one closeness to a frame while everything's still on its way up. All at once is a late frame on a slow phone. */
-  private ahead: { groups: Group[]; made: Layout[]; for: string } | null = null
-  private getAhead() {
-    const { ahead, items } = this
-    if (!ahead || ahead.made.length === PHOTO + 1) return
-    const s = this.stage()
-    if (ahead.for !== JSON.stringify(s)) { ahead.for = JSON.stringify(s); ahead.made = [] }
-    ahead.made.push(layOne(ahead.made.length, items, ahead.groups, s))
-  }
-  private stage() {
+  private layout() {
     // An open picture hangs in the middle, clear of what's over it, under it and at its sides.
     const phone = this.W < 700, low = !phone && this.H < 500, over = phone ? 78 : low ? 60 : 96, under = phone ? 96 : low ? 14 : 100, side = phone ? 18 : this.W < 1000 ? 84 : 112
     const fullH = this.H - over - under
     const s = { head: this.head, w: this.W, h: this.stageH, pad: phone ? 16 : 40, film: low ? 62 : 0, fullW: this.W - side * 2, fullH, top: over + fullH / 2 - this.midY }
-    return s
-  }
-  private layout() {
-    const s = this.stage(), { ahead } = this
-    this.layouts = ahead?.groups === this.groups && ahead.made.length === PHOTO + 1 && ahead.for === JSON.stringify(s) ? ahead.made : layAll(this.items, this.groups, s)
-    this.ahead = null
+    this.layouts = layAll(this.items, this.groups, s)
     this.stripL = thread(this.items, this.groups, s)
     this.photo = this.layouts[PHOTO].rect.slice()
     this.order = Int32Array.from(this.groups.flatMap((g) => g.items))
@@ -451,7 +437,6 @@ export class Space {
   bind(groups: Group[], then: () => void = () => {}) {
     this.rounds++
     this.marked = -1
-    this.ahead = { groups, made: [], for: '' }
     this.next = () => {
       this.groups = groups
       this.layout()
@@ -1397,7 +1382,6 @@ export class Space {
     if (this.reel) moving = this.reel.tick(dt) || moving
     moving = this.air.step(dt) || moving
     this.rising = this.air.x < 0.002 ? 1 : lerp(this.rising, this.air.to > 0.5 ? 1 : 0, 1 - Math.exp(-dt * 12))
-    if (this.next && this.air.x > 0.2) this.getAhead()
     // The last one's up, so it turns over right there. Past the top nothing moves, and it would only hang.
     if (this.next && this.air.x > 0.96) { const f = this.next; this.next = null; this.air.set(1); f(); if (!this.reduced) this.air.v = -1.2 }
     // Once a page is open there's nobody left in the air to come back to.

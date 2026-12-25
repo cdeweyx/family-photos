@@ -455,10 +455,8 @@ export function single(items: Item[], groups: Group[], s: Stage & { fullW: numbe
   return { ...out, unit: s.fullH, width: x }
 }
 
-const CLOSENESS = [everything, years, moments, close, single]
-/** One of the five, for one stage and one set of groups: 0 is the ledge, 4 is one picture. */
-export function layOne(k: number, items: Item[], groups: Group[], s: Parameters<typeof single>[2]): Layout {
+/** All five, for one stage and one set of groups. */
+export function layAll(items: Item[], groups: Group[], s: Parameters<typeof single>[2]): Layout[] {
   slim = s.w < 700
-  return CLOSENESS[k](items, groups, s)
+  return [everything(items, groups, s), years(items, groups, s), moments(items, groups, s), close(items, groups, s), single(items, groups, s)]
 }
-export const layAll = (...of: [Item[], Group[], Parameters<typeof single>[2]]): Layout[] => CLOSENESS.map((_, k) => layOne(k, ...of))
