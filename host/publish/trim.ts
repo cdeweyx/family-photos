@@ -72,6 +72,18 @@ export function without(names: readonly string[], s: string): string | undefined
     .replace(new RegExp(`(?<![\\p{L}])(?:the )?${n}['’]s? +(?=\\p{L})`, 'giu'), 'a ').trim()
   return !t || has.test(t) ? undefined : t.replace(/^./u, (c) => c.toUpperCase())
 }
+const BODY = '(?:knee|ankle|arm|leg|wrist|elbow|shoulder|hip|back|neck|head|foot|toe|finger|hand|nose|eye|ear|tooth|throat|stomach|tummy|belly|heart|lungs?|chest)', WHO = "(?:my|your|his|her|their|our|the|\\w+['’]s)"
+/** Someone's health or medical care: an operation, a hospital stay, an illness, a real injury. */
+const CARE = new RegExp(`\\b(?:surg(?:ery|eries|eons?|ical)|an operation|operat(?:ed|ing) on|operating room|hospitali[sz]\\w*|(?:in|into|at|to|from|out of) (?:the |an? )?(?:hospital|emergency(?: room)?|e\\.?r\\.?|clinic|rehab|nursing home|doctor(?:['’]s)?|dentist(?:['’]s)?|orthodontist(?:['’]s)?)|ambulance|diagnos\\w+|cancer|tumou?rs?|chemo\\w*|radiation|biops\\w+|disease|illness|sick(?!le)\\w*|fevers?|flu|chicken ?pox|strep|pneumonia|bronchitis|infections?|infected|allerg\\w+|asthma\\w*|inhaler|diabet\\w+|insulin|seizures?|concussion|heart (?:attack|condition|problems?|trouble)|a stroke|blood (?:pressure|test|sugar)|pacemaker|cholesterol|medicines?|medications?|antibiotics?|prescriptions?|painkillers?|stitches|crutches|wheelchair|x-?rays?|an mri|physical therapy|therapist|(?:in|on) a cast|miscarr\\w+|dementia|alzheimer\\w*|adhd|autis\\w+|vomit\\w*|thr(?:ew|ow(?:ing|s)?) up|injur\\w+|bleeding|hurting|boo-?boos?|(?:good|poor|bad|failing|${WHO}) health|healthy people|passed out|passed away|${WHO} (?:${BODY}) (?:is |was |got |still )?(?:hurts?|broken|sprained|swollen|sore)|(?:hurt|broke|sprained|twisted|fractured|tore) ${WHO} (?:\\w+ )?${BODY}|broken (?:${BODY}|bones?|collar ?bone))\\b`, 'i')
+/** Said right around that, these are about it too. */
+const HEALING = new RegExp(`\\b(?:better now|feel(?:ing)? better|get well|cried|recover\\w*|heal(?:ed|ing)|(?:those|the|my|your|her|his) doctors?|${WHO} ${BODY})\\b`, 'i')
+export const ails = (words: string) => CARE.test(words)
+/** Which lines of a scene are about someone's health, read as one conversation. */
+export function ailing(lines: Line[]): boolean[] {
+  const at = lines.map((l) => ails(l[2]))
+  lines.forEach((l, i) => { if (i && !at[i - 1] && !at[i] && ails(`${lines[i - 1][2]} ${l[2]}`)) at[i - 1] = at[i] = true })
+  return at.map((b, i) => b || (HEALING.test(lines[i][2]) && at.slice(Math.max(0, i - 4), i + 5).includes(true)))
+}
 const PARTY = /\b(birthday|bday|cake|candles)\b/i, SUNG = /\b(birthday|bday|candles)\b/i
 /** Words that put a picture on or near someone's birthday without saying so. Everything taken around then loses its day too. */
 const TURNED = new RegExp(`\\bturn(?:s|ed|ing)? ${FEW}\\b|\\b(?:new|just|was|were) ?-?born\\b|\\b(?:hours?|days?)[ -]old\\b`, 'i')
@@ -102,11 +114,12 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
 
   // ---- Words. Nobody's age, and nobody's date of birth.
   const nameless = (s: string) => { const t = without(others, s); if (t !== s) tally('titles, captions and notes with a name from outside the family taken out'); return t ?? '' }
-  const title = (s?: string, cut = false) => { const t = plain(ageless(nameless(s ?? ''))).replace(TAIL, '').replace(/\s+/g, ' ').trim(); if (tellsAge(t)) { tally('titles that told an age'); return undefined } if (reaches(t)) { tally('titles with an address or a number'); return undefined } if (cut && SEASON.test(t)) { tally('titles that told the time of year where a date was cut'); return undefined } return t || undefined }
-  const prose = (s?: string, cut = false) => (s && plain(s))?.replace(TAIL, '').split(/(?<=[.!?])(\s+)/).reduce<string[]>((out, bit, i, all) => { if (i % 2) return out; if (tellsAge(bit) || unfit(bit)) tally('sentences left out'); else if (cut && SEASON.test(bit)) tally('sentences that told the time of year where a date was cut'); else if (reaches(bit)) tally('sentences with an address or a number'); else { const t = nameless(bit); if (t) out.push(t, all[i + 1] ?? '') } return out }, []).join('').trim() || undefined
+  const title = (s?: string, cut = false) => { const t = plain(ageless(nameless(s ?? ''))).replace(TAIL, '').replace(/\s+/g, ' ').trim(); if (tellsAge(t)) { tally('titles that told an age'); return undefined } if (reaches(t)) { tally('titles with an address or a number'); return undefined } if (ails(t)) { tally("titles and sentences about someone's health"); return undefined } if (cut && SEASON.test(t)) { tally('titles that told the time of year where a date was cut'); return undefined } return t || undefined }
+  const prose = (s?: string, cut = false) => (s && plain(s))?.replace(TAIL, '').split(/(?<=[.!?])(\s+)/).reduce<string[]>((out, bit, i, all) => { if (i % 2) return out; if (tellsAge(bit) || unfit(bit)) tally('sentences left out'); else if (cut && SEASON.test(bit)) tally('sentences that told the time of year where a date was cut'); else if (reaches(bit)) tally('sentences with an address or a number'); else if (ails(bit)) tally("titles and sentences about someone's health"); else { const t = nameless(bit); if (t) out.push(t, all[i + 1] ?? '') } return out }, []).join('').trim() || undefined
   const clean = (list: Line[], party: boolean) => {
     const bad = telling(list, party).map((b, i) => b || unfit(list[i][2]) || SCHOOL.test(list[i][2]))
     bad.forEach((b) => b && tally('spoken lines left out'))
+    ailing(list).forEach((b, i) => { if (b && !bad[i]) { bad[i] = true; tally("spoken lines about someone's health") } })
     list.forEach((l, i) => { if (!bad[i] && (reaches(l[2]) || (i && !bad[i - 1] && reaches(`${list[i - 1][2]} ${l[2]}`)))) { for (const n of reaches(l[2]) ? [i] : [i - 1, i]) { bad[n] = true; tally('spoken lines with an address or a number') } } })
     return list.filter((_, i) => !bad[i])
   }
@@ -158,7 +171,7 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
         out.name = title(it.name, isCut)
         out.cap = prose(it.cap, isCut)
         out.story = prose(it.story, isCut)
-        out.tags = it.tags?.map((t) => nameless(plain(t))).filter((t) => t && !tellsAge(t) && !reaches(t) && !(isCut && SEASON.test(t)))
+        out.tags = it.tags?.map((t) => nameless(plain(t))).filter((t) => t && !tellsAge(t) && !reaches(t) && !ails(t) && !(isCut && SEASON.test(t)))
         out.notes = it.notes?.map((n) => prose(n, isCut)).filter((n): n is string => !!n)
       }
       if (it.d.length > 4 && isCut) { out.d = yearOnly(it.d, m); [out.t, out.t2] = spanOf(out.d); touched = true; tally('dates cut to the year, for birthdays and ages') }
@@ -231,6 +244,7 @@ export function audit(made: string, raw: Catalog, hidden: string[], others: read
     if (typeof v === 'string') {
       if (k !== 'id' && tellsAge(k === 'key' ? v.replace(/[-_]/g, ' ') : v)) wrong.add(`something in "${k}" tells an age`)
       if (['name', 'cap', 'story', 'tags', 'notes', 'said', 'title', 'label'].includes(k) && reaches(v)) wrong.add(`an address or a number is in "${k}"`)
+      if (['name', 'cap', 'story', 'tags', 'notes', 'title', 'label'].includes(k) ? ails(v) : k === 'said' && ails(v)) wrong.add(`someone's health is in "${k}"`)
       if (outside && ['name', 'cap', 'story', 'tags', 'notes', 'title', 'label'].includes(k) && outside.test(v)) wrong.add(`the name of someone outside the family is in "${k}"`)
       if (/\.(jpe?g|mp4|mov|png)\b|\/Users\//i.test(v)) wrong.add(`a file's name is in "${k}"`)
       if (k === 'src' && v) wrong.add("where a picture is kept is in it")

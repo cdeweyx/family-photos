@@ -17,7 +17,7 @@ import { search as ask, type Eyes } from '../shared/finder.ts'
 import { Pictures, type Pack } from '../shared/pictures.ts'
 import { pieces, split } from '../shared/small.ts'
 import { Turns } from '../host/publish/turns.ts'
-import { audit, reaches, readEdits, tellsAge, telling, trim, without, type Line } from '../host/publish/trim.ts'
+import { audit, reaches, readEdits, tellsAge, telling, trim, ailing, ails, without, type Line } from '../host/publish/trim.ts'
 
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex')
 const root = mkdtempSync(join(tmpdir(), 'made-up-')), dist = join(root, 'dist')
@@ -333,6 +333,17 @@ describe("where something sits never says when it was", () => {
     expect([c.moments.find((x) => c.items.slice(x.from, x.to).includes(got))!.title, got.name, got.cap, got.notes, got.tags]).toEqual(['Kites', 'Kite', 'A windy field.', ["At Grandma's"], ['kite']])
     expect(c.items.find((i) => i.id === cake.id)!.name).toBe('Birthday'); expect(JSON.stringify(c)).not.toMatch(/fennimore|o'dell/i)
     expect(audit(JSON.stringify(c), raw, [], them)).toEqual([]); expect(audit(JSON.stringify(trim(raw, edits(), none).cat), raw, [], them).join()).toMatch(/outside the family/)
+  })
+  it("leaves out what's said or written about someone's health, with the answers to it", () => {
+    const heard = (said: string[]) => { const l = said.map((s, i): Line => [i, i + 1, s]), bad = ailing(l); return said.filter((_, i) => !bad[i]) }
+    expect(heard(['We had a great time.', 'Otis goes in for surgery on Monday.', 'How are you, Juniper?', 'Good.'])).toEqual(['We had a great time.', 'How are you, Juniper?', 'Good.'])
+    expect(heard(['Did that happen to your elbow?', 'You had a boo-boo.', 'Yes, and I cried.', 'But it is better now?', 'Show me your room.'])).toEqual(['Show me your room.'])
+    expect(heard(['They took her to the', 'hospital on Friday.', 'Pass the plates.'])).toEqual(['Pass the plates.'])
+    for (const s of ['He got his ankle hurt.', 'She broke her arm.', 'Juniper was sick all week.', 'He was in the hospital.', 'Thank you for our good health.']) expect(ails(s), s).toBe(true)
+    for (const s of ['Juniper plays doctor', 'A church used as a hospital long ago.', "You're going to hurt yourself on this step.", 'A close shot of a painted boat', 'Girl with glasses', 'Put your hand right here.', 'Good eye.']) expect(ails(s), s).toBe(false)
+    const raw = library(), it = raw.items[raw.moments[7].from]; it.name = 'After the surgery'; it.cap = 'A porch swing. Otis broke his wrist.'
+    const c = trim(raw, edits(), none).cat, got = c.items.find((i) => i.id === it.id)!; expect([got.name, got.cap]).toEqual([undefined, 'A porch swing.']); expect(audit(JSON.stringify(c), raw, [])).toEqual([])
+    expect(audit(JSON.stringify({ said: ['He was in the hospital.'] }), raw, []).join()).toMatch(/health/)
   })
   it('leaves out an airplane number', () => {
     const raw = library(); raw.items[0].name = 'The Yellow Plane N12345'; raw.items[0].cap = 'A yellow plane, N12345, on the grass. Green hills.'
