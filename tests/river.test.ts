@@ -5,7 +5,7 @@ import { bound } from '../web/src/river/binding.ts'
 import { ageless, captionOf, filed, tellsAge, timeline, unfit, when } from '../web/src/river/groups.ts'
 import { applyEdits, spanOf } from '../shared/apply.ts'
 import { buildIndex, find, says } from '../web/src/river/find.ts'
-import { HOLD, endOf, startOf, stopsOf } from '../web/src/river/stops.ts'
+import { HOLD, cuts, endOf, lamp, opensAt, startOf, stopsOf } from '../web/src/river/stops.ts'
 import { bend, meant, Spring } from '../web/src/core/spring.ts'
 import { say, tapeName } from '../web/src/core/time.ts'
 
@@ -362,6 +362,19 @@ describe('Play', () => {
     expect(startOf(film(0, { pt: 20 }))).toBe(20)
     expect(startOf(film(0, { pt: 57 }))).toBe(46)
     expect(startOf(film(0, { a: 10, b: 18, pt: 15 }))).toBe(10)
+  })
+  it('a film opened by hand begins at its still, or at the top when that is nearly the end', () => {
+    expect(opensAt(film(0, { pt: 20 }))).toBe(20)
+    expect(opensAt(film(0, { pt: 50 }))).toBe(50)
+    expect(opensAt(film(0, { pt: 57 }))).toBe(0)
+    expect(cuts(film(0, { pt: 20 }), 20)).toBe(false)
+    expect(cuts(film(0, { pt: 57 }), 0)).toBe(true)
+    expect(cuts(film(0, { pt: undefined }), 0)).toBe(true)
+  })
+  it('two different shots are never mixed: the film only lights up once the still is covered', () => {
+    for (let t = 0; t < 1; t += 0.01) { const [cover, light] = lamp(t, true); if (light > 0) expect(cover).toBe(1) }
+    expect(lamp(1, true)).toEqual([1, 1])
+    expect(lamp(0.07, false)[1]).toBe(1)
   })
   it('works the same online, where each scene is a file that starts at nothing', () => {
     const tape = film(0, { a: 600, b: 660, pt: 620 }), own = film(0, { a: 0, b: 60, pt: 20, at: 600 })

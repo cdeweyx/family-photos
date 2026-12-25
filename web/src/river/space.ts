@@ -11,6 +11,7 @@ import { ROOM as TONE, rgb } from '../core/look.ts'
 import { Books, type Standing } from './books.ts'
 import { EXTRA, Flock } from './flock.ts'
 import { showable } from './groups.ts'
+import { cuts, lamp, opensAt } from './stops.ts'
 import type { Lent, Reel } from './reel.ts'
 import { rnd } from './air.ts'
 import { type Held, letGo } from '../core/textures.ts'
@@ -142,6 +143,8 @@ export class Space {
   private videoFor = -1
   private videoTex: Solo | null = null
   private videoSince = 0
+  /** It begins at another shot than the still. */
+  private videoCut = false
   private videoFresh = false
   muted = true
   private sound: FilmSound | null = null
@@ -1684,9 +1687,8 @@ export class Space {
     el.muted = this.muted
     el.preload = 'auto'
     // It starts at the moment you were already looking at, so the still simply begins to move.
-    // Unless most of the scene is over by then, when it starts from the top.
-    const still = it.pt !== undefined && it.b! - it.pt > Math.max(8, (it.b! - it.a!) * 0.4) ? it.pt : it.a!
-    const from = clamp(this.startAt.get(it.id) ?? still, it.a!, it.b! - 0.5)
+    const from = clamp(this.startAt.get(it.id) ?? opensAt(it), it.a!, it.b! - 0.5)
+    this.videoCut = cuts(it, from)
     this.startAt.delete(it.id)
     el.src = `${videoUrl(it)}#t=${from}`
     this.video = el
@@ -1695,7 +1697,8 @@ export class Space {
     this.videoFresh = false
     const tick = () => {
       if (this.video !== el) return
-      this.videoFresh = true
+      // On its way to where it begins, it may show the start of the tape first.
+      if (this.videoSince || !el.seeking) this.videoFresh = true
       // Round again: down before the end, back up from the start.
       const left = it.b! - el.currentTime
       if (left < 0.3 && this.sound && this.sound.target > 0) void this.sound.to(0, Math.max(80, left * 1000 - 40))
@@ -1771,12 +1774,13 @@ export class Space {
       return gpu.count - 1
     }
     if (this.videoTex && this.videoFor === i) {
-      const m = clamp((now - this.videoSince) / 0.14, 0, 1)
+      const [m, light] = lamp(now - this.videoSince, this.videoCut)
       const at = push()
+      gpu.data[at * 32 + 17] *= light
       const it = this.items[i], [l, t, r, b] = it.trim ?? [0, 0, 0, 0], cut = it.comb ? TORN : [0, 0, 0, 0]
       gpu.data.set([l + cut[0] * (1 - l - r), t + cut[1] * (1 - t - b), r + cut[2] * (1 - l - r), b + cut[3] * (1 - t - b)], at * 32 + 20)
       gpu.one(at, this.videoTex, m, null, 0, it.comb ? this.videoTex.h : 0)
-      if (m < 1) this.fading = true
+      if (m < 1 || light < 1) this.fading = true
     } else if (full.i === i && full.now) {
       const m = clamp((now - full.since) / 0.25, 0, 1)
       gpu.one(push(), full.now, m, full.before, this.bare.x)

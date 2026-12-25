@@ -1,3 +1,4 @@
+import { Fragment } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
 import { effect, signal } from '@preact/signals'
 import type { Catalog } from '../core/types.ts'
@@ -186,7 +187,7 @@ function WayBack() {
   const [say, go] = z > 4.2 ? ['Zoom Out', () => s.back()]
     : z >= PHOTO - 0.25 && s.backTo() > 0.5 ? [innerWidth > 700 ? `Back to ${book}` : book.length > 10 ? 'The Album' : book, () => s.back()]
     : [all, () => (z >= PHOTO - 0.25 ? s.back() : s.go(s.centerItem(), 0, { remember: false }))] as const
-  return <button class="way-back" ref={ref as never} onClick={go} aria-label={/^(Back|All|Every|Zoom)/.test(say) ? undefined : `Back to ${book}`}><Icon.Left />{say}</button>
+  return <button class="way-back" ref={ref as never} onClick={go} aria-label={/^(Back|All|Every|Zoom)/.test(say) ? undefined : `Back to ${book}`}><Fragment key={say}><Icon.Left /><span class="say">{say}</span></Fragment></button>
 }
 
 /** The name goes back to every year at once, from anywhere. */
