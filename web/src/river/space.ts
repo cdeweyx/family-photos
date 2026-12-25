@@ -11,12 +11,13 @@ import { ROOM as TONE, rgb } from '../core/look.ts'
 import { Books, type Standing } from './books.ts'
 import { EXTRA, Flock } from './flock.ts'
 import { showable } from './groups.ts'
+import type { Lent, Reel } from './reel.ts'
 
 export const PHOTO = 4
-// One room, the same pale wall however close you are. It goes a shade deeper behind an open picture. Only Play turns the lights off.
-const WALL = rgb(TONE.wall), DEEP = rgb(TONE.deep), DARK = rgb(TONE.dark)
+// One room, the same pale wall however close you are. It goes a shade deeper behind an open picture. Only Play turns the lights off (reel.ts).
+const WALL = rgb(TONE.wall), DEEP = rgb(TONE.deep)
 /** Tape is torn along its last few lines. This much of every edge stays out of sight, so the picture keeps its shape. */
-const TORN = [0.025, 0, 0.025, 0.05]
+export const TORN = [0.025, 0, 0.025, 0.05]
 /** How gently a move begins, in seconds. */
 const SOFT = 0.045
 const DEEPEST = 5.6
@@ -107,8 +108,8 @@ export class Space {
   chrome = new Spring(1, 0.5)
   /** 1 when an open picture has the whole screen. */
   private fill = new Spring(0, 0.5)
-  /** 1 with the lights off, while it plays. */
-  dim = new Spring(0, 0.9)
+  /** Playing: an album, in front of all this (reel.ts). The room waits behind it. */
+  reel: Reel | null = null
   stripOn = new Spring(0, 0.45)
   /** 1 with the scan as it was over the restored picture. */
   private bare = new Spring(0, 0.22)
@@ -137,16 +138,6 @@ export class Space {
   private videoSince = 0
   private videoFresh = false
   muted = true
-  /** Playing by itself. The open picture fills the room and comes very slowly closer. */
-  touring = false
-  private pushing: 0 | 1 | null = 0
-  private pushed = 0
-  push(on: 0 | 1 | null) { this.pushing = this.reduced && on ? null : on; this.wake() }
-  /** Fade the sound out before leaving a film. */
-  hush(ms: number) { this.hushed = true; void this.sound?.to(0, ms) }
-  /** And brings it back up. */
-  unhush(ms = 700) { this.hushed = false; if (this.video && !this.video.paused) void this.sound?.to(1, ms) }
-  private hushed = false
   private sound: FilmSound | null = null
   /** The film stops at once for the eye, and over an eighth of a second for the ear. */
   pauseFilm() {
@@ -164,7 +155,7 @@ export class Space {
     this.stopping = false
     this.onPlaying(true)
     if (video.paused) void video.play().catch(() => {})
-    if (!this.hushed) void this.sound?.to(1, 220)
+    void this.sound?.to(1, 220)
   }
   /** To another place in the film. The sound dips for the jump, so a scrub doesn't crackle. */
   seekFilm(t: number) {
@@ -184,7 +175,7 @@ export class Space {
     const { video, sound } = this
     if (!video || !sound) return
     video.currentTime = t
-    video.addEventListener('seeked', () => setTimeout(() => { if (this.video === video && this.seekTo < 0 && !this.hushed && !this.filmPaused && !this.muted) void sound.to(1, 250) }, 70), { once: true })
+    video.addEventListener('seeked', () => setTimeout(() => { if (this.video === video && this.seekTo < 0 && !this.filmPaused && !this.muted) void sound.to(1, 250) }, 70), { once: true })
   }
   private seekTo = -1
   get filmPaused() { return !this.video || !!this.video.error || this.video.paused || this.stopping }
@@ -193,15 +184,38 @@ export class Space {
   /** Sound off or on, without a click. */
   mute(on: boolean) {
     this.muted = on
+    this.reel?.mute(on)
     const { video, sound } = this
     if (!video || !sound) return
     if (on) void sound.to(0, 100).then(() => { if (this.muted) video.muted = true })
-    else { video.muted = false; if (!this.hushed && !this.filmPaused) void sound.to(1, 220) }
+    else { video.muted = false; if (!this.filmPaused) void sound.to(1, 220) }
   }
   /** The picture everything moves around. */
   get pinned() { return this.pin.i }
-  /** The year or shelf a picture is under. */
-  bandOf(i: number) { return this.groups[this.groupOf[i]]?.band }
+  /** Hands over the open film, picture and sound, still running. */
+  lend(): Lent | null {
+    const { video: el, sound, videoTex: tex } = this
+    if (!el || !sound || el.error) return null
+    el.onpause = el.onplay = el.onerror = null
+    this.video = this.sound = this.videoTex = null
+    this.videoFor = -1
+    this.videoSince = 0
+    this.onVideo(null)
+    return { el, sound, tex }
+  }
+  /** There at once, for when nobody can see the room: the whole ledge with this album on it, or its open page. */
+  stand(band: number, z: number, item = this.order[this.bandStart[band].from]) {
+    this.morph = 1
+    this.glide = 0
+    this.backs = []
+    this.z.set(z)
+    this.offY.set(0)
+    const i = z ? item : this.frontAt(band)!
+    this.jumpTo(i, z ? this.standAt(i, z) : this.W / 2)
+    this.stoodAt.clear()
+    this.settledOnce = false
+    this.wake()
+  }
   /** Straight to a picture with nothing in between, for when the screen is dark. */
   cut(i: number) {
     this.morph = 1
@@ -226,11 +240,11 @@ export class Space {
   air = new Spring(0, 1.5)
   /** What the pictures do while the books are shut. */
   flock: Flock
-  private shelf: Books
+  shelf: Books
   /** What you steer with. */
   glass: Glass
   /** Where each book stands on its ledge right now, by its name: one that has to make room slides, and a new one comes up. */
-  private stand = new Map<string, { x: number; w: number; top: number; h: number; gone: number }>()
+  private stoodAt = new Map<string, { x: number; w: number; top: number; h: number; gone: number }>()
   /** Every book as it stands right now, on the screen. */
   books: Standing[] = []
   /** Pictures that are anyone's to look at: in a book, or loose because this way of sorting has no book for them. */
@@ -238,6 +252,8 @@ export class Space {
   /** 1 for the picture in the window of a cover. */
   front: Uint8Array
   private crops = new Map<number, [number, number, number, number]>()
+  /** How much of each edge the window of a cover leaves out. */
+  cropOf(i: number) { return this.crops.get(i) }
   /** Room kept clear over the columns, for whatever hangs there. */
   head = 10
   eye: [number, number] = [0, 0]
@@ -543,7 +559,6 @@ export class Space {
       // Going back to the shelf, everything is still there until it's in its box.
       alpha[j] = aa === ab ? aa : aa < ab ? smooth(0.5, 0.96, u) : k === 0 ? 1 - smooth(0.86, 0.985, u) : 1 - smooth(0.04, 0.5, u)
     }
-    if (this.pushed > 0 && k >= PHOTO) this.closer()
     this.applyMorph()
   }
   private see = { sx: 0, pa: 0, pb: 0, fa: 1, fb: 0 }
@@ -562,16 +577,6 @@ export class Space {
       on: deep ? 1 - smooth(PHOTO, PHOTO + 0.2, z) : 1,
       midY: this.midY, offY: this.offY.x,
     }
-  }
-  /** Playing: very slowly toward the face, so nobody drifts out of their own picture. Films move enough already. */
-  private closer() {
-    const i = this.centerItem(), it = this.items[i], o = i * 4, { cur } = this
-    if (it?.k !== 'p') return
-    const n = 1 + this.pushed
-    cur[o] -= ((it.fx ?? 0.5) - 0.5) * cur[o + 2] * this.pushed
-    cur[o + 1] -= ((it.fy ?? 0.5) - 0.5) * cur[o + 3] * this.pushed
-    cur[o + 2] *= n
-    cur[o + 3] *= n
   }
   private applyMorph() {
     if (this.morph >= 1) return
@@ -1188,8 +1193,6 @@ export class Space {
       } else if (Math.abs(this.glide) <= 4) this.glide = 0
       moving = true
     } else if (!this.zooming) moving = this.cam.step(dt) || moving
-    if (this.pushing === 1 && this.pushed < 0.09) { this.pushed += dt * 0.0085; moving = true }
-    if (this.pushing === 0 && this.pushed > 0) { this.pushed = Math.max(0, this.pushed - Math.max(0.01, this.pushed) * dt * 1.6); moving = true }
     this.camSpeed = lerp(this.camSpeed, Math.abs(this.cam.x - this.lastCam) / dt, 0.3)
     this.lastCam = this.cam.x
 
@@ -1201,10 +1204,9 @@ export class Space {
     moving = this.stripOn.step(dt) || moving
     moving = this.chrome.step(dt) || moving
     moving = this.bare.step(dt) || moving
-    this.fill.to = this.glass.alone || this.touring ? 1 : 0
+    this.fill.to = this.glass.alone ? 1 : 0
     moving = this.fill.step(dt) || moving
-    this.dim.to = this.touring ? 1 : 0
-    moving = this.dim.step(dt) || moving
+    if (this.reel) moving = this.reel.tick(dt) || moving
     moving = this.air.step(dt) || moving
     if (this.next && this.air.x > 0.965) { const f = this.next; this.next = null; f() }
     // Once a page is open there's nobody left in the air to come back to.
@@ -1217,6 +1219,7 @@ export class Space {
     this.was.set(this.cur)
     this.wasDt = dt
     this.place()
+    this.reel?.cloak()
     this.draw(now, dt)
     if (real < 200) this.frames.push(real)
     if (this.frames.length > 4000) this.frames.splice(0, 2000)
@@ -1239,6 +1242,7 @@ export class Space {
     this.deep = Math.abs(more) < 0.002 ? this.near : this.deep + more * (1 - Math.exp(-dt * 12))
     if (this.deep !== this.near) this.fading = true
     gpu.begin((this.ground = this.shade()))
+    if (this.reel?.covers) { this.reel.draw(now); return this.onFrame(this.report(-1)) }
     const home = z < 1
     this.look(dt, home)
 
@@ -1255,7 +1259,7 @@ export class Space {
       if (this.rise[k] !== goal) { this.rise[k] = this.reduced ? goal : lerp(this.rise[k], goal, 1 - Math.exp(-dt * 16)); if (Math.abs(goal - this.rise[k]) < 0.004) this.rise[k] = goal; this.fading = true }
     }
     if (home) { this.flock.step(this, dt); this.drawBooks() }
-    else this.shelf.wall(this.ground, 1 - this.dim.x, W / H)
+    else this.shelf.wall(this.ground, 1, W / H)
     let hover = -1, hoverD = Infinity
     const { extra, seen } = this.flock
     const pts = this.vis
@@ -1377,7 +1381,8 @@ export class Space {
     }
     if (open >= 0) this.drawOpen(open, now, pts, vn)
     if (home) this.glass.reflect(W, H, this.floorY, (W < 981 ? 0.24 : 0.42) * (1 - smooth(0, 0.4, z)) * (1 - smooth(0.1, 0.6, this.air.x)))
-    if (this.glass.frame({ W, H, dt, now, dark: this.dim.x, busy: this.air.x, chrome: this.chrome.to, still: this.reduced, pointer: this.pointer })) this.fading = true
+    this.reel?.draw(now)
+    if (this.glass.frame({ W, H, dt, now, dark: 0, busy: this.air.x, chrome: this.chrome.to, still: this.reduced, pointer: this.pointer })) this.fading = true
 
     if (loading || this.fading || flip.length) this.dirty = Math.max(this.dirty, 2)
     // Something didn't come. Ask again when it's time, even with nothing moving.
@@ -1394,11 +1399,11 @@ export class Space {
     this.gpu.eye = this.eye
     if (!home) return
     const v = this.lineView(), gone = smooth(0.25, 0.7, this.air.x) * (1 - smooth(0.2, 0.9, clamp(this.z.x, 0, 1))), which = this.bandOfItem[this.pin.i]
-    if (this.stand.size !== v.boxes.length || v.boxes.some((b) => !this.stand.has(b.a.id))) for (const k of [...this.stand.keys()]) if (!v.boxes.some((b) => b.a.id === k)) this.stand.delete(k)
+    if (this.stoodAt.size !== v.boxes.length || v.boxes.some((b) => !this.stoodAt.has(b.a.id))) for (const k of [...this.stoodAt.keys()]) if (!v.boxes.some((b) => b.a.id === k)) this.stoodAt.delete(k)
     this.books = v.boxes.map(({ a, b, rise }, k) => {
       const lid = v.y(a.lid, b.lid), h = v.y(a.y + a.h, b.y + b.h) - lid, x = v.x(a.x, b.x), w = v.size(a.w, b.w)
-      let at = this.stand.get(a.id)
-      if (!at) this.stand.set(a.id, (at = { x, w, top: lid, h, gone: this.air.x > 0.5 || this.morph < 1 || !this.settledOnce ? 0 : 1 }))
+      let at = this.stoodAt.get(a.id)
+      if (!at) this.stoodAt.set(a.id, (at = { x, w, top: lid, h, gone: this.air.x > 0.5 || this.morph < 1 || !this.settledOnce ? 0 : 1 }))
       const e = v.u > 0 || this.reduced || this.layouts[0].width > this.W ? 1 : 1 - Math.exp(-dt * 9)
       at.x += (x - at.x) * e; at.w += (w - at.w) * e; at.h += (h - at.h) * e; at.top += (lid - at.top) * e; at.gone += -at.gone * e
       if (Math.abs(x - at.x) + at.gone > 0.02) this.fading = true
@@ -1414,8 +1419,8 @@ export class Space {
     const { layouts: l, gpu, W, H } = this, u = clamp(this.z.x, 0, 1)
     const floor = (this.floorY = this.midY + this.offY.x * (1 - u) + (l[0].floor ?? 0) * (1 + u * 2))
     this.shelf.begin()
-    this.shelf.wall(this.ground, 1 - this.dim.x, W / H)
-    this.shelf.draw(this.books, [W, H], this.eye, floor, smooth(0.25, 0.7, this.air.x))
+    this.shelf.wall(this.ground, 1, W / H)
+    this.shelf.draw(this.reel ? this.books.filter((_, k) => !this.reel!.away(k)) : this.books, [W, H], this.eye, floor, smooth(0.25, 0.7, this.air.x))
     this.shelf.end()
     gpu.gl.activeTexture(gpu.gl.TEXTURE0)
   }
@@ -1426,7 +1431,7 @@ export class Space {
   /** The wall follows that in its own time, so a move that skips the way there never makes it jump. */
   private deep = 0
   private shade(): [number, number, number] {
-    const n = this.deep, d = this.dim.x, f = (k: number) => lerp(lerp(WALL[k], DEEP[k], n), DARK[k], d)
+    const n = this.deep, f = (k: number) => lerp(WALL[k], DEEP[k], n)
     return [f(0), f(1), f(2)]
   }
   /** The white paper a picture is printed on. */
@@ -1435,7 +1440,7 @@ export class Space {
     const x = v[p + 1] + off, y = v[p + 2] + off * 0.9, w = v[p + 3], h = v[p + 4]
     const g = Math.sqrt(w * h), n = this.near, thin = lerp(1, 0.5, n) * (this.W < 700 ? 1 - this.fill.x : 1), [l, t, r, b] = rim(it).map((q) => q * g * thin)
     gpu.mat(x + (r - l) / 2, y + (b - t) / 2, w + l + r, h + t + b, [x - (x + (r - l) / 2), y - (y + (b - t) / 2), off ? 0 : w, off ? 0 : h],
-      g, v[p + 5] * held * (1 - this.dim.x), dim, lies, n)
+      g, v[p + 5] * held, dim, lies, n)
   }
   /** The picture on the front of a book. */
   frontAt(band: number): number | undefined { const b = this.bandStart[band]; return b && this.coverOf(b) }
@@ -1512,7 +1517,7 @@ export class Space {
     d[o + 19] = 1
     // A small mark on what moves. Tape too damaged to look at goes quiet and gray.
     if (it.dmg) d[o + 18] = -1
-    else if (it.k === 's' && !this.touring && (held > 0.5 || (this.home && this.layouts[0].lead![i] === 1)) && pts[p + 3] > 38) d[o + 18] = smooth(38, 46, pts[p + 3]) * (1 - smooth(PHOTO - 0.7, PHOTO - 0.2, this.z.x)) * (i === this.hover ? 1 - this.lens.x : 1)
+    else if (it.k === 's' && (held > 0.5 || (this.home && this.layouts[0].lead![i] === 1)) && pts[p + 3] > 38) d[o + 18] = smooth(38, 46, pts[p + 3]) * (1 - smooth(PHOTO - 0.7, PHOTO - 0.2, this.z.x)) * (i === this.hover ? 1 - this.lens.x : 1)
   }
 
   // ---- the open picture ----
@@ -1543,7 +1548,7 @@ export class Space {
       }
     }
     // Video: one real player, for the open scene only.
-    const wantsVideo = near && i >= 0 && this.items[i].k === 's' ? i : -1
+    const wantsVideo = near && !this.reel && i >= 0 && this.items[i].k === 's' ? i : -1
     if (wantsVideo !== this.videoFor && (wantsVideo >= 0 || i < 0 || this.items[i].k !== 's' || i !== this.videoFor)) {
       this.stopVideo()
       if (wantsVideo >= 0) this.startVideo(wantsVideo)
@@ -1582,9 +1587,9 @@ export class Space {
     el.requestVideoFrameCallback(tick)
     // Sound comes up gently instead of all at once, from when the film is really going.
     const sound = this.sound = new FilmSound(el, it.db, !!it.mono)
-    this.stopping = this.hushed = false
+    this.stopping = false
     this.seekTo = -1
-    el.addEventListener('playing', () => { if (this.video === el && !this.hushed && !this.stopping && !this.muted) void sound.to(1, 600) }, { once: true })
+    el.addEventListener('playing', () => { if (this.video === el && !this.stopping && !this.muted) void sound.to(1, 600) }, { once: true })
     void el.play().catch((e: Error) => {
       // Left before it started is no reason to go quiet. Only a browser that insists on a click first is.
       if (this.video !== el || e.name !== 'NotAllowedError') return

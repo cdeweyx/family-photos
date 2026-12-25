@@ -30,7 +30,7 @@ export async function listenIn(it: Item | null) {
   if (now.id === it.id) now.lines = lines
 }
 setInterval(() => {
-  const v = live.space?.video
+  const v = live.space?.reel ? live.space.reel.video : live.space?.video
   if (!v || !now.lines.length) return
   const t = v.currentTime
   const line = now.lines.find((l) => t >= l[0] - 0.1 && t < Math.max(l[1], l[0] + 1.2))

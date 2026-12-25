@@ -99,12 +99,6 @@ export function bandsOf(groups: Group[]) {
 }
 /** The picture on the front of a year's box. */
 export const cover = (items: Item[], list: number[]) => best(items, list)
-/** Where Play begins. A person, a place or an occasion opens on the picture on its front. When that's a film it's the best still it stops at, since old tape swings about, or the front after all when there are none. */
-export function opens(items: Item[], list: number[], front?: number): number[] {
-  const still = (i?: number): i is number => i !== undefined && items[i].k === 'p', stills = list.filter(still)
-  const first = still(front) ? front : stills.length ? (still(list[0]) ? list[0] : cover(items, stills)) : front ?? list[0]
-  return first === undefined ? list : [first, ...list.filter((i) => i !== first)]
-}
 
 /** How far in from the side the ledge starts when it's wider than the page, so its first book lines up with the name. */
 export const ledgeEdge = (w: number) => (w < 700 ? 10 : 32)

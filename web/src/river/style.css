@@ -171,38 +171,49 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 
 .toast { position: fixed; z-index: 6; left: 50%; bottom: 100px; translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 14px; background: var(--navy); color: #fff; font-weight: 550; animation: drop 0.3s var(--out); }
 
-/* ---- Playing by itself: the one place the lights go down ---- */
-.show { position: fixed; inset: 0; pointer-events: none; z-index: 5; color: #fff; }
-.showing .stage { cursor: none; }
-.showing:has(.show.near) .stage { cursor: default; }
-.show-said { position: absolute; left: 50%; bottom: 44px; translate: -50% 0; max-width: 44ch; font-size: var(--f2); text-align: center; text-wrap: balance; }
-.show-keys { position: absolute; z-index: 1; right: 40px; bottom: 40px; display: flex; padding: 4px; border-radius: 99px; opacity: 0; transition: opacity 0.4s; background: rgb(12 22 40 / 0.58); backdrop-filter: blur(14px) saturate(1.6); box-shadow: inset 0 0 0 0.75px rgb(255 255 255 / 0.32), inset 0 1px 3px rgb(255 255 255 / 0.32), inset 0 -3px 5px rgb(255 255 255 / 0.12), 0 10px 28px rgb(5 12 24 / 0.35); }
-.show-keys button { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 99px; }
-.show-keys button:focus-visible { outline-color: #fff; outline-offset: -3px; }
-.show-keys .stop { width: auto; padding: 0 20px 0 12px; display: flex; align-items: center; gap: 6px; font: 400 var(--f3)/1 var(--serif); }
-.show-keys .flip { rotate: 180deg; }
-.show.near .show-keys, .show-keys:focus-within { opacity: 1; pointer-events: auto; }
-@media (hover: hover) { .show-keys button:hover { background: rgb(255 255 255 / 0.16); } }
-.veil { position: absolute; inset: 0; background: #07090d; opacity: 0; transition: opacity 0.8s ease-out; }
-.veil.on { opacity: 1; transition: opacity 0.5s ease-in-out; }
-.card { position: absolute; inset: 0; width: 100%; height: 100%; translate: 0 101%; visibility: hidden; }
-.card.on { translate: 0 0; visibility: visible; transition: translate 0.62s cubic-bezier(0.2, 0.75, 0.2, 1); }
-/* The first of each is there from the moment it's made, so it needs telling where it comes from. */
-@starting-style { .card.on { translate: 0 101%; } .veil.on { opacity: 0; } }
-.card.gone { translate: 0 -101%; animation: lift 0.7s cubic-bezier(0.6, 0, 0.3, 1); }
-@keyframes lift { from { translate: 0 0; visibility: visible; } to { translate: 0 -101%; visibility: visible; } }
+/* ---- Playing: the one place the lights go down ---- */
+.show { position: fixed; inset: 0; z-index: 5; color: #fff; cursor: none; touch-action: none; user-select: none; -webkit-user-select: none; --dim: rgb(12 22 40 / 0.58); --edge: inset 0 0 0 0.75px rgb(255 255 255 / 0.32), inset 0 1px 3px rgb(255 255 255 / 0.32), inset 0 -3px 5px rgb(255 255 255 / 0.12), 0 10px 28px rgb(5 12 24 / 0.35); }
+.show.near { cursor: default; }
+.show button:focus-visible { outline-color: #fff; }
+.show-said { position: absolute; left: 50%; bottom: 44px; translate: -50% 0; width: max-content; max-width: min(44ch, 100vw - 40px); font-size: var(--f2); line-height: 1.25; text-align: center; text-wrap: balance; text-shadow: 0 0 2px rgb(0 0 0 / 0.7), 0 1px 14px rgb(0 0 0 / 0.75); pointer-events: none; transition: translate 0.4s var(--out); }
+.show :is(.show-out, .show-keys, .look-c > .pic, .spines.few) { transition: opacity 0.4s; }
+.show:not(.near) :is(.show-out, .show-keys, .pic, .spines.few):not(:focus-within, :focus-visible) { opacity: 0; pointer-events: none; }
+.show-out, .pics, .look-c > .pic { background: var(--dim); backdrop-filter: blur(14px) saturate(1.6); box-shadow: var(--edge); border-radius: 99px; }
+.show-out { position: absolute; z-index: 1; right: 28px; top: 24px; width: 54px; height: 54px; display: grid; place-items: center; }
+.pics { display: flex; padding: 4px; }
+.pics button { width: 50px; height: 50px; display: grid; place-items: center; border-radius: 99px; }
+.show .flip svg { rotate: 180deg; }
+@media (hover: hover) { .pics button:hover { background: rgb(255 255 255 / 0.16); } }
+.spines { position: relative; display: flex; align-items: flex-end; gap: 2px; }
+.spines button { position: relative; flex: 1 0 auto; min-width: 58px; height: 40px; padding: 0 8px; overflow: hidden; font: 400 var(--f4)/1 var(--serif); white-space: nowrap; color: var(--foil); border-radius: 2px; background: linear-gradient(90deg, rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.16) 5px, transparent 12px, transparent calc(100% - 8px), rgb(0 0 0 / 0.16)), var(--cloth); box-shadow: 0 2px 8px rgb(0 0 0 / 0.4); transition: height 0.2s var(--out), filter 0.2s; filter: brightness(0.72); }
+.spines .here { height: 52px; filter: none; font-size: var(--f3); }
+@media (hover: hover) { .spines button:hover { height: 48px; filter: none; } .spines .here:hover { height: 52px; } }
+.spines .far { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: var(--foil); transform-origin: left; transform: scaleX(var(--p, 0)); }
+.look-a .show-keys { position: absolute; left: 0; right: 0; bottom: 26px; display: grid; justify-items: center; gap: 18px; padding: 0 40px; }
+.look-a .spines { width: 100%; max-width: 1180px; overflow-x: auto; scrollbar-width: none; padding: 0; }
+.look-a.near .show-said { translate: -50% -128px; }
+.look-b .show-keys { position: absolute; left: 40px; right: 40px; bottom: 30px; display: flex; align-items: flex-end; justify-content: space-between; }
+.other { display: grid; transition: translate 0.2s var(--out); } .other:disabled { visibility: hidden; }
+.other .mini { display: block; border-radius: 2px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.5); }
+@media (hover: hover) { .other:hover { translate: 0 -6px; } }
+.look-b.near .show-said { translate: -50% -72px; }
+.look-c .spines { position: absolute; top: 24px; left: 50%; translate: -50% 0; align-items: flex-start; }
+.look-c .spines button { min-width: 84px; }
+.look-c > .pic { position: absolute; top: 50%; left: 28px; width: 54px; height: 54px; margin-top: -27px; display: grid; place-items: center; } .look-c > .flip { left: auto; right: 28px; }
+.look-c .show-keys { position: absolute; bottom: 28px; left: 50%; translate: -50% 0; }
+.look-c.near .show-said { translate: -50% -72px; }
 
 /* ---- Smaller screens ---- */
 @media (max-width: 860px) {
   .top { height: auto; padding: 10px 16px 0; gap: 15px; }
   .way-back { margin-left: auto; height: 40px; padding: 0 13px 0 9px; }
-  .show-said { bottom: 40px; width: calc(100vw - 40px); }
+  .show-said { bottom: 32px; }
 }
 @media (max-width: 700px) {
   .top { padding: 10px 18px 0; }
   .headline { left: 18px; top: 16px; } .up .headline, .up.home .spine { opacity: 0; } .up.home .spine button { pointer-events: none; }
   .spine button { width: calc(175px * var(--k)); height: calc(40.2px * var(--k)); } .spine img { width: calc(203px * var(--k)); height: calc(68.2px * var(--k)); }
-  .show-keys { right: 50%; translate: 50% 0; }
+  .show-out { right: 14px; top: 14px; } .look-a .show-keys { padding: 0; } .look-a .spines { padding: 0 50vw; } .look-b .show-keys { left: 16px; right: 16px; bottom: 22px; }
   /* What to look for and Play share a row, and the four words have the next one to themselves. */
   .dock { bottom: 18px; gap: 8px; grid-template-columns: 1fr 52px; width: calc(100vw - 32px); max-width: 420px; }
   .dock > * { height: 52px; } .dock > button { width: 52px; }
@@ -222,11 +233,9 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
   .edges { display: none; } .player { bottom: 10px; } .shut { top: 12px; }
 }
 @media (min-width: 700px) and (max-width: 860px) and (min-height: 500px) { .top { padding: 14px 40px 0; } }
-@media (prefers-reduced-transparency: reduce) { :root { --glass: #fff; } .show-keys { background: var(--navy); backdrop-filter: none; } }
+@media (prefers-reduced-transparency: reduce) { :root { --glass: #fff; } .show-out, .pics, .look-c > .pic { background: var(--navy); backdrop-filter: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.12s !important; }
-  .card, .card.gone { translate: 0 0; opacity: 0; animation: none; visibility: visible; transition: opacity 0.4s; }
-  .card.on { opacity: 1; }
 }
 /* Sideways there's no room above the words, so they move over while you're looking. */
 @media (min-width: 700px) and (max-width: 929px) and (max-height: 499px) { .dock { display: flex; } .dock label { width: 236px; } .dock .what { max-width: 180px; } }

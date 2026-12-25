@@ -31,7 +31,7 @@ void main() {
   vec4 k = c;
   if (kind == 0) k = vec4(texture(covers, at).rgb, c.a);
   // Pages, gilt on the edge: many thin lines, with the light running along them.
-  if (kind == 1) { float l = 0.5 + 0.5 * sin(at.y * at.z * 3.14159); k.rgb = mix(vec3(0.62, 0.48, 0.24), vec3(0.96, 0.87, 0.64), 0.35 + 0.65 * exp(-pow((at.x - light) * 2.6, 2.0))) * (0.86 + 0.14 * l); o = vec4(k.rgb * k.a, k.a); return; }
+  if (kind == 1) { float l = 0.5 + 0.5 * sin(at.y * at.z * 3.14159); k.rgb = mix(vec3(0.62, 0.48, 0.24), vec3(0.96, 0.87, 0.64), 0.35 + 0.65 * exp(-pow((at.x - light) * 2.6, 2.0))) * (0.86 + 0.14 * l) * c.rgb; o = vec4(k.rgb * k.a, k.a); return; }
   // A soft shadow.
   if (kind == 2) { vec2 d = at.xy * 2.0 - 1.0; k.a *= exp(-dot(d, d) * 3.2) - 0.04; k.a = max(k.a, 0.0); }
   // A page, darker toward the spine.
@@ -57,8 +57,8 @@ void main() {
 
 const LAY_FS = `#version 300 es
 precision highp float;
-in vec2 p; uniform sampler2D t; out vec4 o; void main() { o = vec4(texture(t, p).rgb, 1.0); }`
-export interface Standing { box: Box; to: Box; u: number; x: number; w: number; top: number; h: number; rise: number; gone: number; opening: boolean }
+in vec2 p; uniform sampler2D t; out vec4 o; void main() { o = texture(t, p); }`
+export interface Standing { box: Box; to: Box; u: number; x: number; w: number; top: number; h: number; rise: number; gone: number; opening: boolean; /** Less than 1 in the dark. */ lit?: number }
 
 export class Books {
   private gl: WebGL2RenderingContext
@@ -116,13 +116,14 @@ export class Books {
     this.made++
     return n
   }
+  private lit = 1
   private quad(p: number[], uv: number[], kind: number, layer: number, light: number, c: number[]) {
-    const d = this.data
+    const d = this.data, { lit } = this, dye = kind === 1 ? lit : 1
     for (const k of [0, 1, 2, 2, 1, 3]) {
       const o = this.n++ * FLOATS
       d[o] = p[k * 3]; d[o + 1] = p[k * 3 + 1]; d[o + 2] = p[k * 3 + 2]; d[o + 3] = kind
-      d[o + 4] = uv[k * 2]; d[o + 5] = uv[k * 2 + 1]; d[o + 6] = layer; d[o + 7] = light
-      d[o + 8] = c[0]; d[o + 9] = c[1]; d[o + 10] = c[2]; d[o + 11] = c[3]
+      d[o + 4] = uv[k * 2]; d[o + 5] = uv[k * 2 + 1]; d[o + 6] = layer; d[o + 7] = kind === 1 ? light : light * lit
+      d[o + 8] = c[0] * dye; d[o + 9] = c[1] * dye; d[o + 10] = c[2] * dye; d[o + 11] = c[3]
     }
   }
   private smoothed: { w: number; h: number; many: WebGLFramebuffer; one: WebGLFramebuffer; rb: WebGLRenderbuffer; tex: WebGLTexture } | null = null
@@ -172,6 +173,7 @@ export class Books {
   }
   draw(list: Standing[], view: [number, number], eye: [number, number], floor: number, air: number) {
     this.n = 0
+    this.lit = 1
     const U = [0, 0, 1, 0, 0, 1, 1, 1], ledge = clamp(1 - Math.max(...list.map((s) => s.u), 0) * 2.4, 0, 1) * (1 - air)
     if (ledge > 0.01) {
       const y = floor, x0 = -400, x1 = view[0] + 400, w = [0.968, 0.98, 0.988]
@@ -203,6 +205,7 @@ export class Books {
     gl.drawArrays(gl.TRIANGLES, 0, this.n)
   }
   private one(s: Standing, U: number[]) {
+    this.lit = s.lit ?? 1
     const { u, w, h, rise } = s, turn = s.opening ? smooth(0.03, 0.95, u) : 0, a = 1 - s.gone
     const t = (s.box.thick ?? 14) * (1 - smooth(0.4, 1, u)), z = lift(rise) * (1 - u), y0 = s.top - RAISE * rise, y1 = y0 + h
     const yaw = tilt(rise) * (1 - turn), cs = Math.cos(yaw), sn = Math.sin(yaw), cx = s.x + w / 2 + (w / 2) * turn * 2
