@@ -46,7 +46,12 @@ await p.keyboard.press('ArrowUp'); check('up arrow is the album before', await s
 // The keys brought the controls, and a tap would only send them away again.
 if (phone) for (let n = 0; n < 60 && (await s(() => document.querySelector('.show').classList.contains('near'))); n++) await wait(100)
 await tap(W / 2, H * 0.4); await wait(350)
-if (phone) { check('a tap brings the controls', await s(() => document.querySelector('.show').classList.contains('near'))); await p.locator('.show .hold').tap(); await wait(300) }
+if (phone) {
+  check('a tap brings the controls', await s(() => document.querySelector('.show').classList.contains('near')))
+  await wait(2600); await p.locator('.show .pic.after').tap(); await wait(2600)
+  check('and they stay while they\'re being used', await s(() => document.querySelector('.show').classList.contains('near')))
+  await p.locator('.show .hold').tap(); await wait(300)
+}
 check('it pauses', (await now()).paused)
 const still = (await now()).i; await wait(6500); check('and stays paused', (await now()).i === still)
 check('the controls stay while it is', await s(() => document.querySelector('.show').classList.contains('near')))

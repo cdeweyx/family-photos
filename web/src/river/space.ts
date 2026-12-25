@@ -1,6 +1,6 @@
 // The one continuous space. Left to right is time, in and out is closeness.
 // z: 0 everything, 1 years, 2 moments, 3 close, 4 one picture, past 4 inside the picture.
-import { FilmSound } from './sound.ts'
+import { blocked, FilmSound } from './sound.ts'
 import type { Catalog, Item } from '../core/types.ts'
 import { mediaUrl, videoUrl } from '../core/catalog.ts'
 import { Spring, Zoom, clamp, lerp, rubber, smooth } from '../core/spring.ts'
@@ -119,6 +119,8 @@ export class Space {
   onOpen: (i: number) => void = () => {}
   /** The browser wouldn't let a film start with its sound on. */
   onSilenced: () => void = () => {}
+  /** The browser wants a click before there's any sound. The films after this one start quiet too, until someone turns it on. */
+  silenced() { this.muted = true; this.onSilenced() }
   onInput: () => void = () => {}
   /** The year whose number is at a point on the screen, or -1. */
   onNumber: (x: number, y: number) => number = () => -1
@@ -1708,11 +1710,12 @@ export class Space {
     this.stopping = false
     this.seekTo = -1
     el.addEventListener('playing', () => { if (this.video === el && !this.stopping && !this.muted) void sound.to(1, 600) }, { once: true })
+    if (!this.muted && blocked()) { el.muted = true; this.silenced() }
     void el.play().catch((e: Error) => {
       // Left before it started is no reason to go quiet. Only a browser that insists on a click first is.
       if (this.video !== el || e.name !== 'NotAllowedError') return
       el.muted = true
-      this.onSilenced()
+      this.silenced()
       void el.play().catch(() => {})
     })
     this.onVideo(el)

@@ -80,7 +80,12 @@ export function Show() {
 
     // One sweep of two fingers, or one drag, is one picture.
     let from: { x: number; y: number; id: number } | null = null, way: 'x' | 'y' | null = null, track: { t: number; x: number }[] = []
-    const down = (e: PointerEvent) => { if (from || e.button || (e.target as Element).closest('button')) return; from = { x: e.clientX, y: e.clientY, id: e.pointerId }; way = null; track = []; el.setPointerCapture(e.pointerId) }
+    const down = (e: PointerEvent) => {
+      // Buttons in use stay where they are.
+      if (e.pointerType !== 'mouse' && (e.target as Element).closest('button')) reach(4200)
+      if (from || e.button || (e.target as Element).closest('button')) return
+      from = { x: e.clientX, y: e.clientY, id: e.pointerId }; way = null; track = []; el.setPointerCapture(e.pointerId)
+    }
     const drag = (e: PointerEvent) => {
       if (!from || e.pointerId !== from.id) return
       const dx = e.clientX - from.x, dy = e.clientY - from.y
