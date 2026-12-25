@@ -1,0 +1,14 @@
+#!/bin/sh
+# Puts Family Photos online, for people with the password. Run it from anywhere: it finds its own folder.
+#   ./publish --dry-run     say what would go up, and how big it is. Sends nothing
+#   ./publish               send what changed
+#   ./publish down          take it offline in seconds (down --erase also deletes the online copies)
+#   ./publish up            put it back
+#   ./publish password      change the password to what's in ~/.config/family-photos/site-password, and sign everyone out
+#   ./publish check         try the locks from outside
+#   ./publish setup, key, deploy    the first time, and when the program changes
+# Add --made-up to any of these to use a made-up family instead of the real one.
+set -eu
+cd "$(dirname "$0")"
+[ -d node_modules/vite ] || { echo "Run pnpm install first." >&2; exit 1; }
+exec node host/publish/command.ts "$@"
