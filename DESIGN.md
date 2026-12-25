@@ -109,12 +109,12 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 
 - **Springs, never fixed clocks,** for anything a hand can touch (`web/src/core/spring.ts`).
 - **Zoom is a position, not an animation.** From every picture to one face, with nothing swapped on the way. At depth 0 a print is pixel for pixel where the page puts it, which is why landing never jumps (`web/src/river/air.ts`).
-- **They leave in a stream, not all at once** (`turnOf`), and take about a second each way.
+- **They leave in a stream, not all at once** (`turnOf`), and take a second or two each way. The first two times it's a show, and after that it's quicker.
 - **The hand moves air.** Prints near the pointer open out and face you, and a quick move carries them a little.
 - **One swipe turns one picture,** however hard it was.
-- **Opening a picture:** 0.45 to 0.95 s, depending on how far there is to go. Escape goes back to the same place.
+- **Opening a picture:** a spring of 0.46 to 1.1 s, depending on how much bigger it gets. Escape goes back to the same place.
 - **Play:** a slow push in on each picture, under 5% in all. The one place that's dark, and it fades in and out over most of a second. A new year begins with the front of its album rising over everything, then lifting away. No titles and no dates. What's said in a film is written under it, since old tape is hard to hear. A swear in those words is nearly always the computer mishearing, so that line is left out. A picture marked weak never stops here.
-- **At rest** the columns turn very slowly, and stop after 45 seconds with nobody there. With reduced motion nothing drifts, and moves are immediate.
+- **At rest** the columns turn very slowly, and stop after 45 seconds with nobody there. With reduced motion nothing drifts, and a move is a 0.3 s fade.
 
 ## Sound
 
@@ -124,4 +124,4 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 
 ## Checking it
 
-`scripts/motion.mjs` replays a hand and logs every frame. `scripts/perf.mjs` counts late frames. `scripts/sound.mjs` records what's really played. `scripts/walk.mjs` goes through everything by keyboard. `scripts/webkit.mjs` runs the main paths in Safari's engine.
+`scripts/motion.mjs` replays a hand and logs every frame. `scripts/perf.mjs` holds loading, late frames, memory and rest to limits, on a laptop or a phone. `scripts/sound.mjs` records what's really played. `scripts/walk.mjs` goes through everything by keyboard. `scripts/webkit.mjs` runs the main paths in Safari's engine.
