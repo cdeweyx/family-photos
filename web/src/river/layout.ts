@@ -129,7 +129,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
   const wide = sw * (bands.length - 0.18) + spare
   // The stage ends above the shelf of years, which isn't out yet, so the ledge can sit lower.
   const floor = s.h / 2 - (small ? 76 : 22), w = Math.min(sw * (small ? 0.84 : 0.82), 132), h = w * 1.34
-  const top = -s.h / 2 + (s.head ?? 10), air = floor - h - 10 - top
+  const top = -s.h / 2 + (s.head ?? 10), air = Math.max(0, floor - h - 10 - top)
   const most = Math.max(1, ...bands.map((b) => b.items.length))
   let x = small || wide > room + 1 ? 0 : (s.w - s.pad * 2 - wide) / 2 - sw * 0.09, n = 0
   bands.forEach((b, k) => {
@@ -268,7 +268,8 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
     // A moment with nothing worth showing large waits until you go closer.
     const poor = (n: number) => b.groups[n].items.every((i) => items[i].star === -1 || items[i].dmg)
     const rest = b.groups.map((_, n) => n).filter((n) => n !== at && !poor(n))
-    const tuck = (l: number[]) => behind(out, l, front)
+    // Those wait behind the year's cover, so it has to have its place first.
+    const from = x, wait = () => b.groups.forEach((v, n) => { if (n !== at && poor(n)) { behind(out, v.items, front); words.set([from, top + tall, 0], (first + n) * 3) } })
     if (s.w >= 700) {
       // The cover comes first. Where the room is taller than it, the next ones hang underneath.
       const fit = (words: number) => Math.min((tall - words) * outer(items[front]), s.w * (s.w < 1000 ? 0.46 : 0.56)), w = fit(under(b.groups[at], fit(foot))), first = [at], fits = new Map([[at, tall]])
@@ -278,8 +279,8 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
       const per = first.reduce((a, n) => a + 1 / outer(items[heads[n]]), 0), full = Math.min(s.w * 0.575, (tall - first.reduce((a, n) => a + under(b.groups[n], w), 0)) / per)
       if (s.h > s.w && first.length > 1 && full > w) place(first, full)
       else place(first, w, (n) => fits.get(n)!)
+      wait()
     }
-    b.groups.forEach((v, n) => { if (n !== at && poor(n)) { tuck(v.items); words.set([x, top + tall, 0], (first + n) * 3) } })
     if (s.w < 700) {
       // A phone is tall: every column is the same width, and holds as many as fit.
       // The year's cover gets a column's full width, and the rest are sized so two always fit.
@@ -304,6 +305,7 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
       const lines: number[] = []
       for (const h of firsts) if (!lines.length || lines[lines.length - 1] - h > 40) lines.push(h)
       for (const l of cols) place(l, w, most, lines.findLast((y) => y >= tallOf(l[0]) && y - tallOf(l[0]) <= 40))
+      wait()
       return x - g
     }
     for (let n = 0; n < rest.length;) {

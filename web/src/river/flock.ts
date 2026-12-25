@@ -112,7 +112,7 @@ export class Flock {
     // Pressed again already: the ones still hanging there make room.
     for (const f of this.flights.values()) f.go = Math.min(f.go, Math.max(0.2, f.t))
     const { W } = s, small = W < 700, n = this.handful.length, mid = (n - 1) / 2
-    const size = small ? 62 : clamp(W * 0.066, 74, 128), start = box.x + box.w + size * 0.95, step = small ? (W - size - 40) / (n - 1) : Math.min(size * 0.95, (W - start - size) / Math.max(1, n - 1))
+    const size = small ? 62 : clamp(W * 0.066, 74, 128), start = box.x + box.w + size * 0.95, step = small ? (W - size - 40) / Math.max(1, n - 1) : Math.min(size * 0.95, (W - start - size) / Math.max(1, n - 1))
     this.handful.forEach((i, k) => {
       // The first one out goes farthest.
       const seat = n - 1 - k, off = (seat - mid) / Math.max(1, mid)

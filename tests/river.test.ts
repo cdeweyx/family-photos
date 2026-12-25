@@ -79,6 +79,13 @@ describe('layouts', () => {
     for (const z of [1, 2, 3]) for (const x of g) for (const i of x.items) { const at = restAt(l[z], x.items, i, w); expect(Number.isFinite(at), `${i} at ${z}`).toBe(true); expect(at).toBeGreaterThan(0); expect(at).toBeLessThan(w) }
     // It's behind the cover, and the cover takes the middle.
     expect(restAt(l[1], poor.items, 9, w)).toBe(w / 2)
+    const front = c.items.findIndex((_, i) => i < 9 && l[1].alpha[i] > 0); expect([...l[1].rect.subarray(36, 38)]).toEqual([...l[1].rect.subarray(front * 4, front * 4 + 2)])
+    // Not the first book's cover when it's in a later one.
+    const later = made([['1969-07-04', 9], ['1998-08-29', 40], ['1998-12-25', 1]]); later.items[49].star = -1
+    const [, y] = layAll(later.items, timeline(later), s), book = y.boxes![1]; expect(y.rect[49 * 4]).toBeGreaterThan(book.x)
+  })
+  it.each([[667, 127], [600, 196], [320, 256], [700, 76]])('gives every picture a place in a small window (%i by %i)', (w, h) => {
+    for (const l of layAll(cat.items, groups, { ...stage, head: 80, pad: 16, w, h })) for (const v of l.rect) if (!Number.isFinite(v)) throw new Error('a picture lost its place')
   })
   it('lays an open year in one row on a phone held sideways, as tall as the room allows', () => {
     const s = { ...stage, w: 844, h: 276 }, l = years(cat.items, groups, s), shown = cat.items.map((_, i) => i).filter((i) => l.alpha[i])
