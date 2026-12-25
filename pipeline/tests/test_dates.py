@@ -26,7 +26,7 @@ def test_places_roll_up_to_the_name_people_use():
 
 def test_tape_names_read_like_speech():
     from fp.video.rollup import spoken
-    assert spoken("Sept/Oct/Dec1990.mp4") == "September, October and December 1990"
-    assert spoken("1991Summer") == "summer 1991"
-    assert spoken("Dec1992/Jan1993") == "December 1992 and January 1993"
-    assert spoken("Mary's recital 1990") == "Mary's recital 1990"
+    assert spoken("Jan/May/Sept1987.mp4") == "January, May and September 1987"
+    assert spoken("1987Fall") == "fall 1987"
+    assert spoken("Nov1987/Feb1988") == "November 1987 and February 1988"
+    assert spoken("Zelda's robot race 1987") == "Zelda's robot race 1987"
