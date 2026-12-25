@@ -46,7 +46,6 @@ class Shot {
   /** It begins at another shot than its still. */
   cut = false
   private fresh = false
-  private came = false
   private job = 0
   /** Calls off a large one that's on its way to the graphics card. */
   private stop: (() => void) | null = null
@@ -80,13 +79,12 @@ class Shot {
       el.preload = 'auto'
       el.src = `${videoUrl(it)}#t=${this.from}`
       el.addEventListener('loadedmetadata', () => { if (Math.abs(el.currentTime - this.from) > 0.5) el.currentTime = this.from })
-      // Its first frame is ready to be seen before it moves. `tick` hears when there is one. These two come too soon: asked for a frame then, Safari can stop the whole page for a second. So they only count if nothing's heard for a while.
-      for (const e of ['loadeddata', 'seeked']) el.addEventListener(e, () => { this.came = false; setTimeout(() => { if (!this.gone && !this.came) { this.fresh = true; s.wake() } }, 500) })
       el.addEventListener('error', () => { this.broken = true; if (!this.gone) void asked() })
     }
     this.long = Math.min(it.b! - this.from, 14)
     void linesFor(it).then((l) => { this.long = endOf(it, this.from, l) - this.from })
-    const tick = () => { if (this.gone) return; this.came = this.fresh = true; s.wake(); el.requestVideoFrameCallback(tick) }
+    // Only once there's really a frame, which can be before it moves. Asked any sooner, on 'loadeddata' or 'seeked', Safari can stop the whole page for a second. Until then the still stays up.
+    const tick = () => { if (this.gone) return; this.fresh = true; s.wake(); el.requestVideoFrameCallback(tick) }
     el.requestVideoFrameCallback(tick)
   }
   /** Whether it's this one's turn. */
