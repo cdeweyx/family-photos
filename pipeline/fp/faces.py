@@ -6,17 +6,20 @@
 Later, for video scenes:
 
     from fp.faces import add_frames
-    add_frames({"<scene id>": path, ...}, era="now")    # joins existing groups, or starts new ones
+    add_frames({"<scene id>": path, ...}, era="now")    # joins groups nobody has answered about, or starts new ones
 
 Writes analysis/faces/faces.json (one row per face), vectors.npy (float16, unit length, same order),
 clusters.json (groups, loose faces, likely splits, cross-era likeness) and media/face/<face id>.jpg (160 px).
+
+Groups someone has answered about (edits.jsonl, notes.json) go into the sort already settled: they keep their id and
+their faces, and no other face joins them. A likeness to one is only listed, so a new face is never named here.
 
 Two eras never share a group: "then" (the scans) and "now" (the camera photos). A likeness between
 them is only listed, with its score, for a person to judge.
 
 Models are InsightFace buffalo_l (SCRFD detector, ArcFace R50), licensed for private, non-commercial use.
 """
-import argparse, contextlib, fcntl, hashlib, os, time
+import argparse, contextlib, fcntl, hashlib, json, os, time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -163,13 +166,27 @@ def save(d, v):
     write_json(OUT / "faces.json", d)
 
 
+def settled():
+    """(every group and face id someone's answers mention, the groups those rest on). Sorting leaves these groups as they are."""
+    log = LIBRARY / "edits.jsonl"
+    edits = [json.loads(line) for line in log.read_text().splitlines() if line.strip()] if log.exists() else []
+    said = {e[k] for e in edits for k in ("group", "into", "other", "face") if e.get(k)}
+    notes = read_json(OUT / "notes.json", {}) or {}
+    said |= set(notes.get("people") or {})
+    for a, rest in (notes.get("join") or {}).items():
+        said |= {a, *rest}
+    groups = read_json(OUT / "clusters.json", {"groups": []})["groups"]
+    return said, [g for g in groups if g["id"] in said or not said.isdisjoint(g["faces"])]
+
+
 def forget(ids):
-    """Drop what was found in these images, so they're looked at again."""
+    """Drop what was found in these images, so they're looked at again. Faces in a settled group stay, found again or not."""
     ids = set(ids)
+    stay = {f for g in settled()[1] for f in g["faces"]}
     d, v = load()
     if not ids & set(d["seen"]):
         return
-    keep = [n for n, f in enumerate(d["faces"]) if f["item"] not in ids]
+    keep = [n for n, f in enumerate(d["faces"]) if f["item"] not in ids or f["id"] in stay]
     d["faces"] = [d["faces"][n] for n in keep]
     d["seen"] = {i: e for i, e in d["seen"].items() if i not in ids}
     save(d, v[keep])
@@ -182,6 +199,10 @@ def find(files: dict[str, Path], era):
     print(f"{len(files)} images, {len(todo)} to look at for faces", flush=True)
     if not todo:
         return
+    from .people import overlap
+    known = defaultdict(list)  # faces that stayed when their picture was forgotten
+    for f in d["faces"]:
+        known[f["item"]].append(f["box"])
     model, new, t0, last = Finder(), [], time.time(), time.time()
 
     def one(job):
@@ -193,7 +214,8 @@ def find(files: dict[str, Path], era):
         H, W = rgb.shape[:2]
         rows = []
         for score, b, p in model.detect(rgb):
-            if b[2] - b[0] < MIN_PX:
+            box = [b[0] / W, b[1] / H, (b[2] - b[0]) / W, (b[3] - b[1]) / H]
+            if b[2] - b[0] < MIN_PX or any(overlap(box, k) > 0.3 for k in known.get(i, ())):
                 continue
             vec, strength = model.embed(rgb, p)
             if vec is None:
@@ -203,7 +225,6 @@ def find(files: dict[str, Path], era):
             crop(rgb, b, CROPS / f"{fid}.jpg")
             eyes = np.linalg.norm(p[1] - p[0]) + 1e-6
             turn = float(np.clip((p[2][0] - (p[0][0] + p[1][0]) / 2) / eyes, -2, 2))  # nose off centre: 0 faces the camera
-            box = [b[0] / W, b[1] / H, (b[2] - b[0]) / W, (b[3] - b[1]) / H]
             rows.append(({"id": fid, "item": i, "era": e, "box": [round(float(x), 4) for x in box], "score": round(score, 3),
                           "points": [[round(float(x) / W, 5), round(float(y) / H, 5)] for x, y in p],
                           "px": round(float(b[2] - b[0])), "strength": round(strength, 2), "turn": round(turn, 2)}, vec))
@@ -317,20 +338,25 @@ def not_people(faces, v) -> dict[int, str]:
 
 
 def group():
-    """Sort every face into groups, era by era, and keep a group's id when its members carry over."""
+    """Sort every face into groups, era by era, and keep a group's id when its members carry over. Settled groups aren't sorted."""
     d, v = load()
     look(d)
     faces = d["faces"]
+    said, held = settled()
+    at = {f["id"]: k for k, f in enumerate(faces)}
+    if gone := [f for g in held for f in g["faces"] if f not in at]:
+        raise SystemExit(f"{len(gone)} faces someone has answered about are missing from faces.json. Put it back before sorting, or their names are lost.")
+    fixed = {at[f] for g in held for f in g["faces"]}
     spare = {}
     for g in read_json(ANALYSIS / "similar.json", {"same": []})["same"]:
         spare.update({i: g["best"] for i in g["ids"] if i != g["best"]})
     tags = read_json(ANALYSIS / "tags.json", {"items": {}})["items"]
-    skip = not_people(faces, v)
+    skip = {k: why for k, why in not_people(faces, v).items() if k not in fixed}
     art = {i for i, t in tags.items()
            if any(n in ("museum", "statue or monument", "drawing or painting", "billboards", "skeleton") for n, _ in t)}
     where, groups = {}, []
     for era in ("then", "now"):
-        mine = [k for k, f in enumerate(faces) if f["era"] == era and f["item"] not in spare and k not in skip]
+        mine = [k for k, f in enumerate(faces) if f["era"] == era and f["item"] not in spare and k not in skip and k not in fixed]
         good = [k for k in mine if faces[k]["px"] >= SURE_PX and faces[k]["strength"] >= SURE_NORM
                 and faces[k]["score"] >= SURE_SCORE and abs(faces[k]["turn"]) < 0.6]
         if not good:
@@ -351,7 +377,7 @@ def group():
     for k, f in enumerate(faces):
         twins[f["item"]].append(k)
     for k, f in enumerate(faces):
-        if f["item"] in spare:
+        if f["item"] in spare and k not in fixed:
             c = [m for m in twins[spare[f["item"]]] if m in where]
             if c:
                 m = max(c, key=lambda m: v[m] @ v[k])
@@ -360,8 +386,8 @@ def group():
                     groups[where[m]][1].append(k)
 
     old = {f: g["id"] for g in read_json(OUT / "clusters.json", {"groups": []})["groups"] for f in g["faces"]}
-    used, rows, center = set(), [], []
-    for era, g in sorted(groups, key=lambda x: -len(x[1])):
+    used, rows, center = said | {g["id"] for g in held}, [], []  # an id someone answered about never goes to other faces
+    for era, g, was in sorted([(g["era"], [at[f] for f in g["faces"]], g) for g in held] + [(*g, None) for g in groups], key=lambda x: -len(x[1])):
         votes = defaultdict(int)
         for k in g:
             if faces[k]["id"] in old:
@@ -369,11 +395,17 @@ def group():
         gid = next((o for o, n in sorted(votes.items(), key=lambda x: -x[1]) if o not in used and n * 2 >= len(g)), None)
         c = v[g].mean(0)
         c /= np.linalg.norm(c)
+        if was:
+            rows.append(was)
+            center.append(c)
+            continue
         near = v[g] @ c
         cover = max(range(len(g)), key=lambda n: near[n] + 0.02 * min(faces[g[n]]["strength"], 26) + 0.001 * min(faces[g[n]]["px"], 200)
                     - 0.3 * abs(faces[g[n]]["turn"]))
         if gid is None:
-            gid = "g" + hashlib.sha1((era + faces[g[cover]]["id"]).encode()).hexdigest()[:8]
+            gid = era + faces[g[cover]]["id"]
+            while gid[0] != "g" or gid in used:
+                gid = "g" + hashlib.sha1(gid.encode()).hexdigest()[:8]
         used.add(gid)
         order = sorted(range(len(g)), key=lambda n: -near[n])
         crisp = float(np.median([detail(faces[k]["id"]) for k in g[:40]]))
@@ -397,7 +429,7 @@ def group():
                     cross.append({"then": x["id"], "now": y["id"], "score": round(float(C[a, b]), 3)})
     cross.sort(key=lambda c: -c["score"])
     write_json(OUT / "clusters.json", {"settings": {"join": JOIN, "attach": ATTACH, "margin": MARGIN, "detect": DETECT},
-                                       "groups": rows, "loose": [f["id"] for k, f in enumerate(faces) if k not in where and k not in skip],
+                                       "groups": rows, "loose": [f["id"] for k, f in enumerate(faces) if k not in where and k not in skip and k not in fixed],
                                        "not_people": {faces[k]["id"]: why for k, why in skip.items()},
                                        "maybe_same": maybe, "cross_era": cross}, indent=0)
     for era in ("then", "now"):
@@ -408,7 +440,7 @@ def group():
 
 
 def add_frames(frames: dict[str, Path], era: str):
-    """Second pass for video. frames is {id: image}; each face joins a group already there or starts a new one."""
+    """Second pass for video. frames is {id: image}; each face joins a group nobody has answered about, or starts a new one."""
     if era not in JOIN:
         raise ValueError('era is "then" or "now"')
     with alone():
