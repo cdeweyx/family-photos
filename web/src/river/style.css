@@ -47,7 +47,6 @@ ul { list-style: none; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .dragging .stage { cursor: grabbing; }
 .quiet .stage { cursor: none; }
-.front { pointer-events: none; }
 .labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .label { position: absolute; left: 0; top: 0; will-change: transform; white-space: nowrap; }
 .label b { display: block; font: 550 var(--f4)/1.16 Hanken, sans-serif; letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; }
@@ -72,15 +71,15 @@ ul { list-style: none; }
 .spine img { position: absolute; left: calc(-14px * var(--k)); top: calc(-14px * var(--k)); width: calc(236px * var(--k)); height: calc(75px * var(--k)); max-width: none; }
 @media (min-width: 1800px) { .spine { --k: 1.2; } }
 .showing .spine { opacity: 0; pointer-events: none; }
-.way-back { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 20px 0 14px; border-radius: 99px; font: 400 var(--f3)/1 var(--serif); white-space: nowrap; }
+.way-back { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 20px 0 14px; border-radius: 99px; font: 400 var(--f3)/1 var(--serif); white-space: nowrap; opacity: 0; }
 .shut { position: fixed; z-index: 5; right: 28px; top: 24px; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 99px; }
-.way-back, .shut { animation: seep 0.3s 0.22s both; }
+.shut { animation: seep 0.3s 0.08s both; }
 .quiet .top { opacity: 0; } .quiet .top > * { pointer-events: none; }
 .quiet :is(.headline, .dock, .marbles, .also) { opacity: 0; pointer-events: none; }
 .showing :is(.headline, .dock, .marbles, .also) { display: none; }
 
 /* ---- What you steer with ---- */
-.dock { position: fixed; z-index: 4; left: 50%; bottom: 26px; translate: -50% 0; width: max-content; display: flex; align-items: center; gap: 12px; transition: opacity 0.4s; animation: seep 0.5s 0.12s both; }
+.dock { position: fixed; z-index: 4; left: 50%; bottom: 26px; translate: -50% 0; width: max-content; display: flex; align-items: center; gap: 12px; transition: opacity 0.4s; }
 .dock > * { height: 56px; border-radius: 99px; flex: none; }
 .dock > button { width: 56px; display: grid; place-items: center; }
 .dock button:active { scale: 1; }

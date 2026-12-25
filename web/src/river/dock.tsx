@@ -17,7 +17,7 @@ import * as Icon from './icons.tsx'
 export const up = signal(false)
 /** Everything's in the air and waiting for a word from you. */
 export const choosing = signal(false)
-const atHome = computed(() => ready.value && level.value < 0.5 && open.value < 0)
+const atHome = computed(() => ready.value && level.value < 1 && open.value < 0)
 
 /** This element is made of the glass: where it goes, the glass goes. */
 export function useGlass(slot: Slot) {
@@ -199,7 +199,7 @@ function Bar({ cat }: { cat: Catalog }) {
   const at = going ?? by.value
   return (
     <>
-      <nav class={'dock' + (asking ? ' asking' : '')} aria-label="Choose what to look at, and which books it's in" onPointerDownCapture={(e) => { mouse.current = e.pointerType === 'mouse' }}>
+      <nav ref={(el) => s.glass.setDock(el)} inert={level.value >= 0.5} class={'dock' + (asking ? ' asking' : '')} aria-label="Choose what to look at, and which books it's in" onPointerDownCapture={(e) => { mouse.current = e.pointerType === 'mouse' }}>
         {asking
           ? <label class="find" ref={look as never}><Icon.Search /><input ref={input} value={text} placeholder={words[took]?.text ?? 'Look for anything'} aria-label="Look for anything. A name, a place, a year, or something in the picture" spellcheck={false} autocomplete="off" enterkeyhint="search"
               onInput={(e) => type(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') enter(); if (e.key === 'Escape') { if (text) type(''); else s.settle(); e.stopPropagation() } }} />

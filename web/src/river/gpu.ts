@@ -63,6 +63,7 @@ float box(vec2 p, vec2 b, float r) {
   return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
 }
 void main() {
+  vec2 gx = dFdx(q), gy = dFdy(q);
   float r = min(vLook.x, min(size.x, size.y) * 0.5);
   float sharp = dpr * vScale / (1.0 + vAir.y * 9.0 * dpr * vScale);
   float d = box(q, size * 0.5 + vAir.z, r);
@@ -71,7 +72,8 @@ void main() {
   float blur = 2.0 + 13.0 * vAir.w, s = max(box(q - vec2(0.8, 1.7) * (0.8 + 4.4 * vAir.w), size * 0.5 + vAir.z, r + 1.0) + blur * 0.35, 0.0) / blur;
   float soft = vAir.w > 0.0 ? (0.16 + 0.14 * vAir.w) * exp(-s * s * 2.2) * (1.0 - cover) : 0.0;
   if (cover <= 0.0 && soft <= 0.004) discard;
-  float dull = vAir.y * 4.5;
+  // Most of what's on the screen is a shadow or lies under something, so nothing's looked up that won't be seen.
+  if (cover <= 0.0) { float only = soft * vPic.w * (1.0 - vAir.x); o = vec4(vec3(0.04, 0.08, 0.14) * only, only); return; }
   vec2 st = clamp(q / size + 0.5, 0.0, 1.0);
   // Crop to fill, around the part people look at.
   vec2 span = 1.0 - vMore.xy - vMore.zw;
@@ -80,34 +82,39 @@ void main() {
   vec2 at = clamp((vPic.yz - vMore.xy) / span - vis * 0.5, vec2(0.0), 1.0 - vis);
   vec2 uv = mix(vMore.xy, 1.0 - vMore.zw, mix(st, at + st * vis, vLook.w));
 
-  float n = vFilm.w;
-  float page = floor(n / microGrid.y);
-  float k = n - page * microGrid.y;
-  vec2 cell = vec2(mod(k, microGrid.x), floor(k / microGrid.x));
-  vec3 c = texture(micro, vec3((cell + mix(vec2(microGrid.w), vec2(1.0 - microGrid.w), uv)) * microGrid.z, page), dull).rgb;
-  if (vTex.x >= 0.0) {
-    float per = midGrid.x * midGrid.y;
-    float layer = floor(vTex.x / per);
-    float s = vTex.x - layer * per;
-    vec2 mc = vec2(mod(s, midGrid.x), floor(s / midGrid.x));
-    vec3 m = texture(mid, vec3((mc + mix(midGrid.zw, 1.0 - midGrid.zw, uv)) / midGrid.xy, layer), dull).rgb;
-    c = mix(c, m, vTex.y);
+  vec2 per_ = mix(vec2(1.0), vis, vLook.w) * span / size;
+  vec2 dx = gx * per_ * exp2(vAir.y * 4.5), dy = gy * per_ * exp2(vAir.y * 4.5);
+  bool large_ = vTex.z >= 0.0 && vTex.w >= 1.0, mid_ = vTex.x >= 0.0 && vTex.y >= 1.0;
+  vec3 c = vec3(0.0);
+  if (!large_) {
+    if (!mid_) {
+      float n = vFilm.w, page = floor(n / microGrid.y), k = n - page * microGrid.y;
+      vec2 cell = vec2(mod(k, microGrid.x), floor(k / microGrid.x));
+      c = textureGrad(micro, vec3((cell + mix(vec2(microGrid.w), vec2(1.0 - microGrid.w), uv)) * microGrid.z, page), dx * microGrid.z, dy * microGrid.z).rgb;
+    }
+    if (vTex.x >= 0.0) {
+      float per = midGrid.x * midGrid.y, layer = floor(vTex.x / per), s = vTex.x - layer * per;
+      vec2 mc = vec2(mod(s, midGrid.x), floor(s / midGrid.x));
+      vec3 m = textureGrad(mid, vec3((mc + mix(midGrid.zw, 1.0 - midGrid.zw, uv)) / midGrid.xy, layer), dx / midGrid.xy, dy / midGrid.xy).rgb;
+      c = mid_ ? m : mix(c, m, vTex.y);
+    }
   }
-  if (vTex.z >= 0.0) c = mix(c, texture(large, vec3(uv, vTex.z), dull).rgb, vTex.w);
+  if (vTex.z >= 0.0) { vec3 l = textureGrad(large, vec3(uv, vTex.z), dx, dy).rgb; c = large_ ? l : mix(c, l, vTex.w); }
   if (vFilm.z > 0.0) {
     float f = floor(vFilm.y);
     vec2 fc = vec2(mod(f, 6.0), floor(f / 6.0));
     vec2 fu = mix(vec2(0.006, 0.008), vec2(0.994, 0.992), uv);
-    c = mix(c, texture(flip, vec3((fc + fu) / vec2(6.0, 4.0), vFilm.x)).rgb, vFilm.z);
+    c = mix(c, textureGrad(flip, vec3((fc + fu) / vec2(6.0, 4.0), vFilm.x), dx / vec2(6.0, 4.0), dy / vec2(6.0, 4.0)).rgb, vFilm.z);
   }
   if (vLook.z < 0.0) c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 1.0) * 0.2 + 0.05;
   c *= vLook.y;
   if (vLook.z > 0.0) {
     // A play mark in the corner.
-    vec2 m = q - vec2(-size.x, size.y) * 0.5 - vec2(16.0, -15.0);
+    float big = clamp(min(size.x, size.y) / 170.0, 0.5, 1.0);
+    vec2 m = (q - vec2(-size.x, size.y) * 0.5) / big - vec2(16.0, -15.0);
     float tri = max(-m.x - 3.4, abs(m.y) * 0.866 + m.x * 0.5 - 3.4) - 0.8;
-    c = mix(c, vec3(0.0), 0.46 * vLook.z * exp(-dot(m, m) / 190.0));
-    c = mix(c, vec3(0.97, 0.96, 0.94), clamp(0.5 - tri * dpr, 0.0, 1.0) * vLook.z);
+    c = mix(c, vec3(0.0), mix(0.30, 0.46, big) * vLook.z * exp(-dot(m, m) / 150.0));
+    c = mix(c, vec3(0.97, 0.96, 0.94), clamp(0.5 - tri * dpr * big * vScale, 0.0, 1.0) * vLook.z);
   }
   if (vAir.z > 0.0) c = mix(c, vec3(0.985, 0.988, 0.99) * mix(1.0, vLook.y, 0.6), clamp(0.5 + box(q, size * 0.5, 0.0) * sharp, 0.0, 1.0));
   c = mix(c, ground, vAir.x);
@@ -134,7 +141,7 @@ void main() {
   // An open one comes off the wall toward you, so what it throws is far and soft.
   float near = vMore.z, far = vMore.y > 0.5 ? 2.2 : mix(clamp(g * 0.034, 3.0, 15.0), min(46.0, 10.0 + g * 0.045), near);
   float s = box(q - vec2(far * 0.25, far * 0.6), h, r);
-  float shade = mix(0.17, 0.20, near) * exp(-pow(max(s + far * 0.4, 0.0) / far, 2.0)) + 0.13 * on(d - 0.6);
+  float shade = mix(0.17, 0.20, near) * exp(-pow(max(s + far * 0.4, 0.0) / far, 2.0)) + (vMore.y > 0.5 ? 0.10 : 0.07) * on(d - 0.5);
   // And a tighter one right under its edge, so it still has weight.
   if (near > 0.0) { float t = box(q - vec2(2.0, 6.0), h, r); shade += near * 0.10 * exp(-pow(max(t + 3.0, 0.0) / 11.0, 2.0)); }
   vec2 w = q - vPic.xy, wh = vPic.zw * 0.5;
@@ -332,7 +339,7 @@ export class Gpu {
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from)
   }
   /** Adds a print's white paper to the list. `win` is where the picture's middle is from its own, and how large. */
-  mat(x: number, y: number, w: number, h: number, win: [number, number, number, number], g: number, alpha: number, light: number, lies = false, near = 0) {
+  mat(x: number, y: number, w: number, h: number, win: [number, number, number, number], g: number, alpha: number, light: number, lies = false, near = 0, turn = 0) {
     const o = this.count++ * FLOATS, d = this.data
     d[o] = x; d[o + 1] = y; d[o + 2] = w; d[o + 3] = h
     d[o + 4] = win[0]; d[o + 5] = win[1]; d[o + 6] = win[2]; d[o + 7] = win[3]
@@ -340,6 +347,7 @@ export class Gpu {
     d[o + 16] = 0; d[o + 17] = light; d[o + 18] = alpha; d[o + 19] = g
     d[o + 20] = 0; d[o + 21] = lies ? 1 : 0; d[o + 22] = near; d[o + 23] = 0
     for (let k = 24; k < 32; k++) d[o + k] = 0
+    d[o + 27] = turn
   }
   mats(from: number, to: number) {
     if (to <= from) return

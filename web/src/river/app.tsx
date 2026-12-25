@@ -8,7 +8,7 @@ import { Labels } from './labels.ts'
 import { Shelf } from './shelf.ts'
 import { Name } from './mark.tsx'
 import { Strip, type StripHandle } from './strip.tsx'
-import { wake } from './sound.ts'
+import { wake, warm } from './sound.ts'
 import { One, toggleMute, togglePlay } from './one.tsx'
 import { WAYS, books, current, everythingBack, widen } from './views.ts'
 import { Dock, choosing, seek, up, useGlass } from './dock.tsx'
@@ -24,7 +24,6 @@ export function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const labels = useRef<HTMLDivElement>(null)
-  const front = useRef<HTMLCanvasElement>(null)
   const strip = useRef<StripHandle | null>(null)
   const words = useRef<Labels | null>(null)
   const edges = useRef<HTMLDivElement>(null)
@@ -45,7 +44,7 @@ export function App() {
     const paint = (t: number) => { space.tick(t); requestAnimationFrame(paint) }
     const size = () => space.size(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, small ? 2.5 : 2))
     const lab = new Labels(labels.current!)
-    const shelf = new Shelf(front.current!)
+    const shelf = new Shelf()
     space.onNumber = (x, y) => shelf.at(x, y)
     let idle = 0
     const rest = (reach: boolean) => {
@@ -67,7 +66,7 @@ export function App() {
       if (was <= 4.2 && level.value > 4.2) chrome.value = false
       follow()
       if (f.center !== center.value) center.value = f.center
-      shelf.draw(f, space)
+      shelf.place(f, space)
       lab.draw(f, space)
       strip.current?.draw(f)
       const [left, right] = space.more
@@ -90,6 +89,7 @@ export function App() {
       el.onpause = () => (playing.value = false)
     }
     space.onPlaying = (on) => (playing.value = on)
+    warm()
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { capture: true, passive: true })
     space.onSilenced = () => (muted.value = true)
     space.onTapOpen = () => { if (space.video) togglePlay(); else full.value = !full.value }
@@ -141,7 +141,6 @@ export function App() {
     <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full'].filter(Boolean).join(' ')}>
       <div class="stage" ref={stage} role="application" tabIndex={0} aria-label="The timeline. Arrow keys move through time, up and down move closer and farther, Escape goes back out.">
         <canvas ref={canvas} style={{ visibility: 'hidden' }} />
-        <canvas ref={front} class="front" aria-hidden="true" />
         <div class="labels" ref={labels} aria-hidden="true" />
       </div>
       <div class="top">
@@ -165,13 +164,13 @@ export function App() {
 
 /** The way out of a picture that has the whole screen. It's always there. */
 function Shut() {
-  const ref = useGlass('main')
+  const ref = useGlass('more')
   return <button class="shut" ref={ref as never} aria-label="Close" onClick={() => { if (level.value > 4.2) live.space!.back(); full.value = false; chrome.value = true }}><Icon.Close /></button>
 }
 
 /** One plain way back, always in the same place, that says where it goes. */
 function WayBack() {
-  const ref = useGlass('main'), z = level.value, at = open.value >= 0 ? open.value : center.value, s = live.space
+  const ref = useGlass('more'), z = level.value, at = open.value >= 0 ? open.value : center.value, s = live.space
   if (!s || full.value || z < 0.5) return null
   const all = narrowed.value ? 'All of these' : WAYS.find((w) => w.id === by.value)!.all, book = s.bookOf(at)
   const [say, go] = z > 4.2 ? ['Zoom out', () => s.back()]

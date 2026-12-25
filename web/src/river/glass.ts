@@ -13,13 +13,13 @@ void main() { vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2
 /** The ledge is polished, so what stands on it shows in it. */
 const SHINE = `#version 300 es
 precision highp float;
-in vec2 p; uniform sampler2D room; uniform vec4 floor_; out vec4 o;   // floor from the top, height, how much, dark
+in vec2 p; uniform sampler2D room; uniform vec4 floor_, win; out vec4 o;   // floor from the top, height, how much; the piece of the room that was copied
 void main() {
   float y = (1.0 - p.y) * floor_.y, d = y - floor_.x;
   if (d < 0.0) discard;
   float a = exp(-d / 62.0) * smoothstep(0.0, 3.0, d) * floor_.z;
   vec3 c = vec3(0.0);
-  for (int i = -2; i <= 2; i++) c += textureLod(room, vec2(p.x + float(i) * d * 0.000018, 1.0 - (floor_.x - d * 1.05 + float(i) * d * 0.02) / floor_.y), 0.6 + d * 0.035).rgb;
+  for (int i = -2; i <= 2; i++) c += textureLod(room, vec2(p.x + float(i) * d * 0.000018, 1.0 - (floor_.x - d * 1.05 + float(i) * d * 0.02 - win.y) / win.w), min(0.6 + d * 0.035, 4.6)).rgb;
   o = vec4(c / 5.0 * a, a);
 }`
 
@@ -32,6 +32,7 @@ uniform vec2 view, light;
 uniform vec4 shape[${PIECES}];      // middle and half size of each piece
 uniform float ink[${PIECES}];       // 0 frosted, 1 dark
 uniform vec4 lens; uniform float lensOn, wordsOn, pull;
+uniform vec4 win;                   // the piece of the room behind it: left, top, width, height
 uniform vec4 page;                  // where the words sit: left, top, width, height
 uniform float dark, busy, solid, dpr, t;
 float box(vec2 p, vec2 b) { float r = min(b.x, b.y); r = min(r, 34.0); vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
@@ -41,7 +42,7 @@ float body(vec2 p) { float d = 1e4; for (int i = 0; i < ${PIECES}; i++) if (shap
 // Between two pieces there is no room for the light to land.
 float alone(vec2 p) { float a = 1e4, b = 1e4; for (int i = 0; i < ${PIECES}; i++) if (shape[i].w > 1.0) { float d = box(p - shape[i].xy, shape[i].zw); if (d < a) { b = a; a = d; } else b = min(b, d); } return smoothstep(9.0, 22.0, b); }
 vec3 see(vec2 p, float soft) {
-  vec2 u = vec2(p.x / view.x, 1.0 - p.y / view.y), e = exp2(soft) * 0.9 / view;
+  vec2 u = vec2((p.x - win.x) / win.z, 1.0 - (p.y - win.y) / win.w), e = exp2(soft) * 0.9 / win.zw;
   vec3 c = textureLod(room, u, soft).rgb * 2.0;
   c += textureLod(room, u + e * vec2(1.0, 0.35), soft).rgb + textureLod(room, u + e * vec2(-0.35, 1.0), soft).rgb + textureLod(room, u + e * vec2(-1.0, -0.35), soft).rgb + textureLod(room, u + e * vec2(0.35, -1.0), soft).rgb;
   return c / 6.0;
@@ -185,7 +186,7 @@ export class Glass {
   private gl: WebGL2RenderingContext
   private shine; private body; private ball
   private none
-  private room: { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number } | null = null
+  private rooms = new Map<number, { tex: WebGLTexture; fb: WebGLFramebuffer }>()
   private words; private pen = document.createElement('canvas').getContext('2d')!
   private written = ''
   private pieces: Record<Slot, Piece>
@@ -211,39 +212,49 @@ export class Glass {
     this.pieces = { main: piece(), find: piece(), play: piece(1), more: piece() }
   }
 
-  private copy(W: number) {
-    const { gl } = this, dw = gl.drawingBufferWidth, dh = gl.drawingBufferHeight, half = dw / W >= 1.5 ? 2 : 1, w = Math.ceil(dw / half), h = Math.ceil(dh / half)
-    if (!this.room || this.room.w !== w || this.room.h !== h) {
-      if (this.room) { gl.deleteTexture(this.room.tex); gl.deleteFramebuffer(this.room.fb) }
-      const tex = gl.createTexture()!, fb = gl.createFramebuffer()!
-      gl.activeTexture(gl.TEXTURE5)
-      gl.bindTexture(gl.TEXTURE_2D, tex)
-      gl.texStorage2D(gl.TEXTURE_2D, 7, gl.RGBA8, w, h)
+  /** Takes a copy of what's on the screen inside a box, half as fine, so glass can bend it. Only as much as is needed: on a large screen the whole room is most of a frame's work.
+   *  Gives back the box it really copied. */
+  private copy(W: number, x0: number, y0: number, x1: number, y1: number): [number, number, number, number] {
+    const { gl } = this, dw = gl.drawingBufferWidth, dh = gl.drawingBufferHeight, half = dw / W >= 1.5 ? 2 : 1, k = dw / W / half, most = Math.floor(dw / half), high = Math.floor(dh / half)
+    const w = Math.min(most, Math.ceil(((x1 - x0) * k) / 128) * 128), h = Math.min(high, Math.ceil(((y1 - y0) * k) / 64) * 64)
+    const l = clamp(Math.floor(((x0 + x1) / 2) * k - w / 2), 0, most - w), t = clamp(Math.floor(((y0 + y1) / 2) * k - h / 2), 0, high - h), key = w * 1e5 + h
+    let room = this.rooms.get(key)
+    gl.activeTexture(gl.TEXTURE5)
+    if (room) this.rooms.delete(key)
+    else {
+      if (this.rooms.size > 5) { const [old, r] = this.rooms.entries().next().value!; gl.deleteTexture(r.tex); gl.deleteFramebuffer(r.fb); this.rooms.delete(old) }
+      room = { tex: gl.createTexture()!, fb: gl.createFramebuffer()! }
+      gl.bindTexture(gl.TEXTURE_2D, room.tex)
+      gl.texStorage2D(gl.TEXTURE_2D, Math.min(6, Math.floor(Math.log2(Math.max(w, h))) + 1), gl.RGBA8, w, h)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fb)
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
-      this.room = { tex, fb, w, h }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, room.fb)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, room.tex, 0)
     }
+    this.rooms.set(key, room)
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null)
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.room.fb)
-    gl.blitFramebuffer(0, 0, dw, dh, 0, 0, w, h, gl.COLOR_BUFFER_BIT, half === 1 ? gl.NEAREST : gl.LINEAR)
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, room.fb)
+    const top = dh - t * half
+    gl.blitFramebuffer(l * half, top - h * half, (l + w) * half, top, 0, 0, w, h, gl.COLOR_BUFFER_BIT, half === 1 ? gl.NEAREST : gl.LINEAR)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.activeTexture(gl.TEXTURE5)
-    gl.bindTexture(gl.TEXTURE_2D, this.room.tex)
+    gl.bindTexture(gl.TEXTURE_2D, room.tex)
     gl.generateMipmap(gl.TEXTURE_2D)
+    return [l / k, t / k, w / k, h / k]
   }
   /** The ledge shows the books and the pictures over them, upside down and fading. */
   reflect(W: number, H: number, floor: number, how: number) {
-    if (how < 0.01) return
-    const { gl, shine } = this
-    this.copy(W)
+    if (how < 0.01 || floor > H) return
+    const { gl, shine } = this, k = gl.drawingBufferWidth / W, deep = Math.min(H - floor, 280), win = this.copy(W, 0, floor - deep * 1.12 - 4, W, floor + 4)
+    gl.enable(gl.SCISSOR_TEST)
+    gl.scissor(0, Math.max(0, Math.floor((H - floor - deep) * k)), gl.drawingBufferWidth, Math.ceil(deep * k))
     gl.useProgram(shine.p)
     gl.bindVertexArray(this.none)
     gl.uniform1i(shine.u('room'), 5)
     gl.uniform4f(shine.u('floor_'), floor, H, how, 0)
+    gl.uniform4f(shine.u('win'), ...win)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.disable(gl.SCISSOR_TEST)
     gl.activeTexture(gl.TEXTURE0)
   }
   /** Writes the choices once, so the lens has something to bend. */
@@ -276,7 +287,12 @@ export class Glass {
     return going
   }
   /** Moves every piece toward what the page says now, and draws them. True while anything's still moving. */
-  frame(o: { W: number; H: number; dt: number; now: number; dark: number; busy: number; chrome: number; still: boolean; pointer: { x: number; y: number; inside: boolean } }): boolean {
+  /** The bar's own element. It goes down past the edge of the page as you go into a book and comes up again as you leave, with its words on it. */
+  private dock: HTMLElement | null = null
+  setDock(el: HTMLElement | null) { this.dock = el; if (el && this.dockAt) el.style.transform = this.dockAt }
+  private dockAt = ''
+  private tall = 0
+  frame(o: { W: number; H: number; z: number; dt: number; now: number; dark: number; busy: number; chrome: number; still: boolean; pointer: { x: number; y: number; inside: boolean } }): boolean {
     const { gl, gpu, pieces, body } = this, { W, H, still } = o, dt = Math.min(0.033, o.dt)
     let going = false
     // The light leans with the hand.
@@ -284,21 +300,30 @@ export class Glass {
     if (Math.abs(lx - this.light[0]) + Math.abs(ly - this.light[1]) > 0.004) going = true
     this.light[0] += (lx - this.light[0]) * le; this.light[1] += (ly - this.light[1]) * le
     const shown = this.alone ? 1 : o.chrome, main = pieces.main
+    // Both follow how close you are, and nothing else, so they can be turned round at any moment.
+    const sunk = smooth(0.03, 0.44, o.z), back = this.alone ? 1 : smooth(0.4, 0.74, o.z)
+    if (this.dock) {
+      if (!this.tall || !sunk) this.tall = this.dock.offsetHeight + 76
+      const at = sunk ? `translate3d(0,${(sunk * this.tall).toFixed(1)}px,0)` : ''
+      if (at !== this.dockAt) this.dock.style.transform = this.dockAt = at
+    }
+    const ride = sunk * this.tall
     let mr: DOMRect | null = null
     const shape = new Float32Array(PIECES * 4), ink = new Float32Array(PIECES)
     ORDER.forEach((s, n) => {
-      const p = pieces[s], r = held[s]?.getBoundingClientRect(), on = !!r && r.width > 0 && (shown > 0.5 || (this.alone && s === 'main'))
+      const p = pieces[s], r = held[s]?.getBoundingClientRect(), up = s === 'more' ? 0 : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
       if (s === 'main' && r) mr = r
+      if (s === 'more' && held.more) { held.more.style.opacity = smooth(0.55, 1, back).toFixed(2); held.more.style.pointerEvents = back < 0.5 ? 'none' : '' }
       const press = held[s]?.matches(':active') && s !== 'main' ? 0.93 : 1
-      // With nothing to do, a piece goes back into the main one.
-      const home = main.seen ? main.at : p.at
-      const to = on ? [r!.left + r!.width / 2, r!.top + r!.height / 2, (r!.width / 2) * press, (r!.height / 2) * press] : s === 'main' ? [p.at[0], p.at[1], 0, 0] : [home[0], home[1], 0, 0]
-      if (!p.seen && on) { p.at = s === 'main' || !main.seen ? [to[0], to[1], to[2] * 0.6, to[3] * 0.6] : [main.at[0], main.at[1], 4, 4]; p.seen = true }
+      const grown = s === 'more' ? smooth(0, 0.72, back) : 1
+      const to = on ? [r!.left + r!.width / 2, r!.top - up + r!.height / 2, (r!.width / 2) * press * grown, (r!.height / 2) * press * Math.min(1, grown * 1.6)] : [p.at[0], p.at[1], 0, 0]
+      // Glass never crosses the room. When it's needed somewhere else, it forms there.
+      if (on && (!p.seen || Math.abs(to[0] - p.at[0]) > 320)) { p.at = [to[0], to[1], to[2] * 0.6, to[3] * 0.6]; p.v = [0, 0, 0, 0]; p.seen = true }
       if (!p.seen) return
-      const goes = this.spring(p.at, p.v, to, dt, on ? 240 : 320, on ? 25 : 34, still)
+      const goes = this.spring(p.at, p.v, to, dt, on ? 240 : 320, on ? 25 : 34, still || (s === 'more' && !this.alone && back < 1))
       going = goes || going
       if (!on && !goes) p.seen = false
-      shape.set([p.at[0], p.at[1], Math.max(0, p.at[2]), Math.max(0, p.at[3])], n * 4)
+      shape.set([p.at[0], p.at[1] + up, Math.max(0, p.at[2]), Math.max(0, p.at[3])], n * 4)
       ink[n] = p.ink
     })
     // The lens, on the word that's chosen or wherever a hand has it.
@@ -319,9 +344,10 @@ export class Glass {
     const balls = this.roll(o, dt) 
     going = balls.going || going
     if (x1 < x0 && !balls.any) return going
-    this.copy(W)
+    // A marble has the whole room in its rim. The bar only has what's near it.
+    const all = balls.any ? this.copy(W, 0, 0, W, H) : null
     gl.bindVertexArray(this.none)
-    if (balls.any) this.drawMarbles(W, H, o.dark, o.now)
+    if (all) this.drawMarbles(W, H, o.dark, o.now)
     if (x1 >= x0) {
       gl.useProgram(body.p)
       gl.activeTexture(gl.TEXTURE6)
@@ -332,12 +358,12 @@ export class Glass {
       gl.uniform2f(body.u('light'), ...this.light)
       gl.uniform4fv(body.u('shape'), shape)
       gl.uniform1fv(body.u('ink'), ink)
-      gl.uniform4f(body.u('lens'), main.at[0] + L.at[0], main.at[1] + L.at[1], L.at[2] + fast, Math.max(4, L.at[3] - fast * 0.2))
+      gl.uniform4f(body.u('lens'), main.at[0] + L.at[0], main.at[1] + ride + L.at[1], L.at[2] + fast, Math.max(4, L.at[3] - fast * 0.2))
       gl.uniform1f(body.u('pull'), W < 700 ? 1.2 : 7)
       gl.uniform1f(body.u('lensOn'), main.at[3] > 14 ? smooth(0, 1, L.on) : 0)
       gl.uniform1f(body.u('wordsOn'), main.at[3] > 14 && (mr || L.on > 0) ? 1 : 0)
       const pw = this.pen.canvas.width / gpu.dpr, ph = this.pen.canvas.height / gpu.dpr
-      gl.uniform4f(body.u('page'), main.at[0] - pw / 2, main.at[1] - ph / 2, pw, ph)
+      gl.uniform4f(body.u('page'), main.at[0] - pw / 2, main.at[1] + ride - ph / 2, pw, ph)
       gl.uniform1f(body.u('dark'), o.dark)
       gl.uniform1f(body.u('busy'), o.busy)
       gl.uniform1f(body.u('solid'), this.solid ? 1 : 0)
@@ -351,7 +377,12 @@ export class Glass {
         for (let k = groups.length - 1; k >= 0; k--) { const g = groups[k]; if (g[0] < b[2] && g[2] > b[0] && g[1] < b[3] && g[3] > b[1]) { b[0] = Math.min(b[0], g[0]); b[1] = Math.min(b[1], g[1]); b[2] = Math.max(b[2], g[2]); b[3] = Math.max(b[3], g[3]); groups.splice(k, 1) } }
         groups.push(b)
       }
-      for (const b of groups) { gl.uniform4f(body.u('at'), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[2] - b[0]) / 2, (b[3] - b[1]) / 2); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4) }
+      for (const b of groups) {
+        if (b[1] > H || b[3] < 0) continue
+        const win = all ?? this.copy(W, b[0] - 30, b[1] - 30, b[2] + 30, b[3] + 30)
+        gl.activeTexture(gl.TEXTURE5)
+        gl.uniform4f(body.u('win'), ...win)
+        gl.uniform4f(body.u('at'), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[2] - b[0]) / 2, (b[3] - b[1]) / 2); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4) }
     }
     gl.activeTexture(gl.TEXTURE0)
     return going

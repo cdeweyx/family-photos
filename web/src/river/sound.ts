@@ -3,6 +3,9 @@
 import { clamp } from '../core/spring.ts'
 
 let ctx: AudioContext | null = null
+/** The first sound anything makes has the browser go looking for speakers, and the page stands still for an eighth of a second.
+ *  Asked for as a list, it looks in the background, and the first press finds it done. */
+export function warm() { void navigator.mediaDevices?.enumerateDevices?.().catch(() => {}) }
 /** Browsers only allow sound after a click or a key, so this has to be called from one. */
 export function wake() {
   ctx ??= new AudioContext()

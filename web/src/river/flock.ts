@@ -155,7 +155,7 @@ export class Flock {
       }
       K[m] = x; K[m + 1] = y; K[m + 2] = w; K[m + 3] = hh; K[m + 4] = d; K[m + 5] = rx; K[m + 6] = ry; K[m + 7] = rz
       // Up in the air, or on the way there or back.
-      const up = up0 ? turnOf(air, i, this.rank[i]) * loose : 0
+      const up = up0 ? turnOf(air, i, this.rank[i], !!s.front[i]) * loose : 0
       if (up > 0) {
         inTheAir(o, i, this.rank[i], t, W, H, this.spin)
         const arc = Math.sin(Math.PI * up), way = rnd(i, 12) - 0.5
