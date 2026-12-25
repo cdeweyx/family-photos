@@ -226,7 +226,7 @@ export function understand(w: World, typed: string, real: (word: string) => bool
 }
 
 /** How sure to be before a picture counts. Set on the searches the family's test was tuned on, never by eye. */
-export const TUNED = { there: 0.096, show: 0.081, words: 0.05, lane: 0.045, lift: 0.03, title: 0.015, spoken: 0.06, near: 0.74, /** The same, when someone has already said which pictures it is. */ good: 0.8, /** How far the best has to stand out when a word might be a name. */ stands: 3.4, /** How sure to be of something nothing here has a word for. */ odd: 0.11, /** How well the pictures have to agree with where a word is written, or it's a name and not a thing. */ agree: 0.7 }
+export const TUNED = { there: 0.096, show: 0.081, words: 0.05, lane: 0.045, lift: 0.03, title: 0.015, spoken: 0.06, near: 0.74, /** The same, when someone has already said which pictures it is. */ good: 0.8, /** How far the best has to stand out when a word might be a name. */ stands: 3.4, /** How sure to be of something nothing here has a word for. */ odd: 0.11, /** How well the pictures have to agree with where a word is written, or it's a name and not a thing. */ agree: 0.7, /** Under this, even the best match for a thing isn't much of one. */ weak: 0.105 }
 type Tuned = typeof TUNED
 
 /** What the pictures make of some words: how far the best one stands out from the rest (a hundred pictures are too few to say), and how well they agree with the ones that have the words written on them (0.5 is no better than chance). */
@@ -260,14 +260,14 @@ export async function answer(w: World, typed: string, look: Look | null, real?: 
   const pool = m.must.length ? w.shown.filter((i) => m.must.every((f) => f(i))) : w.shown
   if (!rest.length) { const n = (i: number) => m.sure.reduce((a, s) => a + Number(s.has(i)), 0); return m.must.length ? pool.sort((a, b) => n(b) - n(a) || a - b) : [] }
   // Pictures whose own words say it, with a half-typed last word allowed to become what it could. A real word can only become a name: "webs" isn't on its way to anything else.
-  const last = rest.length - 1, t = rest[last], none = !w.known.has(stem(t)), rare = t.length > 3 && (w.known.get(stem(t)) ?? 0) < 5, unfinished = none && !real?.(t), start = (v: string) => t.length > 1 && v.startsWith(t) && ((none && unfinished) || (rare && ix.names.has(v)))
+  const last = rest.length - 1, t = rest[last], none = !w.known.has(stem(t)), rare = t.length > 3 && (w.known.get(stem(t)) ?? 0) < 5, unfinished = none && !real?.(t), called = new Set([...ix.names].map(stem)), start = (v: string) => t.length > 1 && v.startsWith(t) && ((none && unfinished) || (rare && called.has(v)))
   const party = rest.some((t) => stem(t) === 'birthday') ? w.lanes.get('birthday') : undefined
   const has = (map: Map<string, Set_>) => rest.map((t, n) => { const s = new Set(get(map, t)); if (n === last && none) for (const [v, of] of map) if (start(v)) of.forEach((i) => s.add(i)); return s })
-  const own = has(ix.text), title = has(ix.title), near = has(ix.near), lanes = rest.map((t) => w.lanes.get(stem(t))), begun = own[last].size > get(ix.text, t).size
+  const own = has(ix.text), title = has(ix.title), near = has(ix.near), lanes = rest.map((t) => w.lanes.get(stem(t))), begun = unfinished && own[last].size > get(ix.text, t).size
   const every = (i: number, ...of: (Set_ | undefined)[][]) => rest.every((_, n) => of.some((s) => s[n]?.has(i)))
   const about = lanes.every((l) => l), spoken = rest.length > 1 ? together(w, rest) : new Set<number>()
   let like = m.own || begun ? null : (await look?.(what)) ?? null
-  const says = new Set(pool.filter((i) => every(i, own)))
+  const raw = like, says = new Set(pool.filter((i) => every(i, own)))
   // When where it's written and what it looks like don't agree, it isn't something to see: a song about a dog isn't a dog.
   const r = like && reading(w, like, new Set(w.shown.filter((i) => every(i, own)))), odd = rest.some((t) => !w.known.has(stem(t)) && !ix.plain.has(t)), named = rest.some(name)
   if (r && ((r.agree !== null && r.agree < 0.35) || ((odd || named) && r.stands < k.stands && !(r.agree !== null && r.agree >= k.agree)))) like = null
@@ -280,27 +280,33 @@ export async function answer(w: World, typed: string, look: Look | null, real?: 
   if (like) for (const i of pool) { top = Math.max(top, like[i]); backed ||= like[i] >= k.words && says.has(i) }
   // A harp could be on its way to Harper, who comes after everything that is one.
   const more = new Set(rare && !none ? [...ix.text, ...ix.near].flatMap(([v, of]) => (v !== stem(t) && start(v) ? [...of] : [])) : [])
-  // Everything looks a little like anything. Unless one picture is a clear match, or its words agree, it isn't here. Where it could be a name, the words have to.
-  const here = backed || (!more.size && top >= (odd ? k.odd : k.there))
+  // Everything looks a little like anything. Unless one picture is a clear match, or its words agree, it isn't here. Where it could be a name, it has to be clearer still.
+  const here = backed || top >= (odd || more.size ? k.odd : k.there)
+  // When pictures with the words on them plainly show it, a film where someone only says them in passing adds nothing: that's how one word works too. "Tin dog" is only ever said or sung, so there it comes first.
+  const plain = !blurry && pool.some((i) => says.has(i) && !!like && like[i] >= k.there)
+  // A thing nothing here looks much like, except where it's written: the rest are only near it, like a rowboat for a kayak. What people are doing is seldom written down, so that's still guessed at.
+  const faint = rest.length === 1 && top < k.weak && !/ing$/.test(rest[0])
   for (const i of pool) {
     const said = says.has(i), lane = about && every(i, lanes), s = like ? like[i] : -1, blind = !like || s < -0.5
     const sure = said && every(i, title), also = !said && !lane && every(i, own, near, lanes), heard = spoken.has(i), feast = blind && !!look && !!party?.has(i) && rest.every((t) => stem(t) === 'birthday' || PARTY.test(t))
     // Written on it and plain to see: at least as good as someone saying it.
     const shows = said && rest.length > 1 && s >= Math.max(k.there, top * k.good)
-    const more = (sure ? k.title : 0) + (said ? k.lift : 0) + (lane ? k.lane : 0) + (heard || shows || (whole.has(i) && m.must.length) ? k.spoken : 0)
+    const more = (sure ? k.title : 0) + (said ? k.lift : 0) + (lane ? k.lane : 0) + ((heard && !plain) || shows || (whole.has(i) && m.must.length) ? k.spoken : 0)
     if (blind) { if (said || lane || also || heard || feast) out.push({ i, s: (also && !heard ? 0 : k.show) + more }); continue }
     // What a person wrote counts, and so does what someone says out loud. A computer's caption is only a hint, so the picture has to back it up.
     if (!heard && s >= k.words) seen?.add(i)
-    if ((here && !blurry && s >= (told ? Math.max(k.there, top * k.good) : Math.max(k.show, top * k.near))) || (said && s >= k.words) || sure || lane || also || heard) out.push({ i, s: (heard ? Math.max(s, top) : s) + more })
+    if ((here && !blurry && !faint && s >= (told ? Math.max(k.there, top * k.good) : Math.max(k.show, top * k.near))) || (said && s >= k.words) || sure || lane || also || (heard && (!plain || said))) out.push({ i, s: (heard && !plain ? Math.max(s, top) : s) + more })
   }
   // The picture a moment was named for goes before the ones that only share its name, and the films where someone says it.
   const wordy = (text: string | undefined) => { const of = new Set(words(same(text ?? '')).map(stem)); return rest.every((t) => of.has(stem(t))) }, before = new Map<number, number>()
-  for (const o of out) { const it = w.cat.items[o.i], m = w.moment[o.i]; if (spoken.has(o.i) || !wordy([it.name, it.cap, it.story, ...(it.notes ?? [])].join(' '))) before.set(m, Math.max(before.get(m) ?? -2, o.s)) }
+  for (const o of out) { const it = w.cat.items[o.i], m = w.moment[o.i]; if (spoken.has(o.i) || (!(rest.length === 1 && like && like[o.i] >= Math.max(k.there, top * k.good)) && !wordy([it.name, it.cap, it.story, ...(it.notes ?? [])].join(' ')))) before.set(m, Math.max(before.get(m) ?? -2, o.s)) }
   for (const o of out) { const m = w.cat.moments[w.moment[o.i]]; if (m?.hero === w.cat.items[o.i].id && wordy(m.title)) o.s = Math.max(o.s, (before.get(w.moment[o.i]) ?? -2) + 1e-4) }
   if (more.size) { const got = new Set(out.map((o) => o.i)); for (const i of pool) if (more.has(i) && !got.has(i) && rest.every((_, n) => n === last || own[n].has(i) || near[n].has(i))) out.push({ i, s: -3 }) }
-  if (out.length) return out.sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.i)
+  // Everyone knows what a cake is for. Where birthdays can't be looked at, they come after anything that shows one or says it.
+  const cake = rest.length === 1 && /^cakes?$/.test(rest[0]) && raw ? w.lanes.get('birthday') : undefined, after = (first: number[]) => (cake ? [...new Set([...first, ...pool.filter((i) => cake.has(i) && raw![i] < -0.5)])] : first)
+  if (out.length) return after(out.sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.i))
   // Nothing shows it. Films where someone says it.
   seen?.clear()
   const films = find(ix, rest.join(' '), true)
-  return pool.filter((i) => films.has(i))
+  return after(pool.filter((i) => films.has(i)))
 }

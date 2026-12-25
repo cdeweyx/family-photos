@@ -54,6 +54,9 @@ def choose(cat, picks=None):
                 one["items"] = [i for i in one["items"] if i not in gone]
             if picks.get("fronts", {}).get(one[name]) in by:
                 one["front"] = picks["fronts"][one[name]]
+        # A book with every picture taken out isn't a book.
+        if lane != "people" and cat.get(lane):
+            cat[lane] = [one for one in cat[lane] if one["items"]]
     known = [o for o in picks.get("openers", []) if o["id"] in by]
     if known:
         cat["openers"] = known
