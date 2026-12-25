@@ -5,8 +5,12 @@ export const NONE = 'There are no pictures here yet. The README says how to add 
 export async function loadCatalog(): Promise<Catalog> {
   const res = await fetch('/lib/catalog.json')
   if (!res.ok) throw new Error(res.status === 404 ? NONE : String(res.status))
-  return res.json()
+  const cat: Catalog = await res.json()
+  // The names of albums are titles, whatever they were typed as: "On stage" is "On Stage".
+  for (const l of cat.traditions ?? []) l.label = title(l.label)
+  return cat
 }
+export const title = (s: string) => s.replace(/(^|[\s-])(\p{Ll}+)/gu, (m, gap: string, w: string) => (gap && /^(and|of|the|a|an|to|in|at|on|for|with|from)$/.test(w) ? m : gap + w[0].toUpperCase() + w.slice(1)))
 
 /** Which file shows an item at a size: s 320, m 1280, l 2880 (restored scans) or the original. */
 export function mediaUrl(it: Item, size: 's' | 'm' | 'l', restored = true): string {

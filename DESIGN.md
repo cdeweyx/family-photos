@@ -14,7 +14,7 @@
 **The loud thing.** The pictures. Nothing the interface draws competes with them.
 
 **Mark.** The spine of an album: navy cloth, two gilt bands, the family's name stamped in gold. The family's own drawing lives in the library (`docs/library.md`), never in the repo. Without one, the name is set in Goudy.
-**Voice.** Warm, short, and rare. Sentence case. "By year", "All years". Never "assets", "media", "content", "library" or "archive" on a button.
+**Voice.** Warm, short, and rare. Title Case for anything you press or choose ("Year", "All Years", "Look for Anything") and for the names of albums ("On Stage"). Sentence case for anything it tells you. Never "assets", "media", "content", "library" or "archive" on a button.
 
 **Motion principles.** The hand leads (a move starts within two frames and can be caught at any point). Things keep their identity (the one rule). The room stays put: pictures move, and the wall behind them doesn't change.
 
@@ -82,7 +82,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **The ledge.** One album for each year (or person, place or occasion), thicker when it's fuller, its cover picture a real print sitting in the window. Its other pictures rise over it in a slowly turning column, taller when there are more.
 - **The air.** Everything goes up at once into a wheel in time order, near ones passing close by. It's the only way from one set of books to another.
 - **The glass.** One piece of it does all the steering (`web/src/river/glass.ts`, `dock.tsx`). It's drawn in the same picture as the prints, so it really bends what's behind it.
-  - *On the ledge* it's three pieces: a round one to look for something, a bar that says how the books are bound, and a dark one to play. A lens sits on the word that's true. Click a word, or drag the lens to it. While you're looking for something no word is true yet, so the lens steps away. Where there's room, the dark one says Play.
+  - *On the ledge* it's three pieces: a round one to look for something, a bar with the four ways the books can be bound (Year, Person, Place, Occasion, and no words before them), and a dark one to play. The bar is in the middle of the page at every width, with the same space around each word. On a phone it has a row to itself under the other two. On a small tablet, what you're looking for goes over it, so it stays put. A lens sits on the word that's true. Click a word, or drag the lens to it. While you're looking for something no word is true yet, so the lens steps away. Where there's room, the dark one says Play.
   - *In the air* the round one stretches into a field. People, occasions and places wait in glass marbles, each with its own picture. Choose one and it comes to the middle, its pictures light up, and only those come down. A chip keeps its name, with an × that brings everything back.
   - *In a book* the bar flies up and becomes the way back. With a picture filling the screen it's the way out.
   *Typing* gathers what matches in the middle, large enough to look at, around one button that says how many and brings them down. The rest fade. With hundreds of matches they stay in the wheel and light up there.
@@ -100,7 +100,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **A click on the open picture fills the screen with it,** with a way out always showing, however far in you are.
 - **One picture.** As large as the room allows, with the way back, the one before, the one after, and a film's own controls. No words.
 - **Back is one step out,** the same for Escape, the browser's Back button and the glass: a picture goes back to its album, an album to the ledge, and only then does Back leave the site.
-- **The way back** is one piece of glass beside the name (at the top right on a phone), and says where it goes: "All years", "Back to Christmas". On a phone it's just the album's name.
+- **The way back** is one piece of glass beside the name (at the top right on a phone), and says where it goes: "All Years", "Back to Christmas". On a phone it's just the album's name.
 
 ## Motion
 
