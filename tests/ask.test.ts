@@ -1,7 +1,7 @@
 // Search by meaning. Everything here is made up.
 import { describe, expect, it } from 'vitest'
 import { search, type Eyes } from '../shared/finder.ts'
-import { answer, apart, understand, worldOf, type Look } from '../shared/ask.ts'
+import { answer, apart, early, understand, worldOf, type Look } from '../shared/ask.ts'
 import { pieces, split } from '../shared/small.ts'
 import type { Catalog, Item } from '../web/src/core/types.ts'
 import { spanOf } from '../shared/apply.ts'
@@ -152,6 +152,49 @@ describe('a whole archive', () => {
     expect((await of('birthday cake', blind)).sort()).toEqual(['b1', 'b2'])
     expect(await of('birthday pony', blind)).toEqual([])
     expect(await of('cake', blind)).toEqual([])
+  })
+})
+
+describe('the awkward ones', () => {
+  /** A few pictures, each a moment of its own unless it says which it shares. */
+  const small = (items: Item[], more: Partial<Catalog> = {}, moments = items.map((it, i) => ({ id: `m-${it.id}`, from: i, to: i + 1, hero: it.id, t: 0, t2: 1, conf: 4 }))): Catalog => ({ ...cat(), items, moments, people: [], places: [], traditions: [], ...more })
+  const film = (id: string, said: string, more: Partial<Item> = {}) => item(id, '2003-05-01', { k: 's', v: id, a: 0, b: 9, name: 'In the yard', ns: 'looking', said, ...more })
+  const who = (id: string, name: string, ...of: string[]) => ({ id, name, era: 'slides' as const, hero: '', faces: of.map((x) => face(`${id}-${x}`, x)) })
+  const over = (c: Catalog, likes: Record<string, number> | null, real: (t: string) => boolean = () => true, family = {}) => async (q: string) => (await answer(worldOf(c, family), q, likes && (async () => Float32Array.from(c.items, (it) => likes[it.id] ?? 0)), real)).map((i) => c.items[i].id)
+
+  it('opens a film where a word is said, not where it looks a bit like it', async () => {
+    const c = small([film('f1', 'we sang paper moon today'), film('f2', '', { cap: 'A paper moon' })]), eyes: Eyes = { knows: () => true, look: async () => ({ like: Float32Array.from([0.12, 0.13]), at: Float32Array.from([7, 3]) }) }
+    const found = await search(worldOf(c), 'paper moon', eyes)
+    expect(found.hits).toHaveLength(2)
+    expect(found.at).toEqual([[1, 3]])
+  })
+  it("doesn't mind the small words in something said", async () => expect(await over(small([film('f1', 'we took a trip to the moon today'), item('p1', '2001')]), { p1: 0.2 })('trip to the moon')).toEqual(['f1', 'p1']))
+  it("knows Grandma's surname once the family has said who she is, and not before", async () => {
+    const c = small([item('a', '2001'), item('b', '2001'), item('c', '2002', { name: 'Granny Marlow at the gate', ns: 'looking' })], { people: [who('g1', 'Otis Marlow', 'a'), who('g2', 'Wren Marlow', 'a', 'b')] })
+    expect(await over(c, null, () => true, { granny: ['g2'] })('granny marlow')).toEqual(['a', 'b', 'c'])
+    expect(await over(c, null)('granny marlow')).toEqual(['c'])
+    expect(await over({ ...c, people: [c.people[0]] }, null)('granny marlow')).toEqual(['c'])
+  })
+  it('puts the picture a moment is named for first, among ones with no names and films that say it', async () => {
+    const items = [item('m1', '2001'), film('m2', 'time for pear picking'), item('m3', '2001')], c = small(items, {}, [{ id: 'm', from: 0, to: 3, hero: 'm3', t: 0, t2: 1, conf: 4, title: 'Pear picking' }] as never)
+    for (const likes of [null, { m1: 0.2, m2: 0.15, m3: 0.1 }]) { const out = await over(c, likes)('pear picking'); expect(out[0]).toBe('m3'); expect(out).toHaveLength(3) }
+  })
+  it('keeps looking for a harp when someone is called Harper', async () => {
+    const c = small([item('n', '2001', { name: 'Lunch with Harper', ns: 'looking' }), item('h', '2001', { cap: 'A harp by a chair' }), item('l', '2001')])
+    expect(await over(c, { h: 0.2, l: 0.19 })('harp')).toEqual(['h', 'l', 'n'])
+  })
+  it('reads a holiday before a name, and a parade on one', async () => {
+    const c = small([item('e', '2001-12-24'), item('p', '2001-03-17'), item('m', '2003-05-11'), item('x', '2002-02-02')], { people: [who('g1', 'Eve Fenn', 'x'), who('g2', 'Patrick Fenn', 'x')] })
+    expect(await over(c, null)('christmas eve')).toEqual(['e'])
+    expect(await over(c, null)("st patrick's day")).toEqual(['p'])
+    expect(await over(c, { m: 0.2 })("mother's day parade")).toEqual(['m'])
+  })
+  it('takes July 4 either way round', () => { for (const q of ['4 july', '4th july', 'july  4', 'the 4th of July']) expect(same(q), q).toBe('july4') })
+  it("doesn't put spelling right before it knows what's a word", async () => {
+    const c = small([item('b', '2001', { cap: 'A boat at a dock' })]), w = worldOf(c)
+    expect(await over(c, null, early(w))('boar')).toEqual([])
+    expect(await over(c, null, early(w))('boa')).toEqual(['b'])
+    expect(await over(c, null, () => false)('boar')).toEqual(['b'])
   })
 })
 

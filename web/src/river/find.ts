@@ -8,7 +8,7 @@ export const words = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[
 export const stem = (w: string) => (w.length > 4 ? w.replace(/(ies)$/, 'y').replace(/(sses|shes|ches|xes)$/, (m) => m.slice(0, -2)).replace(/([^s])s$/, '$1').replace(/([bdgmnprt])\1(ing|ed)$/, '$1').replace(/(ing|ed)$/, '') : w.length > 3 ? w.replace(/([^s])s$/, '$1') : w)
 
 /** One day, written every way people write it: "4th of July", "Xmas", "Bday". They all come out the same, in a title and in a search. */
-export const same = (s: string) => s.replace(/['’]/g, "'").replace(/\b(?:(?:the )?(?:4th|fourth) of july|july (?:the )?(?:4th|fourth|4(?!\d))|independence day)\b/gi, 'july4').replace(/\bx-?mas\b/gi, 'christmas').replace(/\bb-?day(s?)\b/gi, 'birthday$1').replace(/\bst\.? (?:patrick|patty|paddy)(?:'?s)?\b/gi, 'saint patrick')
+export const same = (s: string) => s.replace(/['’]/g, "'").replace(/\b(?:(?:the\s+)?(?:4|4th|fourth)\s+(?:of\s+)?july|july\s+(?:the\s+)?(?:4th|fourth|4(?!\d))|independence\s+day)\b/gi, 'july4').replace(/\bx-?mas\b/gi, 'christmas').replace(/\bb-?day(s?)\b/gi, 'birthday$1').replace(/\bst\.? (?:patrick|patty|paddy)(?:'?s)?\b/gi, 'saint patrick')
 
 type Words = Map<string, Set<number>>
 /** `text` is everything written about a picture. Of that, `title` is what a person wrote or chose, and the rest is a computer's guess. `near` is the title of the moment it's in, when that was written for another picture. */

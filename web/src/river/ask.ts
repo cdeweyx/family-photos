@@ -1,6 +1,6 @@
 // Asking for pictures. Words answer the moment the field opens. What the pictures show joins in once its files are here, about eight megabytes, read once.
 import type { Catalog } from '../core/types.ts'
-import { worldOf, type World } from '../../../shared/ask.ts'
+import { answer, early, worldOf, type World } from '../../../shared/ask.ts'
 import { search, type Eyes, type Seen } from '../../../shared/finder.ts'
 import { pieces, split } from '../../../shared/small.ts'
 import type { Index } from './find.ts'
@@ -42,8 +42,8 @@ export function asker(cat: Catalog, index: () => Index) {
   const ask = async (typed: string, now?: (hits: Set<number>) => void): Promise<Set<number>> => {
     const q = typed.trim(), better = look(q), slow = new Promise<null>((r) => setTimeout(() => r(null), eyes ? PATIENCE : 0)), first = await Promise.race([better, slow])
     if (first) { now?.(first); return first }
-    // The same rules, by words alone, so nothing shows now that wouldn't later.
-    const words = new Set((await search(world ?? (plain ??= worldOf(cat, undefined, index())), q, null)).hits)
+    // The same rules, by words alone. Until its files say what's a real word, no spelling is put right.
+    const w = world ?? (plain ??= worldOf(cat, undefined, index())), words = new Set(await answer(w, q, null, eyes ? eyes.knows : early(w)))
     now?.(words)
     if (now) void better.then((h) => { if ([...h].some((i) => !words.has(i))) now(new Set([...words, ...h])) })
     // Nothing written about it. Whoever pressed Enter would rather wait than be told there's nothing.
