@@ -80,6 +80,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 ## Patterns
 
 - **Where it opens.** On the ledge, at rest, with every album in view. A link to one picture opens that picture.
+- **The first look.** The name, the books and the bar are there as soon as the page is, before a single picture. Until its picture comes, a print is blank paper with a pale wash of that picture's color, and the picture comes up on it, each in its own time. Covers first, then the large ones, then the rest of what's in sight. Every print is already in its place, so nothing moves to make room. Never a spinner, a bar or a number.
 - **The ledge.** One album for each year (or person, place or occasion), thicker when it's fuller, its cover picture a real print sitting in the window. Its other pictures rise over it in a slowly turning column, taller when there are more.
 - **The air.** Everything goes up at once into a wheel in time order, near ones passing close by. It's the only way from one set of books to another.
 - **The glass.** One piece of it does all the steering (`web/src/river/glass.ts`, `dock.tsx`). It's drawn in the same picture as the prints, so it really bends what's behind it.
@@ -136,4 +137,4 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 
 ## Checking it
 
-`scripts/motion.mjs` replays a hand and logs every frame. `scripts/perf.mjs` holds loading, late frames, memory and rest to limits, on a laptop or a phone. `scripts/sound.mjs` records what's really played. `scripts/walk.mjs` goes through everything by keyboard. `scripts/play.mjs` does everything Play does, by mouse, trackpad, finger and keys. `scripts/blocked.mjs` checks films when the browser won't allow sound before a click. `scripts/webkit.mjs` runs the main paths in Safari's engine.
+`scripts/motion.mjs` replays a hand and logs every frame. `scripts/perf.mjs` holds loading, late frames, memory and rest to limits, on a laptop or a phone. `scripts/sound.mjs` records what's really played. `scripts/walk.mjs` goes through everything by keyboard. `scripts/first.mjs` opens the page with every picture held back, and clears a search three ways, in Chromium or Safari's engine. `scripts/play.mjs` does everything Play does, by mouse, trackpad, finger and keys. `scripts/blocked.mjs` checks films when the browser won't allow sound before a click. `scripts/webkit.mjs` runs the main paths in Safari's engine.

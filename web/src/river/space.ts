@@ -272,11 +272,12 @@ export class Space {
   /** Everything went up or is coming down, and whether someone's there to choose what comes down. */
   onAir: (up: boolean, choosing: boolean) => void = () => {}
 
-  constructor(canvas: HTMLCanvasElement, cat: Catalog, opts: { held: Held; reduced: boolean }) {
+  constructor(canvas: HTMLCanvasElement, cat: Catalog, opts: { held: Held; reduced: boolean; /** Every picture in the order the library lists them. */ made?: Item[] }) {
     this.cat = cat
     this.items = cat.items
     this.n = cat.items.length
-    this.gpu = new Gpu(canvas, cat, opts.held)
+    this.gpu = new Gpu(canvas, cat, opts.held, opts.made)
+    this.sight = new Float64Array(cat.micro.pages)
     if (opts.held !== 'desk') this.longest = 4096
     this.reduced = opts.reduced
     this.cur = new Float32Array(this.n * 4)
@@ -1324,7 +1325,7 @@ export class Space {
     this.deep = Math.abs(more) < 0.002 ? this.near : this.deep + more * (1 - Math.exp(-dt * 12))
     if (this.deep !== this.near) this.fading = true
     this.ground = this.shade()
-    if (this.reel?.covers) { gpu.begin(this.ground); tex.can.fresh(); this.reel.draw(now); return this.onFrame(this.report(-1)) }
+    if (this.reel?.covers) { gpu.begin(this.ground); tex.can.fresh(); this.sight.fill(0); if (tex.develop(this.sight, 1, now)) this.dirty = 2; this.reel.draw(now); return this.onFrame(this.report(-1)) }
     const home = z < 1
     this.look(dt, home)
 
@@ -1404,12 +1405,13 @@ export class Space {
 
     // Ask for sharper pictures, nearest the middle first. At full speed, only what can arrive in time.
     const fast = this.camSpeed > W * 7
-    const mid: number[] = [], tiny: number[] = [], large: number[] = [], flip: number[] = [], tight = visible.length > tex.mid.capacity
+    const mid: number[] = [], tiny: number[] = [], large: number[] = [], flip: number[] = [], plain = new Set<number>(), tight = visible.length > tex.mid.capacity
     for (const { i } of visible) {
       const o = i * 4
       const size = (home ? Math.max(seen[o + 2], seen[o + 3], cur[o + 2]) : Math.max(cur[o + 2], cur[o + 3])) * dpr * (lift[i] > 0.1 ? 1.6 : 1)
       // With room for fewer than are in sight, the ones the tiny copy is enough for come last.
       if (mid.length < 380) (tight && size <= 64 ? tiny : mid).push(i)
+      if (size <= 150) plain.add(i)
       if (size > 420 && !fast && large.length < 26) large.push(i)
       if (items[i].flip && cur[o + 2] > 64 && flip.length < 40 && ((z > 1.3 && !this.straight) || (home && (this.flock.near(i) > 0.1 || i === this.hover)))) flip.push(i)
     }
@@ -1425,8 +1427,12 @@ export class Space {
     mid.unshift(...this.flock.handful)
     if (this.glass.marbles.length) mid.unshift(...this.glass.marbles.map((m) => m.item))
     if (this.reel) { const l = this.reel.needs; mid.unshift(...l); large.unshift(...l) }
-    tex.can.fresh()
-    let loading = tex.mid.want(mid, now)
+    // While a print in sight is still blank, that comes first. Beside it come the covers, then the largest pictures. Unless something's moving, more may go over at once.
+    const bare = tex.whole ? 0 : this.blanks(vn)
+    tex.can.fresh(bare && !this.busy && this.camSpeed < 1 ? 4 : 1)
+    let loading = tex.develop(this.sight, bare ? 0 : this.fetching ? 1 : 3, now)
+    this.fetching = tex.mid.want(bare ? [...mid.filter((i) => this.front[i]), ...mid.filter((i) => !this.front[i] && !plain.has(i))] : mid, now, bare ? 6 : undefined)
+    loading = this.fetching || loading
     loading = tex.large.want(large, now) || loading
     loading = tex.flip.want(flip, now) || loading
     loading = gpu.fill() || loading
@@ -1481,9 +1487,21 @@ export class Space {
     if (home && this.settledOnce && z < 0.001 && this.air.x < 0.001 && now - this.cutAt > 0.12) { this.cutAt = now; this.shelf.ahead(this.books); gpu.gl.activeTexture(gpu.gl.TEXTURE0) }
     if (loading || this.fading || flip.length) this.dirty = Math.max(this.dirty, 2)
     // Something didn't come. Ask again when it's time, even with nothing moving.
-    if (!this.asking) { const due = Math.min(...[tex.mid, tex.large, tex.flip].map((p) => p.due || Infinity)); if (due < Infinity) this.asking = window.setTimeout(() => { this.asking = 0; this.wake() }, Math.max(250, due - performance.now())) }
+    if (!this.asking) { const due = Math.min(...[tex.sheets, tex.mid, tex.large, tex.flip].map((p) => p.due || Infinity)); if (due < Infinity) this.asking = window.setTimeout(() => { this.asking = 0; this.wake() }, Math.max(250, due - performance.now())) }
     this.fading = false
     this.onFrame(this.report(nowOpen))
+  }
+  /** How much of the screen each sheet of tiny pictures would fill, leaving out prints that already have a better one. Gives back how many are waited for. */
+  private sight: Float64Array
+  private fetching = false
+  private blanks(vn: number): number {
+    const { gpu, vis, sight } = this, { mid, sheets } = gpu.tex
+    sight.fill(0)
+    for (let v = 0; v < vn; v++) { const p = v * 6, i = vis[p]; if (mid.slotOf[i] < 0) sight[gpu.tex.sheetOf(gpu.cellOf(i))] += vis[p + 3] * vis[p + 4] }
+    for (const m of this.glass.marbles) if (mid.slotOf[m.item] < 0) sight[gpu.tex.sheetOf(gpu.cellOf(m.item))] += m.r * m.r * 4
+    let n = 0
+    for (let s = 0; s < sight.length; s++) if (sight[s] > 0 && sheets.slotOf[s] < 0 && !sheets.off(s)) n++
+    return n
   }
   /** The eye leans a little with the hand, so near things slide past far ones. */
   private look(dt: number, home: boolean) {

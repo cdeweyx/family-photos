@@ -22,7 +22,9 @@ export interface Made { what: string; own?: string; address: string; kind: Kind;
 export type Kind = 'Small and medium pictures' | 'Large pictures' | 'Films' | 'Flipbooks' | 'Tiny-picture sheets' | 'Spoken words' | 'Search' | 'The page and its list'
 export interface Site { release: string; files: Made[]; notes: string[]; /** Ids that stay home, for checking they did. */ hidden: string[]; films: { secs: number; todo: number } }
 /** The long edge of the largest picture online. */
-const LARGE = 2560, CELL = 64, PAGE = 2048, PER = (PAGE / CELL) ** 2
+const LARGE = 2560
+/** Tiny pictures go up on small sheets, 64 to each, so the page can ask for the ones in sight first. */
+const CELL = 64, PAGE = 512, PER = (PAGE / CELL) ** 2
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex')
 
 /** `end` is how long a film really runs. `away` says it was checked in storage and then deleted here to make room, so it isn't missing. */
