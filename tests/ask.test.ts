@@ -89,10 +89,13 @@ describe('answering', () => {
     expect(await of('wren marlow')).toEqual(['p3'])
   })
   it('joins a word typed as two', async () => { expect(await ask('har bor', null)).toEqual(['p1']); expect(meant('at the harbor').what).toBe('harbor') })
-  it("doesn't guess at an uncle nobody here is called", async () => {
-    expect(await ask('uncle zed', seeing({ 'uncle zed p1': 0.3 }))).toEqual([])
-    expect(await ask('uncle skating', seeing({ 'uncle skating p1': 0.3 }))).toEqual(['p1'])
+  it("never guesses who someone's own relative is", async () => {
+    const all = (q: string) => seeing({ [`${q} p1`]: 0.3 }), mine = ['mom', 'my sister', 'uncle zed', 'grandma cooking', 'grandpa and grandma', 'mom and dad'], anyone = ['mother and baby', 'a man and his son', 'dad with two kids', 'two sisters']
+    const of = async (q: string) => { const c = worldOf(cat()), m = understand(c, q); return (await answer(c, q, all(m.what))).length }
+    for (const q of mine) expect(await of(q), q).toBe(0)
+    for (const q of anyone) expect(await of(q), q).toBe(1)
   })
+  it('knows a relative by name', async () => expect(await ask('uncle otis', null)).toEqual(['p0', 'p1', 'p3']))
   it('gives nothing for nothing', async () => { for (const q of ['', '   ', 'the', '???']) expect(await ask(q, seeing({}))).toEqual([]) })
 })
 

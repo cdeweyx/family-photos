@@ -28,6 +28,8 @@ export interface Meant {
   what: string
   /** The same, as words that count. */
   rest: string[]
+  /** Someone's own relative, and nobody has said who that is: only words can answer. */
+  own: boolean
   /** What was typed, with misspellings put right. */
   text: string
 }
@@ -40,8 +42,20 @@ const PLAIN = new Set('that this these those when where what which while with we
 const TALK = /^(?:(?:show me|find|remember|look for)\s+)?(?:all |some )?(?:the |our |my |those |that |a |any )?(?:(?:pictures?|photos?|pics?|images?|shots?|time|times|day|one|ones|part)\s+(?:of|with|from|where|when|that|we|i|they)?\s*)?(?:(?:where|when)\s+)?(?:(?:we|they|i|you|he|she|everyone|the kids)\s+)?(?:(?:all )?(?:went|go|got|took|were|was|had|did|saw)\s+)?/
 /** Words for when someone was small, and how many years that lasts. */
 const SMALL = /\b(?:as|when|was|were|he|she|they|a|an|\s)*\b(little|young|small|baby|toddler|kid|child|boy|girl)(?: (?:kid|child|boy|girl))?\b/
-/** "Uncle Zed", when nobody here is called that: a name nobody can look for in a picture. */
-const KIN = new Set(['uncle', 'aunt', 'auntie', 'cousin'])
+/** What people call their own relatives. */
+const CALLED = /^(?:mom|mommy|mama|mum|mummy|dad|daddy|papa|pop|grandmas?|grandpas?|granny|gran|grandad|granddad|nana|nanna|uncle|uncles|aunt|aunts|auntie|cousins?)$/
+/** Words that say how someone's related, and can also describe a stranger. */
+const RELATED = /^(?:mother|father|sister|brother|son|daughter|parent|wife|husband|sibling|niece|nephew|(?:grand|step)(?:mother|father|parent|son|daughter|child|children|kid|sister|brother))s?$/
+const ANYONE = /^(?:bab(?:y|ies)|child|children|kids?|boys?|girls?|m[ae]n|wom[ae]n|toddlers?|couple|people|person|friends?|dogs?|cats?)$/
+/** Is this about someone's own grandma? Only the family knows who that is, and a guess from looks would be a stranger. "A mother and her baby" is anyone. */
+function theirs(said: string[], left: (k: number) => boolean) {
+  const own = said.flatMap((t, k) => (left(k) && (CALLED.test(t) || RELATED.test(t)) ? [k] : [])), before = (k: number) => said[k - 1] ?? ''
+  if (!own.length) return false
+  if (own.some((k) => /^(?:my|our)$/.test(before(k)))) return true
+  // Two people, and at least one of them could be anybody.
+  const anyone = said.filter((t) => ANYONE.test(t) || RELATED.test(t)).length, pair = anyone > 0 && anyone + said.filter((t) => CALLED.test(t)).length > 1 && said.some((t) => /^(?:and|with|holding|her|his)$/.test(t))
+  return !pair && !own.every((k) => /^(?:an?|two|three)$/.test(before(k)))
+}
 const FILMS = /\b(?:home (?:movies?|videos?)|movies?|videos?|films?|tapes?|footage|clips?)\b/
 
 /** The pictures whose own words have all of these. */
@@ -99,7 +113,7 @@ const joined = (w: World, toks: string[]) => toks.reduce<string[]>((out, t) => {
 
 /** Reads a search. `real` says whether something is a word at all, so a real one the archive never uses isn't "corrected" into one it does. */
 export function understand(w: World, typed: string, real: (word: string) => boolean = () => false): Meant {
-  const toks = joined(w, words(typed)), used = toks.map(() => false), must: Meant['must'] = [], sure: Set_[] = [], items = w.cat.items
+  const toks = joined(w, words(typed)), used = toks.map(() => false), who = toks.map(() => false), must: Meant['must'] = [], sure: Set_[] = [], items = w.cat.items
   let born: number | undefined
   const take = (a: number, n: number) => { for (let k = a; k < a + n; k++) used[k] = true }
   const free = (a: number, n: number) => used.slice(a, a + n).every((u) => !u)
@@ -115,7 +129,7 @@ export function understand(w: World, typed: string, real: (word: string) => bool
     const kind = found.some((x) => x.kind === 'who') ? 'who' : 'where', of = found.filter((x) => x.kind === kind), own = new Set(of.flatMap((x) => [...x.items])), all = new Set([...own, ...of.flatMap((x) => [...x.written ?? []])])
     must.push((i) => all.has(i)); sure.push(own)
     if (kind === 'who') born = found.length === 1 ? found[0].born : undefined
-    take(a, n)
+    take(a, n); if (kind === 'who') who[a] = true
   }
   // One word of someone's name, or the start of it.
   toks.forEach((t, a) => {
@@ -130,8 +144,11 @@ export function understand(w: World, typed: string, real: (word: string) => bool
     const own = new Set(hit.flatMap((x) => [...x.items])), all = new Set([...own, ...hit.flatMap((x) => [...x.written ?? []]), ...written(w.ix, [t])])
     must.push((i) => all.has(i)); sure.push(own)
     if (hit[0].kind === 'who' && hit.length === 1) born = hit[0].born
-    used[a] = true
+    used[a] = true; who[a] = hit[0].kind === 'who'
   })
+  // "Aunt Ann" is Ann.
+  toks.forEach((t, a) => { if (!used[a] && (CALLED.test(t) || RELATED.test(t)) && who[a + 1]) used[a] = true })
+  const own = theirs(toks, (k) => !used[k])
   // When.
   const years: [number, number][] = [], months: [number, number][] = []
   toks.forEach((t, a) => {
@@ -165,7 +182,7 @@ export function understand(w: World, typed: string, real: (word: string) => bool
   left = left.replace(/\s+/g, ' ').trim()
   left = left.replace(TALK, '').replace(/^(?:the |a |an |at |in |on |by |with |of |and |from )+/, '').replace(/(?: (?:the|a|an|at|in|on|by|with|of|and|from|his|her|their))+$/, '').trim()
   const rest = words(left).filter((t) => !SKIP.has(t))
-  return { must, sure, what: rest.length ? left : '', rest, text: toks.join(' ') }
+  return { must, sure, own, what: rest.length ? left : '', rest, text: toks.join(' ') }
 }
 
 /** How sure to be before a picture counts. Set on the searches the family's test was tuned on, never by eye. */
@@ -180,8 +197,7 @@ export async function answer(w: World, typed: string, look: Look | null, real?: 
   const last = m.rest.length - 1, unfinished = !w.known.has(stem(m.rest[last])) && !real?.(m.rest[last])
   const says = m.rest.map((t, n) => { const s = new Set(w.ix.text.get(stem(t))); if (n === last && unfinished && t.length > 1) for (const [v, of] of w.ix.text) if (v.startsWith(t)) of.forEach((i) => s.add(i)); return s })
   const lanes = m.rest.map((t) => w.lanes.get(stem(t))), about = lanes.every((l) => l) ? lanes as Set_[] : null
-  const stranger = m.rest.some((t, n) => n > 0 && KIN.has(m.rest[n - 1]) && !w.known.has(stem(t)) && !t.endsWith('ing'))
-  const like = stranger || (unfinished && says[last].size) ? null : await look?.(m.what)
+  const like = m.own || (unfinished && says[last].size) ? null : await look?.(m.what)
   const out: { i: number; s: number }[] = []
   let top = 0, backed = false
   if (like) for (const i of pool) { top = Math.max(top, like[i]); backed ||= like[i] >= k.words && says.every((s) => s.has(i)) }

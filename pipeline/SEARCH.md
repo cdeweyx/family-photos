@@ -8,6 +8,7 @@ Someone types "kids flying kites" and gets the pictures that show it, films incl
 2. **What's left is looked for in the pictures** (`shared/pictures.ts`). A small text model turns the words into a place among the pictures, and the likeness to each one is a multiplication. A film is as like as its best moment, and opens there.
 3. **Captions and occasions help, but don't decide.** A caption that says it lets a weaker likeness through. Being in the occasion always counts.
 4. **Nothing beats junk.** Everything looks a little like anything, so unless one picture is a clear match (`there` in `TUNED`), or its words agree, nothing shows. Then films where someone says it.
+   A word for someone's own relative ("grandma", "my sister") never goes by looks, since that would be guessing who it is. Until the family has said, only words count. "A mother and her baby" could be anyone, so that does.
 
 `shared/finder.ts` puts these together. The first time someone opens the search field, the page reads the files into a worker (`web/src/river/find.worker.ts`), once, and keeps only the packed numbers. Until they're here, words answer at once, and what the pictures show joins behind them, so nothing moves from under a finger. If the files are missing, it's words from then on.
 
