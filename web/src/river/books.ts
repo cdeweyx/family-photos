@@ -351,14 +351,13 @@ export class Books {
     }
     const a = this.area = [clamp(Math.floor(x0 * k) - 3, 0, W), clamp(Math.floor(y0 * k) - 3, 0, H), clamp(Math.ceil(x1 * k) + 3, 0, W), clamp(Math.ceil(y1 * k) + 3, 0, H)]
     if (a[2] <= a[0] || a[3] <= a[1]) return void (this.ready = false)
-    // Only as large as it needs to be. It grows at once, and shrinks when it's been too large for a while.
-    const w = Math.min(W, Math.ceil((a[2] - a[0]) / 256) * 256), h = Math.min(H, Math.ceil((a[3] - a[1]) / 128) * 128)
+    // Two sizes, a strip for a row of shut books and the whole screen for an open one, since making a new one costs a late frame. The big one goes once it's been idle a while.
+    const w = W, tall = a[3] - a[1], h = tall > H * 0.45 ? H : Math.ceil(H * 0.45)
     let s = this.smoothed
-    if (s) s.spare = s.w * s.h > w * h * 1.7 ? s.spare + 1 : 0
-    if (!s || s.w < w || s.h < h || s.spare > 40) {
+    if (s) s.spare = s.h > h ? s.spare + 1 : 0
+    if (!s || s.w !== w || s.h < h || s.spare > 240) {
       s ??= { w, h, many: gl.createFramebuffer()!, one: gl.createFramebuffer()!, rb: gl.createRenderbuffer()!, tex: gl.createTexture()!, spare: 0 }
-      const fits = s.spare > 40
-      s.w = fits ? w : Math.max(w, Math.min(W, s.w)); s.h = fits ? h : Math.max(h, Math.min(H, s.h)); s.spare = 0
+      s.w = w; s.h = h; s.spare = 0
       gl.bindRenderbuffer(gl.RENDERBUFFER, s.rb)
       gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), gl.RGBA8, s.w, s.h)
       gl.bindFramebuffer(gl.FRAMEBUFFER, s.many)
@@ -380,7 +379,7 @@ export class Books {
     for (const t of this.todo) { this.plain(t.from, t.to); t.cover?.() }
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.many)
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, s.one)
-    gl.blitFramebuffer(0, 0, s.w, s.h, 0, 0, s.w, s.h, gl.COLOR_BUFFER_BIT, gl.NEAREST)
+    gl.blitFramebuffer(0, 0, a[2] - a[0], a[3] - a[1], 0, 0, a[2] - a[0], a[3] - a[1], gl.COLOR_BUFFER_BIT, gl.NEAREST)
     gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0])
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     this.sent = true
