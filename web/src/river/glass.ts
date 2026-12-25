@@ -1,6 +1,7 @@
 // One piece of glass that does every job. It floats over the pictures and bends the real ones behind it,
 // and it changes shape for what's needed: a bar on the ledge, a lens on a word, a field to type in, a way back.
 import { clamp, smooth } from '../core/spring.ts'
+import { sink } from '../core/under.ts'
 import { BLANK, program, type Gpu } from './gpu.ts'
 
 const FULL = `#version 300 es
@@ -310,12 +311,13 @@ export class Glass {
     const shown = this.alone ? 1 : o.chrome, main = pieces.main
     // Both follow how close you are, and nothing else, so they can be turned round at any moment.
     const sunk = smooth(0.03, 0.44, o.z), back = this.alone ? 1 : smooth(0.4, 0.74, o.z)
+    if (this.dock && (!this.tall || !sunk)) this.tall = this.dock.offsetHeight + 76
+    // Past the end of the room, which on an iPhone is some way below the window.
+    const ride = sunk * (this.tall + sink())
     if (this.dock) {
-      if (!this.tall || !sunk) this.tall = this.dock.offsetHeight + 76
-      const at = sunk ? `translate3d(0,${(sunk * this.tall).toFixed(1)}px,0)` : ''
+      const at = sunk ? `translate3d(0,${ride.toFixed(1)}px,0)` : ''
       if (at !== this.dockAt) this.dock.style.transform = this.dockAt = at
     }
-    const ride = sunk * this.tall
     // The way back does the same past the top edge, at its full size.
     const high = (1 - back) * -112, lifted = high ? `translate3d(0,${high.toFixed(1)}px,0)` : ''
     if (held.more) { held.more.style.transform = lifted; held.more.style.opacity = '1'; held.more.style.pointerEvents = back < 0.5 ? 'none' : '' }

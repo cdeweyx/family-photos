@@ -2,6 +2,10 @@
 // Shut or open, near or far, they're all drawn here, so a cover never changes into something else on the way.
 import { clamp, lerp, smooth } from '../core/spring.ts'
 import { clothOf, rgb } from '../core/look.ts'
+import { IPHONE } from '../core/under.ts'
+
+/** 1 where the room has to end on one color (core/under.ts). Nothing but an iPhone has it at all. */
+const EVEN = IPHONE ? ' uniform float even;' : ''
 import { program } from './gpu.ts'
 import { EYE } from './air.ts'
 import type { Box } from './layout.ts'
@@ -21,7 +25,7 @@ void main() { at = uv.xyz; light = uv.w; c = tint; kind = int(pos.w + 0.5); gl_P
 /** Everything about a book that isn't its cover. */
 const FS = `#version 300 es
 precision highp float;
-in vec3 at; in float light; in vec4 c; flat in int kind;
+in vec3 at; in float light; in vec4 c; flat in int kind;${EVEN}
 out vec4 o;
 void main() {
   vec4 k = c;
@@ -39,7 +43,7 @@ void main() {
   // Cloth round the spine: it turns away from the light.
   if (kind == 4) k.rgb *= 0.50 + 0.42 * smoothstep(-0.1, 1.0, at.x) + 0.16 * exp(-pow((at.x - 0.72) * 4.5, 2.0));
   // The ledge.
-  if (kind == 6) { k.a *= smoothstep(0.0, 0.1, at.y); k.rgb *= mix(vec3(1.0), vec3(0.885, 0.905, 0.925), smoothstep(0.1, 0.95, at.y)); }
+  if (kind == 6) { k.a *= smoothstep(0.0, 0.1, at.y); k.rgb *= mix(vec3(1.0), ${IPHONE ? 'mix(vec3(0.885, 0.905, 0.925), vec3(0.944, 0.952, 0.960), even), mix(smoothstep(0.1, 0.95, at.y), smoothstep(0.02, 0.4, at.y), even)' : 'vec3(0.885, 0.905, 0.925), smoothstep(0.1, 0.95, at.y)'}); }
   // Satin ribbon, with its end cut on the slant.
   if (kind == 7) {
     float end = at.y, cut = 1.0 - 0.55 * at.x, w = max(fwidth(end), 1e-4);
@@ -145,12 +149,12 @@ const BACK_VS = `#version 300 es
 out vec2 p; void main() { p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`
 const BACK_FS = `#version 300 es
 precision highp float;
-in vec2 p; uniform vec3 ground; uniform vec2 mood; out vec4 o;  // how much light, and how wide the room is
+in vec2 p; uniform vec3 ground; uniform vec2 mood;${EVEN} out vec4 o;  // how much light, and how wide the room is
 float hash(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec2 d = (p - vec2(0.5, 0.62)) * vec2(mood.y, 1.0);
   float glow = exp(-dot(d, d) * 2.6);
-  vec3 lit = ground + vec3(0.05, 0.045, 0.04) * (glow * 1.5 - 0.5) * mood.x;
+  vec3 lit = ground + vec3(0.05, 0.045, 0.04) * (glow * 1.5 - 0.5) * mood.x${IPHONE ? ' * mix(1.0, smoothstep(0.0, 0.12, 1.0 - p.y) * smoothstep(0.0, 0.3, p.y), even)' : ''};
   o = vec4(lit + (hash(gl_FragCoord.xy) - 0.5) / 200.0, 1.0);
 }`
 const LAY_FS = `#version 300 es
@@ -408,16 +412,19 @@ export class Books {
     if (to <= from) return
     const { gl } = this
     this.uniforms(this.prog)
+    if (IPHONE) gl.uniform1f(this.prog.u('even'), this.even ? 1 : 0)
     gl.bindVertexArray(this.vao)
     gl.drawArrays(gl.TRIANGLES, from, to - from)
   }
   /** The wall, with a little light on it. */
+  even = false
   wall(ground: [number, number, number], how: number, wide: number) {
     const { gl, back } = this
     gl.useProgram(back.p)
     gl.bindVertexArray(this.none)
     gl.uniform3f(back.u('ground'), ...ground)
     gl.uniform2f(back.u('mood'), how, wide)
+    if (IPHONE) gl.uniform1f(back.u('even'), this.even ? 1 : 0)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
   /** The lights going down over everything drawn so far. */

@@ -61,7 +61,7 @@ class Shot {
     this.it = s.items[i]
     if (this.it.k === 's') this.film(front, lent)
     // As sharp as this screen can show, and a little over for the slow push in.
-    else this.job = s.gpu.tex.dec.get({ url: mediaUrl(this.it, 'l'), w: Math.ceil(s.W * s.gpu.dpr * 1.09), h: Math.ceil(s.H * s.gpu.dpr * 1.09), mips: 1, rot: this.it.rot ?? 0, fit: 'none' }, (b) => {
+    else this.job = s.gpu.tex.dec.get({ url: mediaUrl(this.it, 'l'), w: Math.ceil(s.W * s.gpu.dpr * 1.09), h: Math.ceil(s.R * s.gpu.dpr * 1.09), mips: 1, rot: this.it.rot ?? 0, fit: 'none' }, (b) => {
       this.job = 0
       if (b && !this.gone) this.stop = s.gpu.picture(b[0], (t) => { this.tex = t; this.stop = null; this.since = performance.now() / 1000; s.wake() })
       s.wake()
@@ -436,7 +436,7 @@ export class Reel {
   private box(k: number) { return this.s.layouts[0].boxes![this.albums[k].band] }
   /** An album in the middle of the room: how big, and where. */
   private stage(k: number, d: number) {
-    const { W, H } = this.s, b = this.box(k), tall = (b.y + b.h - b.lid) / b.w, w0 = Math.min(W * (W < 700 ? 0.56 : 0.34), (H * (H < 500 ? 0.62 : 0.5)) / tall), far = Math.min(1, Math.abs(d)), w = w0 * lerp(1, 0.72, far), h = w * tall
+    const { W, R: H } = this.s, b = this.box(k), tall = (b.y + b.h - b.lid) / b.w, w0 = Math.min(W * (W < 700 ? 0.56 : 0.34), (H * (H < 500 ? 0.62 : 0.5)) / tall), far = Math.min(1, Math.abs(d)), w = w0 * lerp(1, 0.72, far), h = w * tall
     // The ones on either side draw back a little when this one opens.
     const wide = 1 + 0.3 * smooth(SHUT, 0.5, this.open.x), gap = Math.max(w0 * 1.22, Math.min(W * 0.31, w0 * 1.5))
     return { x: W / 2 + d * gap * wide - w / 2, top: H * 0.47 - h / 2, w, h, lit: lerp(1, 0.36, far) }
@@ -474,7 +474,7 @@ export class Reel {
   }
   /** As large as the screen allows. */
   private whole(i: number): Place {
-    const { W, H, items } = this.s, a = items[i].w / items[i].h, small = W < 700 || H < 500, pad = small ? 0 : 22, under = lerp(pad, H < 500 ? 78 : W < 700 ? 176 : 126, this.room.x), h = Math.min(H - pad - under, (W - pad * 2) / a)
+    const { W, R: H, items } = this.s, a = items[i].w / items[i].h, small = W < 700 || H < 500, pad = small ? 0 : 22, under = lerp(pad, H < 500 ? 78 : W < 700 ? 176 : 126, this.room.x), h = Math.min(H - pad - under, (W - pad * 2) / a)
     // No higher than it has to go.
     return { x: W / 2, y: Math.min(H / 2, H - under - h / 2), w: h * a, h, d: 0, ry: 0 }
   }

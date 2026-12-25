@@ -19,6 +19,7 @@ import { listenIn } from './said.ts'
 import { asked as stillIn } from '../core/shut.ts'
 import { address, follow, kept, listenBack } from './back.ts'
 import { base, by, cat as shown, center, chrome, full, HOSTED, level, live, muted, narrowed, open, playing, ready, tell, toast } from './store.ts'
+import { sink } from '../core/under.ts'
 import * as Icon from './icons.tsx'
 
 const failed = signal(false)
@@ -50,7 +51,7 @@ export function App() {
       clearTimeout(later)
       // A phone's address bar comes and goes. That never cuts a move short: the room is measured again once it's over.
       if (small && innerWidth === space.W && space.busy) return void (later = window.setTimeout(size, 120))
-      space.size(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, small ? 2.5 : 2))
+      space.size(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, small ? 2.5 : 2), sink())
     }
     const lab = new Labels(labels.current!)
     const shelf = new Shelf()

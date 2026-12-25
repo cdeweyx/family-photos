@@ -2,9 +2,11 @@ import { render } from 'preact'
 import './style.css'
 import { App } from './app.tsx'
 import { loadCatalog, NONE } from '../core/catalog.ts'
+import { lengthen } from '../core/under.ts'
 import { warm } from './sound.ts'
 import { ART, base, edits, HOSTED, NAME } from './store.ts'
 
+lengthen()
 warm()
 const root = document.getElementById('app')!
 interface Settings { name?: string; hosted?: boolean }
