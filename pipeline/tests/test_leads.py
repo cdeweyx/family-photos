@@ -24,3 +24,8 @@ def test_a_picture_that_isnt_about_it_leaves_the_book_and_a_title_says_what_lead
     cat = choose(cat, {"drops": {"Lake": ["b"]}, "titles": {"m1": "Rhino", "b": "Tiger asleep"}})
     assert cat["places"][0]["items"] == ["a"] and cat["moments"][0]["title"] == "Rhino" and not cat["moments"][1].get("title")
     assert cat["items"][1]["name"] == "Tiger asleep" and cat["items"][1]["ns"] 
+
+
+def test_a_film_can_end_sooner_but_never_later_or_before_its_still():
+    end = lambda s: choose({**made(), "items": [{"id": "v", "a": 10, "b": 60, "pt": 30}]}, {"ends": {"v": s, "gone": 5}})["items"][0]["b"]
+    assert [end(s) for s in (59.5, 61, 20, 5)] == [59.5, 60, 60, 60]
