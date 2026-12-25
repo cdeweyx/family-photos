@@ -9,7 +9,7 @@ import { paths } from '../../server/paths.ts'
 import { FILE_KEY, namer, NOW } from '../shared/names.ts'
 import { check } from './check.ts'
 import { madeUp, packUp } from './madeup.ts'
-import { clear, make, type Places, type Site } from './make.ts'
+import { clear, make, rebound, type Places, type Site } from './make.ts'
 import { dock } from './dock.ts'
 import { send, Store, sweep, type Files } from './store.ts'
 
@@ -59,11 +59,11 @@ function password(): string {
 const mb = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(2)} GB` : `${(n / 1e6).toFixed(1)} MB`)
 const say = (s: string) => { if (!quiet) process.stdout.write(`\r\x1b[K${s}`); else if (/00 of|Made a film|Waiting|Took/.test(s)) console.log(s) }
 const real: Omit<Places, 'key'> = { library: paths.library, originals: paths.originals, out: resolve(process.env.FAMILY_SITE ?? join(dirname(paths.library), 'site')) }
-const open = existsSync(join(real.out, 'live'))
+const open = existsSync(join(real.out, 'live')), madeUpAt = resolve(process.env.FAMILY_MADE_UP ?? join(root, '.context/tmp/made-up'))
 const places = async (): Promise<Places> => {
   const key = fileKey(true)
   if (!fake) { mkdirSync(real.out, { recursive: true }); const list = file(DATED); if (!existsSync(file(OTHERS))) stop(`${file(OTHERS)} is missing, so there's no way to know which names stay home. Nothing was published.`); const left = JSON.parse(readFileSync(file(OTHERS), 'utf8')) as { titles: string[]; everywhere: string[]; swaps: [string, string][]; never: string[] }; if (![left.titles, left.everywhere, left.swaps, left.never].every(Array.isArray) || left.swaps.some((w) => w.length !== 2)) stop(`${file(OTHERS)} needs four lists, "titles", "everywhere", "swaps" and "never". Nothing was published.`); return { ...real, key, others: left.titles, unsaid: left.everywhere, swaps: left.swaps, never: left.never, dated: existsSync(list) ? JSON.parse(readFileSync(list, 'utf8')) as string[] : [] } }
-  const p = await madeUp(resolve(process.env.FAMILY_MADE_UP ?? join(root, '.context/tmp/made-up')))
+  const p = await madeUp(madeUpAt)
   packUp(p.library)
   return { ...p, key }
 }
@@ -109,6 +109,29 @@ const jobs: Record<string, () => Promise<void>> = {
     // One address of each kind, for ./publish check.
     writeFileSync(join(p.out, 'last.json'), JSON.stringify({ sample: [...new Map(s.files.map((f) => [f.kind + f.address.replace(/[0-9a-f]{10}.*/, ''), f.address])).values()], hidden: s.hidden }))
     console.log(`Took away ${gone.toLocaleString()} old files. The new ones are showing.`)
+    if (!process.env.FAMILY_STORAGE) await jobs.check()
+  },
+  /** Puts up a new page around the list that's already up. The library isn't read, so it doesn't matter what state it's in. Nothing is taken away: the page before this one stays in storage, where nobody can reach it, until the next ./publish. */
+  async page() {
+    if (!fake && !open) stop('The site has nothing up yet. Run ./publish first.')
+    const door = await fetch(`${ADDRESS}/`, { method: 'POST', redirect: 'manual', headers: { origin: ADDRESS }, body: new URLSearchParams({ password: password() }) }), cookie = /(?:__Host-)?door=[^;]+/.exec(door.headers.get('set-cookie') ?? '')?.[0]
+    if (!cookie) stop("The site didn't take the password, so there's no reading what's up. Nothing was published.")
+    try {
+      const live = async (f: string) => { const r = await fetch(`${ADDRESS}/${f}`, { redirect: 'manual', headers: { cookie: cookie! } }), b = Buffer.from(await r.arrayBuffer()); if (r.status === 404) return null; if (!r.ok) throw new Error(`The site answered ${r.status}. Nothing was published.`); return b }
+      const s = await rebound(live), size = s.files.reduce((a, f) => a + f.size, 0)
+      console.log(`The page and its list: ${s.files.length} files, ${mb(size)}. Pictures, films and words stay as they are.`)
+      if (has('--dry-run')) return console.log('Nothing was sent.')
+      const out = fake ? join(madeUpAt, 'site') : real.out, name = await namer(fileKey()), to = await store(), pointer = await name(NOW), files = await Promise.all(s.files.map(async (f) => ({ name: await name(f.what), size: f.size, bytes: f.bytes })))
+      const sentBefore = join(out, 'sent.json'), last = join(out, 'last.json')
+      if (existsSync(sentBefore)) writeFileSync(sentBefore, JSON.stringify([...new Set([...JSON.parse(readFileSync(sentBefore, 'utf8')) as string[], ...files.map((f) => f.name)])]))
+      const r = await send(to, files, say)
+      if (!quiet) process.stdout.write('\r\x1b[K')
+      await to.put(pointer, Buffer.from(s.release))
+      if (!process.env.FAMILY_STORAGE) await new Promise((r) => setTimeout(r, 15_000))
+      const was = JSON.parse(readFileSync(last, 'utf8')) as { sample: string[]; hidden: string[] }
+      writeFileSync(last, JSON.stringify({ ...was, sample: [...was.sample.filter((a) => /[?&]z=/.test(a)), ...s.files.map((f) => f.address)] }))
+      console.log(`Sent ${r.sent} files, ${mb(r.bytes)}. The new page is showing.`)
+    } finally { await fetch(`${ADDRESS}/`, { method: 'POST', redirect: 'manual', headers: { origin: ADDRESS, cookie: cookie! }, body: new URLSearchParams({ out: '1' }) }).catch(() => {}) }
     if (!process.env.FAMILY_STORAGE) await jobs.check()
   },
   /** Makes the films and large pictures ahead of time. It takes hours, sends nothing, and carries on where it stopped. */
@@ -175,5 +198,5 @@ const jobs: Record<string, () => Promise<void>> = {
 }
 /** The family's own site is up. There's one address, so trying things with the made-up family there would swap the real password for the throwaway one. */
 if (fake && open && !has('--dry-run') && !(process.env.FAMILY_STORAGE && what === 'publish')) stop('The real site is up, so the made-up family has to stay on this Mac: node host/local.ts.')
-if (!(what in jobs)) stop('Use ./publish, or ./publish with one of: --dry-run, convert, clear, setup, key, password, deploy, check, down, up.')
+if (!(what in jobs)) stop('Use ./publish, or ./publish with one of: --dry-run, page, convert, clear, setup, key, password, deploy, check, down, up.')
 try { await jobs[what]() } catch (e) { stop((e as Error).message) } finally { (opened as Files | null)?.close() }
