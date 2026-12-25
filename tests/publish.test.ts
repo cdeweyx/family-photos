@@ -294,10 +294,15 @@ describe("where something sits never says when it was", () => {
     const lines = [[0, 1, 'Only three'], [1, 2, 'months to go.'], [2, 3, 'Look at the kite.']] as Line[]; expect(telling(lines)).toEqual([true, true, false])
   })
   it("doesn't let a tape's loudness, or how sure a date was, lead from a birthday to the days around it", () => {
-    const raw = library(), film = raw.items.filter((i) => i.k === 's'); for (const i of raw.items) { i.db = 3.7; i.mono = 1; i.dmg = 1; i.conf = 5 }
+    const raw = library(), film = raw.items.filter((i) => i.k === 's'); for (const i of raw.items) { i.db = 3.7; i.mono = 1; i.conf = 5 }
     film[0].cap = 'Happy birthday.'
     const c = trim(raw, edits(), none).cat, i = c.items.find((x) => x.id === film[0].id)!, m = c.moments.find((x) => c.items.slice(x.from, x.to).includes(i))!
-    expect([i.d.length, i.db, i.mono, i.dmg, i.star, i.conf, m.conf]).toEqual([4, undefined, undefined, undefined, -1, 2, 2]); expect(c.items.some((x) => x.db === 3.7 && x.dmg)).toBe(true)
+    expect([i.d.length, i.db, i.mono, i.conf, m.conf]).toEqual([4, undefined, undefined, 2, 2]); expect(c.items.some((x) => x.db === 3.7)).toBe(true)
+  })
+  it("keeps a damaged birthday film home, and doesn't say another one without its day is damaged", () => {
+    const go = (cap: string) => { const raw = library(), film = raw.items.find((i) => i.k === 's')!, m = raw.moments.find((m) => raw.items.slice(m.from, m.to).includes(film))!; for (const i of raw.items.slice(m.from, m.to)) { i.cap = 'A lawn.'; delete i.said } film.dmg = 1; film.cap = cap; const t = trim(raw, edits(), none); return [t.cat.items.find((i) => i.id === film.id), t.cuts.some((c) => c.item === film.id)] as const }
+    const [party, cut] = go('Happy birthday.'), [old] = go('He is four years old here.'), [plain] = go('A lawn.')
+    expect([party, cut]).toEqual([undefined, false]); expect([old!.d.length, old!.dmg, old!.star]).toEqual([4, undefined, -1]); expect(plain!.dmg).toBe(1)
   })
   it('holds back a picture of a sign that says what grade someone is in, and calls a toddler a child', () => {
     const raw = library(), id = raw.items[0].id; raw.items[0].cap = 'A toddler waves. Two toddlers sleep.'; raw.items[0].tags = ['toddler']

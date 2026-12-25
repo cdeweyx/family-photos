@@ -135,6 +135,8 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
     const mine: Item[] = [], tapes = new Map<string, { v: string; from: number }>()
     let touched = false
     for (const it of list) {
+      // Static on a tape is as good as a date when other scenes with the same static have one, and it's there to see however little is said about it.
+      if (isParty && it.dmg) { back++; tally('damaged birthday films held back, since the damage says which tape they are from'); continue }
       const out = { ...pick(it, ITEM), ev: [], src: '' } as Item
       if (isParty) { out.name = whose(it.name); tally('birthday pictures and films with no words but whose it is') } else {
         out.name = title(it.name, isCut)
@@ -160,11 +162,11 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
       for (const k of ['tags', 'notes'] as const) if (!out[k]?.length) delete out[k]
       mine.push(out)
     }
-    const hero = byId.get(m.hero)
+    if (!mine.length) continue
     // A moment's title was written for its best picture. If that one's hidden, the words about it go too.
-    const words = hidden.has(m.hero) || (split && !list.includes(hero!)) ? undefined : isParty ? whose(m.title) : title(m.title, isCut)
+    const words = hidden.has(m.hero) || (split && !mine.some((i) => i.id === m.hero)) ? undefined : isParty ? whose(m.title) : title(m.title, isCut)
     if (hidden.has(m.hero) && m.title) tally('titles written for a hidden picture')
-    parts.push({ list: mine, party: isParty, m: { ...pick(m, ['t', 't2', 'conf']), ...(isCut && { conf: 2 }), ...(touched && { t: Math.min(...mine.map((i) => i.t)), t2: Math.max(...mine.map((i) => i.t2)) }), hero: hero && list.includes(hero) ? m.hero : '', ...(words && { title: words }) } as Omit<Moment, 'id' | 'from' | 'to'> })
+    parts.push({ list: mine, party: isParty, m: { ...pick(m, ['t', 't2', 'conf']), ...(isCut && { conf: 2 }), ...(touched && { t: Math.min(...mine.map((i) => i.t)), t2: Math.max(...mine.map((i) => i.t2)) }), hero: mine.some((i) => i.id === m.hero) ? m.hero : '', ...(words && { title: words }) } as Omit<Moment, 'id' | 'from' | 'to'> })
     }
   }
 
