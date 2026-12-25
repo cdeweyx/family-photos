@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { Catalog, Item, Moment } from '../web/src/core/types.ts'
-import { close, everything, moments, opens, single, years } from '../web/src/river/layout.ts'
+import { close, everything, moments, single, years } from '../web/src/river/layout.ts'
 import { bound } from '../web/src/river/binding.ts'
 import { ageless, captionOf, filed, tellsAge, timeline, unfit, when } from '../web/src/river/groups.ts'
 import { applyEdits, spanOf } from '../shared/apply.ts'
 import { buildIndex, find, says } from '../web/src/river/find.ts'
+import { HOLD, endOf, startOf, stopsOf } from '../web/src/river/stops.ts'
 import { bend, meant, Spring } from '../web/src/core/spring.ts'
 import { say, tapeName } from '../web/src/core/time.ts'
 
@@ -332,12 +333,53 @@ describe('the tabs along the bottom', () => {
 })
 
 describe('Play', () => {
-  const film = (n: number) => item(n, '2003-06', { k: 's', a: 0, b: 60, v: 'v' })
-  const items = [film(0), item(1, '2008-07', { star: 2 }), film(2), item(3, '2009-08')]
-  it("opens a book on its front, then goes on in time order", () => expect(opens(items, [0, 2, 3], 1)).toEqual([1, 0, 2, 3]))
-  it('opens on a still when the front is a film, and on the front when there are no stills', () => {
-    expect(opens(items, [0, 1, 2, 3], 2)).toEqual([1, 0, 2, 3])
-    expect(opens(items, [0, 2], 2)).toEqual([2, 0])
-    expect(opens(items, [])).toEqual([])
+  const film = (n: number, extra: Partial<Item> = {}) => item(n, '2003-06', { k: 's', a: 0, b: 60, v: 'v', ...extra })
+  const of = (items: Item[], sizes: number[]) => { let at = 0; return sizes.map((n, k) => ({ key: `g${k}`, items: Array.from({ length: n }, () => at++), hero: at - 1, label: '', band: '2003' })) }
+  it('starts on the cover of the album, then goes through it in order', () => {
+    const items = Array.from({ length: 9 }, (_, n) => item(n, `2008-0${n + 1}`, { q: 0.8 }))
+    expect(stopsOf(items, of(items, [1, 1, 1, 1, 1, 1, 1, 1, 1]), 4)).toEqual([4, 0, 1, 2, 3, 5, 6, 7, 8])
+  })
+  it('plays what was chosen by eye, and what someone loves, and nothing marked as weak or damaged', () => {
+    const items = Array.from({ length: 30 }, (_, n) => item(n, '2008-05', { q: 0.9, ...(n % 4 === 0 && { pl: 1 as const }), ...(n === 5 && { loved: true }), ...(n === 8 && { star: -1 }), ...(n === 12 && { dmg: 1 as const }) }))
+    expect(stopsOf(items, of(items, [10, 10, 10]), 4)).toEqual([4, 0, 5, 16, 20, 24, 28])
+  })
+  it('finds a few from different moments when nobody has been through an album', () => {
+    const items = Array.from({ length: 300 }, (_, n) => item(n, '2008-05', { q: 0.4 + (n % 7) / 20 })), groups = of(items, Array.from({ length: 30 }, () => 10)), list = stopsOf(items, groups, 3)
+    expect(list.length).toBeGreaterThanOrEqual(8)
+    expect(list.length).toBeLessThanOrEqual(15)
+    const where = list.slice(1).map((i) => Math.floor(i / 10))
+    expect(new Set(where).size).toBe(where.length)
+    expect(where).toEqual([...where].sort((a, b) => a - b))
+  })
+  it('takes twenty from all along a very long one', () => {
+    const items = Array.from({ length: 90 }, (_, n) => item(n, '2008-05', { q: 0.9, pl: 1 as const })), list = stopsOf(items, of(items, [45, 45]), 80)
+    expect(list.length).toBeLessThanOrEqual(21)
+    expect(Math.min(...list)).toBeLessThan(5)
+    expect(Math.max(...list)).toBeGreaterThanOrEqual(85)
+  })
+  it('an album of one picture is one stop', () => { const items = [item(0, '1969', { star: -1 })]; expect(stopsOf(items, of(items, [1]), 0)).toEqual([0]) })
+  it('a film begins at its best frame, unless that is nearly the end', () => {
+    expect(startOf(film(0, { pt: 20 }))).toBe(20)
+    expect(startOf(film(0, { pt: 57 }))).toBe(46)
+    expect(startOf(film(0, { a: 10, b: 18, pt: 15 }))).toBe(10)
+  })
+  it('works the same online, where each scene is a file that starts at nothing', () => {
+    const tape = film(0, { a: 600, b: 660, pt: 620 }), own = film(0, { a: 0, b: 60, pt: 20, at: 600 })
+    expect(startOf(own, true)).toBe(startOf(tape, true) - 600)
+    expect(endOf(own, 20, [[30, 35, 'a']])).toBeCloseTo(endOf(tape, 620, [[630, 635, 'a']]) - 600)
+    // Two scenes far apart on one tape both begin at 0 there, and still aren't taken for the same minute.
+    const pick = (hosted: boolean) => { const items = Array.from({ length: 8 }, (_, n) => film(n, { v: 'one', q: 0.8, d: `2008-0${n + 1}`, ...(hosted ? { a: 0, b: 60, at: n * 200 } : { a: n * 200, b: n * 200 + 60 }) })); return stopsOf(items, of(items, items.map(() => 1)), 0) }
+    expect(pick(true)).toEqual(pick(false))
+    expect(pick(true).length).toBe(8)
+  })
+  it('and ends in a gap between words, never in the middle of one', () => {
+    const it = film(0)
+    expect(endOf(it, 0, [])).toBeCloseTo(14)
+    const end = endOf(it, 0, [[1, 5, 'a'], [11, 15.5, 'b'], [17, 30, 'c']])
+    expect(end).toBeGreaterThan(15.5); expect(end).toBeLessThan(17)
+    expect(endOf(film(0, { b: 16 }), 0, [])).toBeCloseTo(15.9)
+    // Someone who never stops talking is cut at the usual length, not after a minute.
+    expect(endOf(it, 0, [[0, 60, 'x']])).toBeLessThanOrEqual(20)
+    expect(HOLD).toBeGreaterThan(4)
   })
 })

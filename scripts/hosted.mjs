@@ -1,0 +1,70 @@
+// Goes through the hosted site as a family member would: the password, a picture, a film, signing out, and coming back the next day.
+//   node host/local.ts                                             (the made-up family, on this Mac)
+//   node scripts/hosted.mjs http://127.0.0.1:8787 "paper boats" [webkit] [phone] [slow] [shots=<folder>]
+import * as pw from 'playwright'
+import { mkdirSync } from 'node:fs'
+const [url, password, ...rest] = process.argv.slice(2), has = (x) => rest.includes(x), engine = has('webkit') ? 'webkit' : 'chromium', phone = has('phone'), shots = rest.find((x) => x.startsWith('shots='))?.slice(6)
+if (shots) mkdirSync(shots, { recursive: true })
+const b = await pw[engine].launch(engine === 'chromium' ? { channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {})
+const look = phone ? { ...pw.devices[engine === 'webkit' ? 'iPhone 15' : 'Pixel 7'] } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }
+delete look.defaultBrowserType
+let bad = 0, expect401 = false
+const check = (what, ok, more = '') => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', what, more) }
+const watch = (p) => {
+  p.on('console', (m) => { if (m.type() === 'error' && !(shots && engine === 'webkit' && /stylesheet/.test(m.text())) && !(expect401 && /40[0-9]|429/.test(m.text()))) { bad++; console.log('FAIL console', m.text().slice(0, 300)) } })
+  p.on('pageerror', (e) => { bad++; console.log('FAIL page error', e.message) })
+  p.on('request', (r) => { if (!r.url().startsWith(url) && !/^(blob|data):/.test(r.url())) { bad++; console.log('FAIL outside request', r.url()) } })
+}
+const shot = (p, name) => shots && p.screenshot({ path: `${shots}/${name}-${engine}-${phone ? 'phone' : 'laptop'}.png` })
+const c = await b.newContext(look), p = await c.newPage(), s = (f, x) => p.evaluate(f, x)
+watch(p)
+if (has('slow')) { const d = await c.newCDPSession(p); await d.send('Network.enable'); await d.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 200_000, uploadThroughput: 90_000 }) }
+let t = Date.now()
+const since = () => `${((Date.now() - t) / 1000).toFixed(1)} s`
+await p.goto(url + '/#nothing-here'); await p.waitForSelector('.drawn'); check('the password page opens', true, since())
+await p.evaluate(() => document.fonts.ready)
+await shot(p, 'door')
+check('one field, labelled, for a password manager', await s(() => { const f = document.querySelector('#password'); return f.labels[0].textContent === 'Password' && f.autocomplete === 'current-password' && !!document.querySelector('[autocomplete=username]') }))
+check('nothing in it says who the family is', !/vale|juniper|otis/i.test(await p.content()))
+check('it fits the screen', await s(() => document.querySelector('main').getBoundingClientRect().right < innerWidth - 10 && document.querySelector('.open').getBoundingClientRect().bottom < innerHeight))
+if (has('door')) { await b.close(); process.exit(bad ? 1 : 0) }
+await p.click('#show'); check('Show shows it', (await p.getAttribute('#password', 'type')) === 'text'); await p.click('#show')
+expect401 = true
+await p.fill('#password', 'not this one'); await p.click('.open'); await p.waitForSelector('.wrong')
+check('a wrong one says so, and keeps the focus in the field', await s(() => document.activeElement.id === 'password' && document.querySelector('#note').textContent.startsWith("That isn't"))); await p.evaluate(() => document.fonts.ready); await p.waitForSelector('.drawn'); await shot(p, 'wrong')
+await p.fill('#password', ` ${password} `); await p.waitForTimeout(100); t = Date.now(); await p.keyboard.press('Enter')
+await p.waitForFunction(() => window.space?.frames.length > 5, null, { timeout: 60000 }); check('the right one opens the albums', true, since())
+expect401 = false
+await p.waitForTimeout(1500); await shot(p, 'home')
+check('Sign Out is there', await p.isVisible('.sign-out button'))
+const ids = await s(() => ({ photo: window.space.items.find((i) => i.k === 'p' && !i.r).id, film: window.space.items.filter((i) => i.k === 's').at(-2).id, last: window.space.items.at(-1).id }))
+const open = async (id) => { await s((id) => window.space.go(window.space.items.findIndex((i) => i.id === id), 4), id); await p.waitForTimeout(1800) }
+await open(ids.photo); await shot(p, 'picture'); check('a picture opens', await s(() => window.space.open >= 0))
+t = Date.now(); await s((id) => window.space.go(window.space.items.findIndex((i) => i.id === id), 4), ids.film)
+await p.waitForFunction(() => window.space.video && !window.space.video.paused && window.space.video.currentTime > 0 && window.space.video.readyState >= 3, null, { timeout: 40000 }); check('a film plays', true, since())
+t = Date.now(); const end = await s(() => { const i = window.space.items[window.space.open]; window.space.seekFilm(i.b - 6); return i.b })
+await p.waitForFunction((end) => { const v = window.space.video; return !v.seeking && v.currentTime > end - 6.5 && v.readyState >= 3 }, end, { timeout: 40000 }); check('and jumps near its end', true, since())
+await p.waitForTimeout(700); await shot(p, 'film')
+check('its length matches the file', await s(() => { const i = window.space.items[window.space.open], d = window.space.video.duration; return i.a === 0 && i.b < d && d - i.b < 0.4 }), await s(() => `${window.space.items[window.space.open].b} of ${window.space.video.duration}`))
+await p.waitForFunction(() => window.space.video.currentTime < 4, null, { timeout: 15000 }).then(() => check('then starts over', true), () => check('then starts over', false))
+// The next day: a closed browser that kept its cookies, and a link someone sent.
+const kept = await c.storageState(), next = await b.newContext({ ...look, storageState: kept }), q = await next.newPage(); watch(q)
+await q.goto(`${url}/#${ids.last}`); await q.waitForFunction(() => window.space?.open >= 0, null, { timeout: 60000 }).catch(() => {})
+check('the next day it opens without asking, on the picture in the link', (await q.evaluate(() => window.space?.items[window.space.open]?.id)) === ids.last)
+await next.close()
+// The sign-in ends while the page is open.
+expect401 = true
+await c.clearCookies(); await s(() => sessionStorage.clear())
+// What's already on the screen stays. The first picture it doesn't have yet is what finds out.
+for (let i = 3; i < 110 && !(await p.$('#password')); i += 8) { await s((i) => window.space?.go(i, 4), i).catch(() => {}); await p.waitForTimeout(700) }
+await p.waitForSelector('#password', { timeout: 5000 }).then(() => check('a sign-in that ended goes to the password page', true), () => check('a sign-in that ended goes to the password page', false))
+const at = p.url().split('#')[1]
+await p.fill('#password', password); await p.click('.open'); await p.waitForFunction(() => window.space?.open >= 0, null, { timeout: 60000 }).catch(() => {})
+check('and signing in again goes back to the same picture', !!at && (await s(() => window.space?.items[window.space.open]?.id)) === at)
+await s(() => window.space.go(window.space.centerItem(), 0)); await p.waitForTimeout(1800)
+await p.click('.sign-out button'); await p.waitForSelector('#password'); check('Sign Out goes to the password page', true)
+await p.goBack().catch(() => {}); await p.waitForTimeout(1500); check('and Back shows nothing', !!(await p.$('#password')) && !(await p.$('main.app')))
+check('and a picture asked for by address is refused', (await c.request.get(`${url}/lib/catalog.json`)).status() === 401)
+await b.close()
+console.log(bad ? `${bad} went wrong` : 'All fine')
+process.exit(bad ? 1 : 0)

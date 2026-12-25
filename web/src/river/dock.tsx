@@ -11,7 +11,7 @@ import { buildIndex, says } from './find.ts'
 import { asker } from './ask.ts'
 import { showable } from './groups.ts'
 import { cover } from './layout.ts'
-import { play, stop } from './play.ts'
+import { end, play } from './play.ts'
 import { cue } from './said.ts'
 import * as Icon from './icons.tsx'
 
@@ -40,7 +40,7 @@ const clear = (): [number, number, number, number] | null => { const r = documen
 /** Looking for something, from the keyboard or anywhere else. */
 export function seek() {
   const s = live.space!
-  stop()
+  end()
   typed = true
   if (choosing.value) document.querySelector<HTMLInputElement>('.find input')?.focus(); else s.throwUp()
 }
@@ -221,7 +221,7 @@ function Bar({ cat }: { cat: Catalog }) {
           onPointerUp={(e) => drop(e, true)} onPointerCancel={(e) => drop(e, false)}>
           {WAYS.map((w) => <button key={w.id} data-way={w.id} data-word="1" aria-pressed={at === w.id} onClick={() => choose(w)}>{w.one}</button>)}
         </div>
-        <button class="play" ref={go as never} aria-label="Sit back and let it play" onClick={() => { if (up.value) s.settle(); play() }}><Icon.Play /><span>Play</span></button>
+        <button class="play" ref={go as never} aria-label="Sit back and let it play" onClick={() => play()}><Icon.Play /><span>Play</span></button>
       </nav>
       <div class={'marbles' + (asking ? ' on' : '')} inert={!asking} role="group" aria-label="People, occasions and places">
         {balls.map((m, k) => words[k] && <button key={words[k].text + k} ref={(el) => { m.el = el }} style={{ '--r': `${m.r}px` }}

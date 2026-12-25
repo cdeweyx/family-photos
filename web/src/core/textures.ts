@@ -1,6 +1,7 @@
 import type { Job, Pixels } from './decode.worker.ts'
 import type { Catalog, Item } from './types.ts'
 import { flipUrl, mediaUrl } from './catalog.ts'
+import { shut } from './shut.ts'
 
 type Done = (levels: Pixels[] | null) => void
 /** How much may go to the graphics card in one frame, shared by every size of picture. More than this at once and the frame is late. */
@@ -42,7 +43,8 @@ export class Decoder {
     const j = this.waiting.get(n)
     if (j) this.workers[j.w].postMessage({ cancel: n })
   }
-  private finish(m: { n: number; levels?: Pixels[] }, i: number) {
+  private finish(m: { n: number; levels?: Pixels[]; status?: number }, i: number) {
+    shut(m.status)
     this.load[i]--
     const j = this.waiting.get(m.n)
     this.waiting.delete(m.n)
@@ -216,6 +218,7 @@ export class Textures {
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     const load = async (i: number) => {
       const res = await fetch(`/lib/media/micro-${i}.jpg?${stamp}`)
+      shut(res.status)
       if (!res.ok) throw new Error(String(res.status))
       const bmp = await createImageBitmap(await res.blob())
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.micro)
