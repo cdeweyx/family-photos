@@ -10,11 +10,11 @@ export const stored = {
 }
 const TYPES: Record<string, string> = {
   html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8',
-  svg: 'image/svg+xml', woff2: 'font/woff2', jpg: 'image/jpeg', mp4: 'video/mp4', bin: 'application/octet-stream',
+  svg: 'image/svg+xml', woff2: 'font/woff2', jpg: 'image/jpeg', mp4: 'video/mp4', bin: 'application/octet-stream', txt: 'text/plain; charset=utf-8',
 }
 const ID = '([a-z][0-9a-f]{10}(?:-\\d{5})?)', Z = /^[0-9a-f]{12}$/
-/** The page and what's made fresh for each release. `lib/search/` is room for the new search. */
-export const PAGE = /^(?:assets\/[\w-]+(?:\.[\w-]+)*\.(?:js|css|woff2)|icon\.svg|api\/edits|lib\/(?:catalog|settings)\.json|lib\/name(?:-phone|-icon)?\.svg|lib\/media\/micro-\d{1,3}\.jpg|lib\/search\/[\w-]+\.(?:json|bin))$/
+/** The page and what's made fresh for each release. */
+export const PAGE = /^(?:assets\/[\w-]+(?:\.[\w-]+)*\.(?:js|css|woff2)|icon\.svg|api\/edits|lib\/(?:catalog|settings)\.json|lib\/name(?:-phone|-icon)?\.svg|lib\/media\/micro-\d{1,3}\.jpg|lib\/search\/(?:search\.json|pictures\.bin|words\.bin|words\.txt))$/
 const PICTURE = new RegExp(`^lib/media/(s|m|flip|r/[sml])/${ID}\\.jpg$`), WORDS = new RegExp(`^lib/said/${ID}\\.json$`), WHOLE = new RegExp(`^original/${ID}$`)
 
 export function find(path: string, asked: URLSearchParams, release: string): Found | null {

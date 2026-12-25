@@ -12,12 +12,13 @@ import { find } from '../photos/files.ts'
 import { bare, parts } from './jpeg.ts'
 import { cut, lasts, RECIPE } from './film.ts'
 import { audit, readEdits, trim, type Cut, type Line } from './trim.ts'
+import { search } from './search.ts'
 import { each } from './store.ts'
 
 export interface Places { library: string; originals: string; /** Where this keeps its own work. */ out: string }
 /** One file that goes up. `what` is its name before it's scrambled. */
 export interface Made { what: string; address: string; kind: Kind; size: number; bytes(): Promise<Buffer>; /** Not made yet, so the size is a guess. */ guess?: boolean; /** Something of the same picture or film isn't made yet, so its name will change. */ early?: boolean }
-export type Kind = 'Small and medium pictures' | 'Large pictures' | 'Films' | 'Flipbooks' | 'Tiny-picture sheets' | 'Spoken words' | 'The page and its list'
+export type Kind = 'Small and medium pictures' | 'Large pictures' | 'Films' | 'Flipbooks' | 'Tiny-picture sheets' | 'Spoken words' | 'Search' | 'The page and its list'
 export interface Site { release: string; files: Made[]; notes: string[]; /** Ids that stay home, for checking they did. */ hidden: string[]; films: { secs: number; todo: number } }
 /** The long edge of the largest picture online. */
 const LARGE = 2560, CELL = 64, PAGE = 2048, PER = (PAGE / CELL) ** 2
@@ -139,10 +140,14 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
   const { name } = json('settings.json') as { name?: string }
   page.set('lib/settings.json', Buffer.from(JSON.stringify({ name, hosted: true })))
   page.set('api/edits', Buffer.from('[]'))
+  for (const [f, b] of search(lib, new Set(raw.items.map((i) => i.id)), t.cat.items.map((i) => i.id), new Map(t.cuts.map((c) => [c.item, c])))) {
+    if (t.hidden.some((h) => b.includes(h))) throw new Error('A hidden picture is still in the search files. Nothing was published.')
+    page.set(f, b)
+  }
   for (const f of ['name', 'name-phone', 'name-icon']) if (existsSync(join(lib, `${f}.svg`))) page.set(`lib/${f}.svg`, drawing(readFileSync(join(lib, `${f}.svg`), 'utf8')))
   for (const [f, b] of await built(o.dist)) page.set(f, b)
   const release = sha([...page].map(([f, b]) => f + sha(b)).sort().join()).slice(0, 12)
-  for (const [f, b] of page) files.push({ what: find(f === 'index.html' ? '' : f, new URLSearchParams(), release)?.name ?? named(f, ''), address: f === 'index.html' ? '' : f, kind: f.includes('micro-') ? 'Tiny-picture sheets' : 'The page and its list', size: b.length, bytes: async () => b })
+  for (const [f, b] of page) files.push({ what: find(f === 'index.html' ? '' : f, new URLSearchParams(), release)?.name ?? named(f, ''), address: f === 'index.html' ? '' : f, kind: f.includes('micro-') ? 'Tiny-picture sheets' : f.startsWith('lib/search/') ? 'Search' : 'The page and its list', size: b.length, bytes: async () => b })
   if (!o.dry) book.save(true)
   return { release, files, notes: t.notes, hidden: t.hidden, films }
 }

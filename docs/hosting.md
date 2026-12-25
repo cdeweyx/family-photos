@@ -31,6 +31,7 @@ A Cloudflare Worker answers every request. It checks the sign-in first, and only
 - **Addresses and numbers stay home.** A title, sentence or spoken line with a street address, phone number, email address, or anything like a card, account or social security number is left out.
 - **Sizes are the ones online.** The list says how big the file here is, not the original, so zooming stops where the picture runs out.
 - **Films** are cut to one file a scene, so the parts of a tape that aren't shown aren't there to find.
+- **Search** goes up when `library/search/` has its four files, and the page goes by words when it doesn't. Anything not shown is dropped from them here, and a film's seconds are counted from the start of its own scene. It stops if they're older than the library: a shown picture they don't have, or one the library no longer has.
 - **It stops** if an edit can't be read, a shown film runs into a hidden one, or a last look (`audit`) finds something that shouldn't be there.
 
 What it makes goes in `site/` beside the library (or `FAMILY_SITE`), so nothing is made twice. `./publish convert` makes the films ahead of time, one at a time. It waits while the Mac is busy or short on memory, and while a file called `pause` is in that folder. A file called `resting` is there while it waits.

@@ -1,6 +1,6 @@
 // What goes up, checked against a made-up family that has one hidden picture and everything a real picture might carry.
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
@@ -9,6 +9,7 @@ import type { Catalog } from '../web/src/core/types.ts'
 import { bare, parts } from '../host/publish/jpeg.ts'
 import { madeUp } from '../host/publish/madeup.ts'
 import { make, type Places, type Site } from '../host/publish/make.ts'
+import { search } from '../host/publish/search.ts'
 import { Store } from '../host/publish/store.ts'
 import { audit, reaches, readEdits, tellsAge, trim } from '../host/publish/trim.ts'
 
@@ -150,6 +151,46 @@ describe('what goes up', () => {
     expect(s.files.filter((f) => f.address.includes('?z=')).every((f) => !!f.early === early.has(f.address.split('?z=')[1]))).toBe(true)
     expect(readdirSync(out)).toEqual([])
   }, 30_000)
+})
+
+describe('search', () => {
+  const lib = join(root, 'searched'), read = (f: string) => readFileSync(join(lib, 'search', f))
+  /** Two rows a film, one a picture. Every number in a row is that picture's place in the library, so it's plain whose they are. */
+  const pack = (ids: string[], change: (p: { items: string[]; rows: number[]; times: (number | null)[]; [k: string]: unknown }) => void = () => {}) => {
+    const raw = new Map((JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog).items.map((i, n) => [i.id, { ...i, n }])), rows = ids.flatMap((id, i) => (raw.get(id)?.k === 's' ? [i, i] : [i]))
+    const s = { shape: { dim: 4, heads: 1, layers: 1, long: 16, letters: 8, space: 4, parts: { word: { at: 0, n: 4, byte: 1 }, '0.n1.w': { at: 4, n: 1 } }, note: 'made-up' }, scale: 0.01, items: ids, rows, times: rows.map((r, n) => { const it = raw.get(ids[r]); return it?.k === 's' ? it.a! + (rows[n - 1] === r ? 6 : 2) : null }), usual: ids.map((_, i) => i / 100), path: '/Users/made-up' }
+    change(s)
+    rmSync(join(lib, 'search'), { recursive: true, force: true }); mkdirSync(join(lib, 'search'), { recursive: true })
+    writeFileSync(join(lib, 'search/search.json'), JSON.stringify(s)); writeFileSync(join(lib, 'search/pictures.bin'), Buffer.concat(rows.map((r) => Buffer.alloc(4, raw.get(ids[r])?.n ?? 0))))
+    writeFileSync(join(lib, 'search/words.txt'), 'lake\nkite'); writeFileSync(join(lib, 'search/words.bin'), Buffer.alloc(8, 1))
+    return raw
+  }
+  const all = () => (JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog).items.map((i) => i.id)
+  beforeAll(() => cpSync(p.library, lib, { recursive: true }))
+  it('goes without when there are no files yet', () => { expect(site.files.some((f) => f.address.includes('search'))).toBe(false); expect(search(p.library, new Set(), [], new Map())).toEqual([]) })
+  it("drops what's hidden from the list and from the numbers, and counts a film's seconds from its own start", async () => {
+    // The hidden one is packed on purpose, as if someone hid it afterwards.
+    const raw = pack(all().reverse()), s = await make({ ...p, library: lib }, { dist }), get = async (f: string) => s.files.find((x) => x.address === `lib/search/${f}`)!.bytes()
+    expect(String(read('search.json'))).toContain(secret)
+    for (const f of s.files) expect((await f.bytes()).includes(secret), f.address).toBe(false)
+    const up = JSON.parse(String(await get('search.json'))) as { items: string[]; rows: number[]; times: (number | null)[]; usual: number[] }, dots = await get('pictures.bin'), list = JSON.parse(String(await s.files.find((f) => f.address === 'lib/catalog.json')!.bytes())) as Catalog
+    expect([...up.items].sort()).toEqual(list.items.map((i) => i.id).sort())
+    expect(Object.keys(up).sort()).toEqual(['items', 'rows', 'scale', 'shape', 'times', 'usual'])
+    expect(JSON.stringify(up)).not.toContain('made-up')
+    expect(dots.length).toBe(up.rows.length * 4)
+    up.rows.forEach((r, n) => { const it = raw.get(up.items[r])!; expect(dots[n * 4]).toBe(it.n); if (it.k === 's') expect([2, 6]).toContain(up.times[n]); else expect(up.times[n]).toBeNull() })
+    up.items.forEach((id, i) => expect(up.usual[i]).toBe(all().reverse().indexOf(id) / 100))
+    expect(dots.includes(raw.get(secret)!.n)).toBe(false)
+    expect((await get('words.txt')).toString()).toBe('lake\nkite')
+  }, 60_000)
+  it('stops when they no longer fit the library', async () => {
+    const go = () => make({ ...p, library: lib }, { dist, dry: true }), ids = all()
+    pack(ids.filter((i) => i !== cat.items[3].id)); await expect(go()).rejects.toThrow(/1 shown pictures or films aren't in them/)
+    pack([...ids, 'pffffffffff']); await expect(go()).rejects.toThrow(/no longer has/)
+    pack(ids, (s) => { s.times = s.times.map((t) => t && t + 900) }); await expect(go()).rejects.toThrow(/isn't inside the film/)
+    pack(ids, (s) => { s.rows.pop() }); await expect(go()).rejects.toThrow(/don't match each other/)
+    pack(ids); rmSync(join(lib, 'search/words.bin')); await expect(go()).rejects.toThrow(/some of the four are missing/)
+  }, 60_000)
 })
 
 describe('when something is off, nothing goes up', () => {
