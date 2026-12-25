@@ -1,6 +1,7 @@
 // Works out everything the hosted site is made of. It only ever reads the library and the originals: what it makes goes in a folder of its own.
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 import sharp from 'sharp'
@@ -40,13 +41,14 @@ const within = (a: string, b: string) => { const r = relative(b, a); return r ==
 export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => void; dist?: string } = {}): Promise<Site> {
   const say = o.say ?? (() => {})
   mkdirSync(p.out, { recursive: true })
+  sharp.concurrency(2)
   const [lib, orig, out] = [p.library, p.originals, p.out].map((x) => realpathSync(x))
   if (within(out, lib) || within(out, orig) || within(lib, out) || within(orig, out)) throw new Error("The folder this writes to can't be inside the library or the originals, or around them.")
   const json = (f: string) => JSON.parse(readFileSync(join(lib, f), 'utf8'))
   if (!existsSync(join(lib, 'edits.jsonl'))) throw new Error("edits.jsonl is missing, so there's no way to know what's hidden. Nothing was published.")
   const raw: Catalog = json('catalog.json'), originals: Record<string, string> = json('files.json')
   const t = trim(raw, readEdits(readFileSync(join(lib, 'edits.jsonl'), 'utf8')), (id): Line[] => { const f = join(lib, 'said', `${id}.json`); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : [] })
-  const book = new Notebook(join(out, 'notebook.json')), files: Made[] = [], cuts = new Map(t.cuts.map((c) => [c.item, c])), films = { secs: 0, todo: 0 }
+  const book = new Notebook(join(out, 'notebook.json')), files: Made[] = [], cuts = new Map(t.cuts.map((c) => [c.item, c])), films = { secs: 0, todo: 0, made: 0 }
   const original = (id: string) => { const f = originals[id] && resolve(orig, originals[id]); if (!f || !within(f, orig)) throw new Error("A picture's original isn't where the library says."); return f }
   /** The Worker's own list of addresses decides what each file is called, so nothing goes up that it can't serve. */
   const named = (address: string, z: string) => { const f = find(address, new URLSearchParams({ z }), 'RELEASE'); if (!f) throw new Error(`The site has no address like ${address.replace(/[0-9a-f]{10}/, '…')}.`); return f.name }
@@ -97,13 +99,14 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
         films.todo += secs
         if (o.dry) return void mine.push({ address: at, kind: 'Films', sum: from, size: Math.round((secs * 1.14e6) / 8), guess: true, bytes: async () => { throw new Error('dry') } })
         await one(async () => {
+          await calm(out, say)
           mkdirSync(join(out, 'films'), { recursive: true })
           await cut(source, c.from, c.to, kept + '.part', c.combed)
           renameSync(kept + '.part', kept)
         })
         was = book.note(at, from, await readFile(kept))
         book.save()
-        say(`Made a film, ${Math.round(films.todo / 60)} minutes so far`)
+        say(`Made a film, ${Math.round(films.made += secs / 60)} minutes of them so far`)
       }
       // What it really came to, less a hair, so the page starts it over before it runs out.
       if (existsSync(kept)) it.b = Math.min(it.b!, Math.floor((await lasts(kept) - 0.05) * 1000) / 1000)
@@ -131,6 +134,17 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
   return { release, files, notes: t.notes, films }
 }
 
+/** Waits while the Mac is short on memory, or while a file called "pause" sits in the folder. Stops for good when the disk is nearly full: what's made is kept. */
+async function calm(out: string, say: (s: string) => void) {
+  for (let told = false; ; told = true) {
+    const { bavail, bsize } = statfsSync(out)
+    if (bavail * bsize < 25e9) throw new Error('Less than 25 GB is free on this Mac, so it stopped. Run it again when there is room, and it carries on.')
+    const short = Number(execFileSync('sysctl', ['-n', 'kern.memorystatus_vm_pressure_level'], { encoding: 'utf8' })) > 1
+    if (!short && !existsSync(join(out, 'pause'))) return
+    if (!told) say(short ? 'Made a film, now waiting for the Mac to have memory to spare' : 'Made a film, now paused')
+    await new Promise((r) => setTimeout(r, 15_000))
+  }
+}
 let turn: Promise<unknown> = Promise.resolve()
 /** Films are made one at a time, whatever else is going on. */
 const one = <T,>(job: () => Promise<T>): Promise<T> => { const p = turn.then(job); turn = p.catch(() => {}); return p }

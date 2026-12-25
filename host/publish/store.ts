@@ -7,7 +7,18 @@ const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex')
 const hmac = (k: Buffer | string, s: string) => createHmac('sha256', k).update(s).digest()
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-export class Store {
+/** What publishing needs from the storage, however it gets there: with its own key (below) or through this Mac's login (dock.ts). */
+export interface Files {
+  put(name: string, body: Buffer): Promise<void>
+  remove(name: string): Promise<void>
+  list(): Promise<Map<string, number>>
+  /** Whether a stored file opens with this key, or with none. */
+  opens(name: string, lock: string | null): Promise<boolean>
+  close(): void
+}
+const lockOf = (raw: Buffer) => ({ 'x-amz-server-side-encryption-customer-algorithm': 'AES256', 'x-amz-server-side-encryption-customer-key': raw.toString('base64'), 'x-amz-server-side-encryption-customer-key-md5': createHash('md5').update(raw).digest('base64') })
+
+export class Store implements Files {
   private keys: Keys
   private lock: Record<string, string>
   /** Without a file key the files go in unlocked, which is only for the pretend storage on this Mac. It can't lock them. */
@@ -17,7 +28,7 @@ export class Store {
     if (fileKey === null) { if (!/^http:\/\/127\.0\.0\.1:/.test(keys.endpoint)) throw new Error('Files only go up locked.'); return }
     const raw = Buffer.from(fileKey, 'hex')
     if (raw.length !== 32) throw new Error('The file key has to be 64 hex digits.')
-    this.lock = { 'x-amz-server-side-encryption-customer-algorithm': 'AES256', 'x-amz-server-side-encryption-customer-key': raw.toString('base64'), 'x-amz-server-side-encryption-customer-key-md5': createHash('md5').update(raw).digest('base64') }
+    this.lock = lockOf(raw)
   }
   /** One signed request (AWS signature version 4, which this storage speaks). It tries again when the line drops. */
   async ask(method: string, name: string, o: { query?: Record<string, string>; body?: Buffer; headers?: Record<string, string>; ok?: number[] } = {}): Promise<Response> {
@@ -43,8 +54,9 @@ export class Store {
       await pause(500 * 2 ** go + Math.random() * 500)
     }
   }
-  put(name: string, body: Buffer) { return this.ask('PUT', name, { body, headers: this.lock }) }
-  async get(name: string, locked = true): Promise<Buffer | null> { const r = await this.ask('GET', name, { headers: locked ? this.lock : {}, ok: [404] }); return r.status === 404 ? null : Buffer.from(await r.arrayBuffer()) }
+  async put(name: string, body: Buffer) { await this.ask('PUT', name, { body, headers: this.lock }) }
+  async opens(name: string, lock: string | null) { return (await this.ask('GET', name, { headers: lock ? lockOf(Buffer.from(lock, 'hex')) : {}, ok: [400, 403, 404] })).ok }
+  close() {}
   async remove(name: string) { await this.ask('DELETE', name, { ok: [404] }) }
   /** Every file there, by name, with its size. */
   async list(): Promise<Map<string, number>> {
@@ -62,14 +74,20 @@ export async function each<T>(list: T[], at: number, job: (t: T, n: number) => P
   let n = 0, failed = false
   await Promise.all(Array.from({ length: Math.min(at, list.length) }, async () => { while (n < list.length && !failed) { const k = n++; try { await job(list[k], k) } catch (e) { failed = true; throw e } } }))
 }
-/** Sends what's missing, then switches to it, then clears what's left over. Anyone looking sees the old site or the new one, never half of each. */
-export async function release(store: Store, files: Upload[], pointer: { name: string; body: string }, say: (s: string) => void, linger = 15_000) {
-  const there = await store.list(), want = new Set([pointer.name, ...files.map((f) => f.name)]), missing = files.filter((f) => there.get(f.name) !== f.size)
-  let sent = 0
-  await each(missing, 6, async (f) => { await store.put(f.name, await f.bytes()); sent += f.size; say(`Sent ${(sent / 1e6).toFixed(0)} MB`) })
-  await store.put(pointer.name, Buffer.from(pointer.body))
-  const old = [...there.keys()].filter((n) => !want.has(n))
-  // The front door may still be sending the release before this one for a few seconds.
-  if (old.length) { await pause(linger); await each(old, 6, (n) => store.remove(n)) }
-  return { sent: missing.length, bytes: sent, removed: old.length }
+/** Sends what isn't there yet. Nobody can see it until the pointer says so. */
+export async function send(store: Files, files: Upload[], say: (s: string) => void) {
+  const there = await store.list(), missing = files.filter((f) => there.get(f.name) !== f.size), all = missing.reduce((a, f) => a + f.size, 0), start = Date.now()
+  let sent = 0, n = 0
+  await each(missing, 6, async (f) => {
+    await store.put(f.name, await f.bytes())
+    sent += f.size
+    if (++n % 100 === 0 || n === missing.length) say(`Sent ${n} of ${missing.length} files, ${(sent / 1e9).toFixed(2)} of ${(all / 1e9).toFixed(2)} GB, about ${Math.ceil(((Date.now() - start) / 60_000) * (all / sent - 1))} minutes left`)
+  })
+  return { sent: missing.length, bytes: sent }
+}
+/** Takes away what's left over. `ours` keeps it to files this same family sent before. */
+export async function sweep(store: Files, keep: Set<string>, ours?: Set<string>) {
+  const old = [...(await store.list()).keys()].filter((n) => !keep.has(n) && (!ours || ours.has(n)))
+  await each(old, 6, (n) => store.remove(n))
+  return old.length
 }

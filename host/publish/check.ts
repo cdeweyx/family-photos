@@ -1,7 +1,7 @@
 // Looks at the live site from outside, first as a stranger and then as family. Runs after every publish.
-import type { Store } from './store.ts'
+import type { Files } from './store.ts'
 
-export async function check(o: { address: string; password: string; sample: string[]; store?: Store }): Promise<string[]> {
+export async function check(o: { address: string; password: string; sample: string[]; store?: Files }): Promise<string[]> {
   const wrong: string[] = [], kinds = o.sample.map((s) => s.replace(/[0-9a-f]{10}.*/, '…'))
   const ask = (path: string, init: RequestInit = {}) => fetch(`${o.address}/${path}`, { redirect: 'manual', ...init })
   const stranger = async (why: string, headers: Record<string, string> = {}) => {
@@ -28,11 +28,7 @@ export async function check(o: { address: string; password: string; sample: stri
   await form({ out: '1' }, { cookie })
   if (o.store) {
     const [one] = (await o.store.list()).keys()
-    if (one) for (const [why, headers] of [['no file key', {}], ['the wrong file key', (await wrongLock())]] as const) { const r = await o.store.ask('GET', one, { headers, ok: [400, 403] }); if (r.ok) wrong.push(`A stored file opened with ${why}`) }
+    if (one) for (const [why, lock] of [['no file key', null], ['the wrong file key', '07'.repeat(32)]] as const) if (await o.store.opens(one, lock)) wrong.push(`A stored file opened with ${why}`)
   }
   return [...new Set(wrong)]
-}
-async function wrongLock() {
-  const { createHash } = await import('node:crypto'), k = Buffer.alloc(32, 7)
-  return { 'x-amz-server-side-encryption-customer-algorithm': 'AES256', 'x-amz-server-side-encryption-customer-key': k.toString('base64'), 'x-amz-server-side-encryption-customer-key-md5': createHash('md5').update(k).digest('base64') }
 }
