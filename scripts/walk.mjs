@@ -58,11 +58,11 @@ await s((i) => window.space.go(i, 4), film); await wait(1600)
 await reach(/timeline/i); for (let i = 0; i < 5 && (await s(() => window.space.z.to > 0.4)); i++) await key('Escape', 1, 1000)
 check('escape goes back out to every album', await s(() => window.space.open < 0 && window.space.z.to < 0.4))
 let seenPeople = 0
-for (const w of ['place', 'tradition', 'person', 'year']) { const said = w === 'tradition' ? 'occasion' : w; check(`By ${said} can be reached`, await reach(new RegExp(`^By ${said}$`))); await key('Enter', 1, 4200); check(`the books are by ${w}`, await s(() => document.querySelector('.bar [aria-pressed=true]')?.dataset.way) === w && await s(() => window.space.groups.length > 1), (await s(() => window.space.groups.length)) + ' groups'); if (w === 'person') seenPeople = await s(() => window.space.stripMarks.length) }
+for (const w of ['place', 'tradition', 'person', 'year']) { const said = w === 'tradition' ? 'occasion' : w; check(`${said} can be reached`, await reach(new RegExp(`^${said}$`, "i"))); await key('Enter', 1, 4200); check(`the books are by ${w}`, await s(() => document.querySelector('.bar [aria-pressed=true]')?.dataset.way) === w && await s(() => window.space.groups.length > 1), (await s(() => window.space.groups.length)) + ' groups'); if (w === 'person') seenPeople = await s(() => window.space.stripMarks.length) }
 const people = await s(() => window.space.cat.people.filter((p) => p.name && p.faces.length).length)
 check('only people with a name have a book', people === seenPeople, `${seenPeople} books, ${people} people named`)
 await key('/', 1, 2600)
-check('slash goes to the field', /^Look for anything/.test((await at()) ?? ''))
+check('slash goes to the field', /^Look for anything/i.test((await at()) ?? ''))
 await p.keyboard.type('birthday', { delay: 20 }); await wait(700)
 const lit = await s(() => parseInt(document.querySelector('.also .bring')?.textContent?.replace(/\D/g, '') || '0', 10))
 check('typing says how many match', lit > 0, `${lit}`)
@@ -74,7 +74,7 @@ check('and does', await s(() => !document.querySelector('.find.set')) && (await 
 await key('/', 1, 2600); check('a marble can be reached', await reach(/^Birthdays$|^Christmas$/)); await key('Enter', 1, 6000)
 check('and brings its pictures down', await s(() => !!document.querySelector('.find.set')))
 await reach(/^Show everything again$/); await key('Enter', 1, 4500)
-await s(() => window.space.openYear(1)); await wait(1800); await key('/', 1, 3600); check('slash inside an album goes up to the same search', /^Look for anything/.test((await at()) ?? '') && await s(() => window.space.air.to === 1 && window.space.z.to === 0))
+await s(() => window.space.openYear(1)); await wait(1800); await key('/', 1, 3600); check('slash inside an album goes up to the same search', /^Look for anything/i.test((await at()) ?? '') && await s(() => window.space.air.to === 1 && window.space.z.to === 0))
 await p.goBack(); await wait(2600); check("the browser's Back comes down from it", await s(() => window.space.air.to === 0))
 await s(() => window.space.openYear(1)); await wait(1600); await s(() => window.space.go(window.space.centerItem())); await wait(1800)
 await p.goBack(); await wait(1500); check('Back goes from a picture to its album', await s(() => window.space.z.to === 1)); await p.goBack(); await wait(1500); check('then to every album', await s(() => window.space.z.to === 0 && location.hash === ''))

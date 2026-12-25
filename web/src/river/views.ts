@@ -8,10 +8,10 @@ import { signal } from '@preact/signals'
 import { by, live, narrowed, tell, type Way } from './store.ts'
 
 export const WAYS: { id: Way; one: string; all: string }[] = [
-  { id: 'year', one: 'year', all: 'All years' },
-  { id: 'person', one: 'person', all: 'Everyone' },
-  { id: 'place', one: 'place', all: 'All places' },
-  { id: 'tradition', one: 'occasion', all: 'All occasions' },
+  { id: 'year', one: 'Year', all: 'All Years' },
+  { id: 'person', one: 'Person', all: 'Everyone' },
+  { id: 'place', one: 'Place', all: 'All Places' },
+  { id: 'tradition', one: 'Occasion', all: 'All Occasions' },
 ]
 /** What's kept right now, by item id, so a saved change can bind the new catalog the same way. */
 let only: Set<string> | null = null
