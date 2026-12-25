@@ -90,7 +90,8 @@ function Bar({ cat }: { cat: Catalog }) {
   const s = live.space!
 
   useEffect(() => { const t = setTimeout(() => indexOf(cat), 1200); return () => clearTimeout(t) }, [cat])
-  useEffect(() => { const turn = () => setShape(shapeOf()); addEventListener('resize', turn); return () => removeEventListener('resize', turn) }, [])
+  // Under a finger, a window that's only shorter has a keyboard in it, and whoever's up stays up.
+  useEffect(() => { let wide = innerWidth; const turn = () => { if (innerWidth === wide && matchMedia('(pointer: coarse)').matches) return; wide = innerWidth; setShape(shapeOf()) }; addEventListener('resize', turn); return () => removeEventListener('resize', turn) }, [])
   const [going, setGoing] = useState<string | null>(null)
   // The lens sits on the word that's true. While everything's in the air and you're looking for something, none of them is.
   useLayoutEffect(() => { s.glass.chosen = asking && !going ? null : main.current?.querySelector<HTMLElement>('[aria-pressed=true]') ?? null; s.wake() })

@@ -321,7 +321,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 .small .sign-out { position: fixed; left: 50%; bottom: 12px; translate: -50% 0; margin: 0; }
 .small .sign-out button { height: 48px; margin: 0; padding: 0 18px; border-radius: 99px; background: rgb(238 243 246 / 0.92); color: var(--navy); }
 /* Around a picture and in Play, what's already on a plain wall needs nothing under it. */
-.small:not(.full) :is(.turn, .save, .player), .small :is(.pic, .show-keys) { background: none; box-shadow: none; backdrop-filter: none; }
+.small:not(.full, .inside) :is(.turn, .save, .player), .small :is(.pic, .show-keys) { background: none; box-shadow: none; backdrop-filter: none; }
 .small :is(.turn, .pic, .show-keys) svg { width: 24px; height: 24px; }
 @media (max-width: 559px), (max-width: 699px) and (min-height: 500px) {
   .small.home.sought :is(.headline, .spine) { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
