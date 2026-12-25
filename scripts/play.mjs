@@ -54,6 +54,22 @@ await p.keyboard.press(' '); check('space goes on', !(await now()).paused)
 await until(() => true, 1); await p.mouse.move(5, 5); await s(() => document.activeElement?.blur()); await wait(4600)
 check('the controls leave by themselves', await s(() => !document.querySelector('.show').classList.contains('near')))
 
+// Things that once went wrong.
+check('the room behind is out of reach', await s(() => document.querySelector('.stage').inert && document.querySelector('.top').inert))
+{ const z = await s(() => window.space.z.to); await p.keyboard.press('Enter'); check('Enter does nothing to it', (await s(() => window.space.z.to)) === z) }
+await p.keyboard.press('m'); check('sound on reaches the films that are only waiting', await s(() => [...window.space.reel.shots.values()].every((h) => !h.el || !h.el.muted))); await p.keyboard.press('m')
+{ // Held in the second a film is sliding away, it stays held.
+  const f = await s(() => { const r = window.space.reel, k = r.albums.findIndex((a) => a.stops.length > 2 && window.space.items[a.stops[0]].k === 's'); r.to(k); return k }); await settled(f, 0); await wait(600)
+  await p.keyboard.press('ArrowRight'); await wait(120); await p.keyboard.press(' '); await wait(60); await p.keyboard.press('ArrowLeft'); await wait(1800)
+  check('a film that was sliding away stays held', await s(() => { const r = window.space.reel; return r.paused && (!r.video || r.video.paused) })); await p.keyboard.press(' ')
+  check('and goes on when it should', await until((r) => r && !r.paused && r.k === f)) ; await wait(500)
+  check('a film that is up is running', await s(() => { const r = window.space.reel; return !r.film || !r.video.paused }))
+  // Back to an album that's only just shutting.
+  await s(() => { const r = window.space.reel, h = [...r.shots.values()].find((x) => x.i === r.item); h.ran = 99; r.to(r.k + 1) }); await wait(150); await p.keyboard.press('ArrowUp'); await wait(3000)
+  check('back to one that was shutting, and it stays', (await now()).k === f && (await now()).want === f)
+  await s(() => window.space.reel.to(2)); await settled(2, 0)
+}
+
 // The end of an album.
 const { last } = await now()
 await s((n) => { const r = window.space.reel; r.n = n - 1; r.p.set(n - 1); r.step(1) }, last); check('the last picture', await settled(2, last))

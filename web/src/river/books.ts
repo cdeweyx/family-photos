@@ -173,6 +173,8 @@ export interface Standing {
   lit?: number
   /** Its pages lie still while it opens and stay there, for a picture that's coming up off them. */
   still?: boolean
+  /** How much of a shadow it has where it stands. None in the dark, with nothing to stand on. */
+  foot?: number
 }
 
 /** What's stamped on a cover, and where: shares of the cover's width, from its top left. For a shut one, `y` is from the bottom. A small cover needs half the detail, and only fills a quarter of its layer. */
@@ -332,7 +334,7 @@ export class Books {
     if (ledge > 0.01) this.quad([-400, floor, -90, view[0] + 400, floor, -90, -400, floor, 1100, view[0] + 400, floor, 1100], U, 6, 0, 1, [0.968, 0.98, 0.988, ledge])
     seen.sort((a, b) => Number(a.opening) - Number(b.opening) || Math.abs(b.x + b.w / 2 - view[0] / 2) - Math.abs(a.x + a.w / 2 - view[0] / 2))
     const solid = seen.filter((s) => s.u < 0.95)
-    for (const s of solid) this.shadows(s)
+    for (const s of solid) if (s.foot !== 0) this.shadows(s)
     this.under = this.n
     const from = this.made
     let late = false
@@ -452,7 +454,7 @@ export class Books {
 
   /** Where it stands, and what it throws on the ledge and the wall. */
   private shadows(s: Standing) {
-    const { P, l, r, f, b, y0, y1 } = frame(s), { u, w, h, rise } = s, a = (1 - s.gone) * s.on, down = (RAISE - 1) * rise, off = 1 - clamp(u / 0.6, 0, 1)
+    const { P, l, r, f, b, y0, y1 } = frame(s), { u, w, h, rise } = s, a = (1 - s.gone) * s.on * (s.foot ?? 1), down = (RAISE - 1) * rise, off = 1 - clamp(u / 0.6, 0, 1)
     if (off > 0) {
       this.quad([...P(l - w * 0.22, y1 - w * 0.2 + down, b - 6), ...P(r + w * 0.3, y1 - w * 0.2 + down, b - 6), ...P(l - w * 0.22, y1 + w * 0.17 + down, f), ...P(r + w * 0.3, y1 + w * 0.17 + down, f)], U, 2, 0, 1, [0.05, 0.1, 0.17, 0.5 * a * off * (1 - 0.35 * rise)])
       // Right where it touches, a thin dark line.

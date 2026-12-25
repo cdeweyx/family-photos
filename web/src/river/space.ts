@@ -194,9 +194,11 @@ export class Space {
   /** The picture everything moves around. */
   get pinned() { return this.pin.i }
   /** Hands over the open film, picture and sound, still running. */
-  lend(): Lent | null {
+  lend(i: number): Lent | null {
     const { video: el, sound, videoTex: tex } = this
-    if (!el || !sound || el.error) return null
+    // Another one was open. It stops here, since nothing else will be looking after it.
+    if (el && this.videoFor !== i) this.stopVideo()
+    if (!el || !sound || el.error || !this.video) return null
     el.onpause = el.onplay = el.onerror = null
     this.video = this.sound = this.videoTex = null
     this.videoFor = -1

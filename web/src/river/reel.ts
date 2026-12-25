@@ -46,7 +46,8 @@ class Shot {
   private job = 0
   /** Calls off a large one that's on its way to the graphics card. */
   private stop: (() => void) | null = null
-  private on = false
+  /** Its turn: running, or held right there. */
+  on = false
   /** Seconds a film keeps moving after its turn, while it slides away. */
   private tail = 0
   broken = false
@@ -118,7 +119,7 @@ class Shot {
     if (el && !this.broken) {
       const t = el.currentTime - this.from
       // A film that hasn't started counts slowly, so a tape that won't play never stops the show.
-      this.ran = el.readyState >= 2 && !el.paused ? Math.max(t, 0) : this.ran + dt * 0.5
+      this.ran = el.readyState >= 3 && !el.paused ? Math.max(t, 0) : this.ran + dt * 0.5
       if (this.ran > this.long - 0.8 && this.sound && this.sound.target > 0) void this.sound.to(0, 700)
       return this.ran >= this.long || el.ended || el.currentTime > it.b! - 0.08
     }
@@ -198,7 +199,7 @@ export class Reel {
     this.out.to = 1
     const i = albums[k].stops[n]
     if (from === 'ledge') { this.home = s.reduced ? -1 : k; this.beat = 0.2 }
-    else { this.page = i; this.slow = false; this.bound.set(0); const it = s.lend(); if (it && s.items[i].k === 's') this.lent = { i, it } }
+    else { this.page = i; this.slow = false; this.bound.set(0); const it = s.lend(i); if (it) this.lent = { i, it } }
     this.shot(i)
     s.wake()
   }
@@ -248,8 +249,13 @@ export class Reel {
   to(k: number, auto = false, end = false) {
     if (this.leaving) return
     k = clamp(k, 0, this.albums.length - 1)
-    if (k === this.want) { if (k === this.k && this.n) { this.p.response = 0.7; this.step(-this.n) } return }
+    if (k === this.want) {
+      if (k === this.k && this.n) { this.p.response = 0.7; this.step(-this.n) } else if (k === this.k) this.shots.get(this.item)?.again()
+      return
+    }
     this.want = k
+    // Back to the one that was only just shutting: its picture has its turn over again.
+    if (k === this.k) this.shots.get(this.item)?.again()
     this.entry = end ? this.albums[k].stops.length - 1 : 0
     // Already on its way to one, it hurries.
     this.open.response = auto ? 1.6 : this.open.x > 0.9 ? 1.05 : 0.6
@@ -262,13 +268,20 @@ export class Reel {
   }
   private slow = true
   pause(on = !this.paused) {
+    if (this.leaving) return
     this.paused = on
     this.shots.get(this.item)?.hold(on)
     this.onChange()
     this.s.wake()
   }
   give(on: boolean) { this.room.to = on ? 1 : 0; this.s.wake() }
-  mute(on: boolean) { for (const h of this.shots.values()) if (h.el && h.sound) { if (on) void h.sound.to(0, 120); else { h.el.muted = false; if (h.i === this.item && !this.paused) void h.sound.to(1, 250) } } }
+  mute(on: boolean) {
+    for (const h of this.shots.values()) if (h.el) {
+      if (on) void h.sound?.to(0, 120)
+      // The ones that haven't had their turn were loaded silent too.
+      else { h.el.muted = false; if (h.on && !this.paused) void h.sound?.to(1, 250) }
+    }
+  }
   /** Under a finger: the picture follows it, and goes on or back when it's let go. */
   drag(dx: number) {
     if (this.want !== this.k || this.open.to < 1 || this.s.reduced) return
@@ -360,7 +373,9 @@ export class Reel {
     }
     if (!this.leaving) this.stock()
     const up = !this.leaving && this.want === this.k && open.x > 0.9 && Math.abs(p.x - this.n) < 0.12
-    for (const [i, h] of this.shots) h.turn(up && i === this.item && !this.paused || (this.paused && i === this.item && !!h.el && !h.el.paused), dt)
+    // One that was already running, on the page it came from or held by hand, stays as it is.
+    const kept = !this.leaving && this.want === this.k && (this.paused || this.page === this.item)
+    for (const [i, h] of this.shots) h.turn(i === this.item && ((up && !this.paused) || (kept && h.on)), dt)
     const h = this.shots.get(this.item)
     if (up && h && !this.paused) {
       moving = true
@@ -391,7 +406,7 @@ export class Reel {
     this.at.to = this.k
     if (this.back) { if (out.x < 0.004 && open.x < 0.004) this.onDone(); return }
     // Not all the way in yet: the room's still there, and so is this album's place in it.
-    if (this.out.to === 1 && out.x < 0.985 && (this.from === 'page' ? this.page >= 0 : this.home === this.k || s.reduced)) this.back = true
+    if (this.out.to === 1 && out.x < 0.985 && (this.from === 'page' ? this.page === this.item : this.home === this.k || s.reduced)) this.back = true
     else {
       if (out.x < 0.985) return
       if (this.from === 'ledge') { open.to = 0; if (open.x > 0.4) return; s.stand(a.band, 0); this.home = s.reduced ? -1 : this.k }
@@ -436,7 +451,7 @@ export class Reel {
     const f = w / box.w, far = Math.abs(k - this.at.x)
     // The others are only there while it's shut, and never as far out as the arrows.
     const gone = mine ? Math.max(smooth(0.82, 0.97, o), 1 - this.bound.x) : Math.max(smooth(1.06, 1.4, far), smooth(SHUT, 0.4, this.open.x), 1 - smooth(0.84, 1, this.out.x))
-    return { box: { ...box, thick: (box.thick ?? 14) * f }, inside: s.layouts[1].boxes![this.albums[k].band], on: 1, still: true, u, x, w, top, h, rise, gone, opening: mine && u > 0, lit, yaw: tilt(rise) * (1 - turn), turn, cx: x + w / 2 + w * turn, f }
+    return { box: { ...box, thick: (box.thick ?? 14) * f }, inside: s.layouts[1].boxes![this.albums[k].band], on: 1, still: true, foot: k === this.home ? 1 - smooth(0, 0.35, this.out.x) : 0, u, x, w, top, h, rise, gone, opening: mine && u > 0, lit, yaw: tilt(rise) * (1 - turn), turn, cx: x + w / 2 + w * turn, f }
   }
   /** The print in the window of a cover, wherever the cover is. Null once it's facing away. */
   private pane(k: number, b = this.standing(k)): Place | null {

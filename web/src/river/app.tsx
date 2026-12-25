@@ -35,7 +35,7 @@ export function App() {
     let space: Space
     try { space = new Space(canvas.current!, cat, { small, reduced: reduced.matches }) } catch { return void (failed.value = true) }
     // The graphics card was taken away (a long sleep, another app). Coming back, the page opens again on the same picture.
-    canvas.current!.addEventListener('webglcontextlost', (e) => { e.preventDefault(); space.lost = true })
+    canvas.current!.addEventListener('webglcontextlost', (e) => { e.preventDefault(); end(); space.lost = true })
     canvas.current!.addEventListener('webglcontextrestored', () => location.reload())
     live.space = space
     space.head = 22
@@ -141,11 +141,11 @@ export function App() {
   if (failed.value) return <p class="broken">This browser can't draw the pictures. Try the latest Safari or Chrome.</p>
   return (
     <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full'].filter(Boolean).join(' ')}>
-      <div class="stage" ref={stage} role="application" tabIndex={0} aria-label="The timeline. Arrow keys move through time, up and down move closer and farther, Escape goes back out.">
+      <div class="stage" ref={stage} inert={!!show.value} role="application" tabIndex={0} aria-label="The timeline. Arrow keys move through time, up and down move closer and farther, Escape goes back out.">
         <canvas ref={canvas} style={{ visibility: 'hidden' }} />
         <div class="labels" ref={labels} aria-hidden="true" />
       </div>
-      <div class="top">
+      <div class="top" inert={!!show.value}>
         <Name onClick={() => goHome(cat)} />
         <WayBack />
       </div>
@@ -215,7 +215,7 @@ function keys(e: KeyboardEvent): boolean {
     else if (e.key === 'm') toggleMute()
     else if (e.key === 'p' || e.key === 'Escape') leave()
     // Everything behind it is out of reach until it's over.
-    else return e.key !== 'Tab' && e.key !== 'Enter'
+    else return e.key !== 'Tab' && !(e.key === 'Enter' && (e.target as Element).closest?.('.show button'))
     return true
   }
   if (e.key === 'p') { play(); return true }
