@@ -380,8 +380,8 @@ export class Gpu {
     gl.bindTexture(gl.TEXTURE_2D, now.tex)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1)
   }
-  /** One big picture, with mips so it stays clean while it shrinks. It goes over a strip at a time, and `done` has it once it's whole. */
-  picture(src: Pixels, done: (s: Solo) => void) {
+  /** One big picture, with mips so it stays clean while it shrinks. It goes over a strip at a time, and `done` has it once it's whole. Call what it gives back to stop halfway. */
+  picture(src: Pixels, done: (s: Solo) => void): () => void {
     const { gl } = this, { width: w, height: h } = src
     const tex = gl.createTexture()!
     gl.activeTexture(gl.TEXTURE0)
@@ -390,7 +390,9 @@ export class Gpu {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    this.filling.push({ src, row: 0, solo: { tex, w, h }, done })
+    const f = { src, row: 0, solo: { tex, w, h }, done }
+    this.filling.push(f)
+    return () => { const at = this.filling.indexOf(f); if (at >= 0) { this.filling.splice(at, 1); gl.deleteTexture(tex) } }
   }
   private filling: { src: Pixels; row: number; solo: Solo; done: (s: Solo) => void }[] = []
   /** The next strips of whichever big pictures are on their way. True while there's more to come. */

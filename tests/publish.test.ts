@@ -1,0 +1,235 @@
+// What goes up, checked against a made-up family that has one hidden picture and everything a real picture might carry.
+import { execFileSync } from 'node:child_process'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import sharp from 'sharp'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { Catalog } from '../web/src/core/types.ts'
+import { bare, parts } from '../host/publish/jpeg.ts'
+import { madeUp } from '../host/publish/madeup.ts'
+import { make, type Places, type Site } from '../host/publish/make.ts'
+import { search } from '../host/publish/search.ts'
+import { Store } from '../host/publish/store.ts'
+import { audit, reaches, readEdits, tellsAge, trim } from '../host/publish/trim.ts'
+
+const root = mkdtempSync(join(tmpdir(), 'made-up-')), dist = join(root, 'dist')
+let p: Places, site: Site, cat: Catalog, before = '', secret = ''
+const snapshot = (dir: string) => readdirSync(dir, { recursive: true }).map((f) => { const s = statSync(join(dir, String(f))); return `${f} ${s.size} ${s.mtimeMs}` }).sort().join('\n')
+const file = async (address: string) => (await site.files.find((f) => f.address === address)!.bytes())
+beforeAll(async () => {
+  p = await madeUp(join(root, 'family'), { each: 3, films: 1 })
+  cpSync(join(import.meta.dirname, '../web/public'), dist, { recursive: true }); writeFileSync(join(dist, 'index.html'), '<div id="app"></div>')
+  secret = (JSON.parse(readFileSync(join(p.library, 'edits.jsonl'), 'utf8').split('\n').find((l) => l.includes('"hide"'))!) as { item: string }).item
+  before = snapshot(p.library) + snapshot(p.originals)
+  site = await make(p, { dist })
+  cat = JSON.parse(String(await file('lib/catalog.json')))
+}, 120_000)
+afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+describe('what goes up', () => {
+  it('leaves the library and the originals exactly as they were', () => expect(snapshot(p.library) + snapshot(p.originals)).toBe(before))
+  it('has no trace of the hidden picture', async () => {
+    for (const f of site.files) {
+      expect(f.what + f.address).not.toContain(secret)
+      const b = await f.bytes()
+      expect(b.includes(secret), f.address).toBe(false)
+      expect(b.includes('Secret'), f.address).toBe(false)
+    }
+    // It was the only magenta one, so any of it left on the sheet would show.
+    const { data, info } = await sharp(await file('lib/media/micro-0.jpg')).raw().toBuffer({ resolveWithObject: true })
+    let magenta = 0
+    for (let i = 0; i < data.length; i += info.channels) if (data[i] > 200 && data[i + 1] < 70 && data[i + 2] > 200) magenta++
+    // The made-up films have a magenta bar in them, 64 by 64 and a sixth of the width. A whole picture of it would be 4,096.
+    expect(magenta).toBeLessThan(cat.items.filter((i) => i.k === 's').length * 900)
+    const own = await sharp(join(p.library, 'media/s', `${secret}.jpg`)).stats()
+    expect(own.channels[0].mean).toBeGreaterThan(200)
+  })
+  it("keeps the sheet's cells in step with the list", async () => {
+    const page = sharp(await file('lib/media/micro-0.jpg'))
+    for (const n of [0, 5, cat.items.length - 1]) {
+      const at = await page.clone().extract({ left: (n % 32) * 64, top: Math.floor(n / 32) * 64, width: 64, height: 64 }).resize(1, 1).raw().toBuffer(), it = cat.items[n]
+      const own = await sharp(await file(`lib/media/${it.r ? 'r/' : ''}s/${it.id}.jpg?z=${it.z}`)).resize(64, 64, { fit: 'fill' }).resize(1, 1).raw().toBuffer()
+      for (let c = 0; c < 3; c++) expect(Math.abs(at[c] - own[c])).toBeLessThan(8)
+    }
+  })
+  it('takes the place, the camera and the comments out of every picture', async () => {
+    const original = await sharp(join(p.originals, 'Album (1)/made up 0.jpg')).metadata()
+    expect(original.exif!.includes('Made-up Camera')).toBe(true)
+    for (const f of site.files.filter((f) => /\.jpg|original\/p/.test(f.address))) {
+      const b = await f.bytes(), m = await sharp(b).metadata()
+      expect([m.exif, m.xmp, m.iptc, m.comments], f.address).toEqual([undefined, undefined, undefined, undefined])
+      expect(/made-up secret|Made-up Camera|Juniper/i.test(b.toString('latin1')), f.address).toBe(false)
+      expect(Math.max(m.width, m.height)).toBeLessThanOrEqual(2880)
+    }
+  })
+  it('lists every picture at the size of the file it serves, in exactly the shape it had', async () => {
+    const raw = new Map((JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog).items.map((i) => [i.id, i])), changed = { plain: 0, restored: 0 }
+    for (const i of cat.items.filter((i) => i.k === 'p')) {
+      const m = await sharp(await file(i.r ? `lib/media/r/l/${i.id}.jpg?z=${i.z}` : `original/${i.id}?z=${i.z}`)).metadata(), own = raw.get(i.id)!
+      expect(Math.max(i.w, i.h)).toBe(Math.max(m.width, m.height))
+      expect(Math.abs(Math.min(i.w, i.h) - Math.min(m.width, m.height))).toBeLessThan(1)
+      expect(i.w / i.h).toBeCloseTo(own.w / own.h, 10)
+      if (own.w > i.w) changed[i.r ? 'restored' : 'plain']++
+    }
+    expect(changed.plain).toBeGreaterThan(0)
+    expect(changed.restored).toBeGreaterThan(0)
+  })
+  it('sends a film of one scene, with a clock that starts at nothing and nothing written in it', async () => {
+    const it_ = cat.items.find((i) => i.k === 's')!, b = await file(`original/${it_.id}?z=${it_.z}`), f = join(root, 'film.mp4')
+    writeFileSync(f, b)
+    const about = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_format', '-show_streams', '-of', 'json', f], { encoding: 'utf8' }))
+    expect(it_.a).toBe(0)
+    expect(it_.b!).toBeLessThan(Number(about.format.duration))
+    expect(it_.pt).toBeCloseTo(3, 1)
+    expect(about.streams.map((s: { codec_name: string }) => s.codec_name)).toEqual(['h264', 'aac'])
+    expect(about.streams[0].pix_fmt).toBe('yuv420p')
+    expect(JSON.stringify(about)).not.toMatch(/secret|122\.5|creation_time/)
+    // The index comes before the picture, so it starts before the whole of it has come.
+    expect(b.indexOf('moov')).toBeLessThan(b.indexOf('mdat'))
+    expect(String(await file(`lib/said/${it_.id}.json?z=${it_.z}`))).toBe('[[1,3,"Look at the pond, everybody."],[8.5,9.5,"Wave to the camera!"]]')
+  })
+  it('says nobody\'s age or birthday, no folder names, no guesses and no reasons', () => {
+    const s = JSON.stringify(cat)
+    for (const no of ['4th', 'four years', '1990-05-19', '1986-05-19', 'secret folder', 'Album (1)', 'A made-up reason', 'A stranger', 'made-up guess', '1970-01', '"born', '"run"', '"group"', '"scan"']) expect(s, no).not.toContain(no)
+    const m = cat.moments.find((m) => /Birthday/.test(m.title ?? ''))!
+    expect(m.title).toBe("Juniper's Birthday")
+    expect(cat.items.slice(m.from, m.to).every((i) => i.d === '1990')).toBe(true)
+    expect(cat.moments.every((m) => /^m\d+$/.test(m.id))).toBe(true)
+  })
+  it('cuts the date to the year when the words told an age without saying birthday', () => {
+    const raw = JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog, edits = [{ type: 'hide' as const, item: secret, hidden: true }], m = raw.moments[0], [a, b] = raw.items.slice(m.from, m.to)
+    const run = (change: () => void) => { a.cap = b.cap = 'A lawn.'; m.title = 'A Picnic'; change(); const t = trim(raw, edits, () => []).cat; return [a, b].map((x) => t.items.find((i) => i.id === x.id)!.d.length) }
+    expect(run(() => {})).toEqual([10, 10])
+    expect(run(() => { a.cap = 'He is four years old here.' })).toEqual([4, 10])
+    expect(run(() => { a.cap = 'Otis turns five.' })).toEqual([4, 4])
+    expect(run(() => { m.title = 'Just Born' })).toEqual([4, 4])
+    a.cap = 'He is four years old here.'
+    expect(audit(JSON.stringify({ items: [{ id: a.id, d: '1971-06-12' }] }), raw, [])).toHaveLength(1)
+    expect(audit(JSON.stringify({ items: [{ id: a.id, d: '1971' }] }), raw, [])).toHaveLength(0)
+  })
+  it("keeps an age out of a book's name, and a moment's place at home", () => {
+    const raw = JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog
+    raw.places![0].label = 'Otis turns five at the lake'; raw.places![0].sub = 'He is 5 years old'; raw.traditions![0].label = 'The 70th Birthday'
+    const t = trim(raw, [{ type: 'hide', item: secret, hidden: true }], () => []).cat
+    expect(t.places!.map((l) => l.label)).toEqual(['Fernhill, Oregon'])
+    expect(t.traditions![0].label).toBe('The Birthday')
+    expect(JSON.stringify(t)).not.toMatch(/"place"|"sub"|Otis turns/)
+    for (const x of [{ label: 'He turns 5' }, { key: 'turns-5' }]) expect(audit(JSON.stringify({ places: [x] }), raw, []), JSON.stringify(x)).toHaveLength(1)
+  })
+  it('knows the many ways to say an age', () => {
+    for (const s of ['a 53-day-old', 'He is 53 days old.', "I'm three", 'I am almost four!', 'She is four.', "He's two now", 'two and a half years old', 'at age 7', 'turning six', 'Born in May', 'turning fifteen', "I'm nearly fourteen", "He's seventeen, you know", 'Otis is almost five', 'She was nineteen.']) expect(tellsAge(s), s).toBe(true)
+    for (const s of ["I'm one of them", 'Two dogs on a lawn', 'The old barn', "He's one of the best", 'Three days at the lake', "I'm ten feet up", 'It is almost two o\'clock', "She's seven feet away", 'She is up on the hill']) expect(tellsAge(s), s).toBe(false)
+  })
+  it('knows an address, a phone number, an email address and a number off a card', () => {
+    for (const s of ['12 Elm Street', 'We are at 1408 North Maple Dr.', 'Fourteen Maple Drive', 'We live at 12 now', 'PO Box 9', 'Call 555-0142', '(212) 555-0142', '212 555 0142', 'five five five, oh one four two', '078-05-1120', '4111 1111 1111 1111', 'otis@example.com', 'otis at example dot com', 'The account number is 88']) expect(reaches(s), s).toBe(true)
+    for (const s of ['Two people by the road', 'One, two, three, four', 'It cost $1,234,567.00', 'The summer of 1986', '1986-1987', 'Going to get your phone number', 'Drive down the street', '10, 20, 30', 'Three Otters Playing']) expect(reaches(s), s).toBe(false)
+    const raw = JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog, film = raw.items.find((i) => i.k === 's')!, at = film.a!
+    raw.items[0].cap = 'A porch. The house at 12 Elm Street. Green hills.'
+    const t = trim(raw, [{ type: 'hide', item: secret, hidden: true }], (id) => (id === film.id ? [[at, at + 1, 'Hello.'], [at + 1, at + 2, 'Call five five five'], [at + 2, at + 3, 'oh one four two.'], [at + 3, at + 4, 'Goodbye.']] : []))
+    expect(t.cat.items.find((i) => i.id === raw.items[0].id)!.cap).toBe('A porch. Green hills.')
+    expect(t.lines.get(film.id)!.map((l) => l[2])).toEqual(['Hello.', 'Goodbye.'])
+    expect(audit(JSON.stringify({ items: [{ cap: 'Call 555-0142' }] }), raw, [])).toHaveLength(1)
+  })
+  it('names files so the program can find each one, and changes the name when the file changes', () => {
+    expect(new Set(site.files.map((f) => f.what)).size).toBe(site.files.length)
+    expect(cat.items.every((i) => /^[0-9a-f]{12}$/.test(i.z!))).toBe(true)
+  })
+  it('makes nothing twice, and the same thing comes out the same', async () => {
+    const t = Date.now(), again = await make(p, { dist })
+    expect(again.release).toBe(site.release)
+    expect(again.files.map((f) => f.what)).toEqual(site.files.map((f) => f.what))
+    expect(again.films.todo).toBe(0)
+    expect(Date.now() - t).toBeLessThan(15_000)
+  }, 30_000)
+  it("doesn't make anything on a dry run", async () => {
+    const out = join(root, 'dry'); cpSync(join(p.out), out, { recursive: true, filter: () => false }); execFileSync('mkdir', ['-p', out])
+    const s = await make({ ...p, out }, { dist, dry: true })
+    expect(s.files.filter((f) => f.guess).length).toBeGreaterThan(5)
+    // A name made from a guess would change later, so nothing of that picture goes ahead of the rest.
+    const early = new Set(s.files.filter((f) => f.guess).map((f) => f.address.split('?z=')[1]))
+    expect(s.files.filter((f) => f.address.includes('?z=')).every((f) => !!f.early === early.has(f.address.split('?z=')[1]))).toBe(true)
+    expect(readdirSync(out)).toEqual([])
+  }, 30_000)
+})
+
+describe('search', () => {
+  const lib = join(root, 'searched'), read = (f: string) => readFileSync(join(lib, 'search', f))
+  /** Two rows a film, one a picture. Every number in a row is that picture's place in the library, so it's plain whose they are. */
+  const pack = (ids: string[], change: (p: { items: string[]; rows: number[]; times: (number | null)[]; [k: string]: unknown }) => void = () => {}) => {
+    const raw = new Map((JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog).items.map((i, n) => [i.id, { ...i, n }])), rows = ids.flatMap((id, i) => (raw.get(id)?.k === 's' ? [i, i] : [i]))
+    const s = { shape: { dim: 4, heads: 1, layers: 1, long: 16, letters: 8, space: 4, parts: { word: { at: 0, n: 8, bits: 4 }, '0.n1.w': { at: 4, n: 1 } }, note: 'made-up' }, scale: 0.01, items: ids, rows, times: rows.map((r, n) => { const it = raw.get(ids[r]); return it?.k === 's' ? (rows[n - 1] === r ? 6 : 2) : null }), usual: ids.map((_, i) => i / 100), path: '/Users/made-up' }
+    change(s)
+    rmSync(join(lib, 'search'), { recursive: true, force: true }); mkdirSync(join(lib, 'search'), { recursive: true })
+    writeFileSync(join(lib, 'search/search.json'), JSON.stringify(s)); writeFileSync(join(lib, 'search/pictures.bin'), Buffer.concat(rows.map((r) => Buffer.alloc(4, raw.get(ids[r])?.n ?? 0))))
+    writeFileSync(join(lib, 'search/words.txt'), 'lake\nkite'); writeFileSync(join(lib, 'search/words.bin'), Buffer.alloc(8, 1))
+    return raw
+  }
+  const all = () => (JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog).items.map((i) => i.id)
+  beforeAll(() => cpSync(p.library, lib, { recursive: true }))
+  it('goes without when there are no files yet', () => { expect(site.files.some((f) => f.address.includes('search'))).toBe(false); expect(search(p.library, new Set(), [], new Map())).toEqual([]) })
+  it("drops what's hidden from the list and from the numbers, and leaves a film's seconds as they are", async () => {
+    // The hidden one is packed on purpose, as if someone hid it afterwards.
+    const raw = pack(all().reverse()), s = await make({ ...p, library: lib }, { dist }), get = async (f: string) => s.files.find((x) => x.address === `lib/search/${f}`)!.bytes()
+    expect(String(read('search.json'))).toContain(secret)
+    for (const f of s.files) expect((await f.bytes()).includes(secret), f.address).toBe(false)
+    const up = JSON.parse(String(await get('search.json'))) as { items: string[]; rows: number[]; times: (number | null)[]; usual: number[] }, dots = await get('pictures.bin'), list = JSON.parse(String(await s.files.find((f) => f.address === 'lib/catalog.json')!.bytes())) as Catalog
+    expect([...up.items].sort()).toEqual(list.items.map((i) => i.id).sort())
+    expect(Object.keys(up).sort()).toEqual(['items', 'rows', 'scale', 'shape', 'times', 'usual'])
+    expect(JSON.stringify(up)).not.toContain('made-up')
+    expect(dots.length).toBe(up.rows.length * 4)
+    up.rows.forEach((r, n) => { const it = raw.get(up.items[r])!; expect(dots[n * 4]).toBe(it.n); if (it.k === 's') expect([2, 6]).toContain(up.times[n]); else expect(up.times[n]).toBeNull() })
+    up.items.forEach((id, i) => expect(up.usual[i]).toBe(all().reverse().indexOf(id) / 100))
+    expect(dots.includes(raw.get(secret)!.n)).toBe(false)
+    expect((await get('words.txt')).toString()).toBe('lake\nkite')
+  }, 60_000)
+  it('stops when they no longer fit the library', async () => {
+    const go = () => make({ ...p, library: lib }, { dist, dry: true }), ids = all()
+    pack(ids.filter((i) => i !== cat.items[3].id)); await expect(go()).rejects.toThrow(/1 shown pictures or films aren't in them/)
+    pack([...ids, 'pffffffffff']); await expect(go()).rejects.toThrow(/no longer has/)
+    pack(ids, (s) => { s.times = s.times.map((t) => t && t + 900) }); await expect(go()).rejects.toThrow(/isn't inside the film/)
+    pack(ids, (s) => { (s.shape as { parts: object }).parts = { word: { at: 0, n: 4, byte: 1 } } }); await expect(go()).rejects.toThrow(/isn't in the form/)
+    pack(ids, (s) => { s.rows.pop() }); await expect(go()).rejects.toThrow(/don't match each other/)
+    pack(ids); rmSync(join(lib, 'search/words.bin')); await expect(go()).rejects.toThrow(/some of the four are missing/)
+  }, 60_000)
+})
+
+describe('when something is off, nothing goes up', () => {
+  it('a line of edits that can\'t be read', () => {
+    expect(() => readEdits('{"type":"hide","item":"p0123456789","hidden":true}\n{"type":"hide","item":')).toThrow(/Line 2/)
+    expect(() => readEdits('{"type":"conceal","item":"p0123456789"}')).toThrow(/Line 1/)
+  })
+  it('no edits at all', async () => {
+    const library = join(root, 'without'); cpSync(p.library, library, { recursive: true }); rmSync(join(library, 'edits.jsonl'))
+    await expect(make({ ...p, library }, { dist })).rejects.toThrow(/edits.jsonl is missing/)
+  })
+  it('a folder inside the library', async () => {
+    await expect(make({ ...p, out: join(p.library, 'media') }, { dist })).rejects.toThrow(/can't be inside/)
+    await expect(make({ ...p, out: root }, { dist })).rejects.toThrow(/around them/)
+  })
+  it('a film that runs into a hidden one, or a hidden picture nobody can find', () => {
+    const raw = JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog, film = raw.items.find((i) => i.k === 's')!, over = { ...film, id: film.id.slice(0, -5) + '00020', a: film.a! + 5 }
+    raw.items.push(over); raw.moments.at(-1)!.to++
+    expect(() => trim(raw, [{ type: 'hide', item: over.id, hidden: true }], () => [])).toThrow(/runs into a hidden/)
+    expect(() => trim(raw, [{ type: 'hide', item: 'pffffffffff', hidden: true }], () => [])).toThrow(/isn't in the catalog/)
+  })
+  it('anything private left in the list', () => {
+    const raw = JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog
+    const wrong = (x: object) => audit(JSON.stringify({ items: [x] }), raw, [secret]).length
+    expect(wrong({ name: 'A Picnic' })).toBe(0)
+    for (const x of [{ id: secret }, { born: '1980' }, { src: 'Album/1.jpg' }, { cap: 'He turns 5.' }, { ev: ['why'] }, { name: 'A stranger by the gate' }]) expect(wrong(x), JSON.stringify(x)).toBeGreaterThan(0)
+  })
+  it('storage that isn\'t on this Mac, without a lock', () => expect(() => new Store({ endpoint: 'https://example.com', bucket: 'b', id: 'i', secret: 's' }, null)).toThrow(/locked/))
+})
+
+describe('a bare picture', () => {
+  it('keeps the picture, dot for dot, and the colors it was made for', async () => {
+    const b = await sharp({ create: { width: 64, height: 40, channels: 3, background: '#3a7' } }).withIccProfile('p3').withExif({ IFD0: { Make: 'x' } }).jpeg({ progressive: true }).toBuffer()
+    const out = bare(Buffer.concat([b, Buffer.from('a video some phones stick on the end')]))
+    expect(out.includes('stick')).toBe(false)
+    expect(parts(out)).toContain(0xe2)
+    expect(parts(out)).not.toContain(0xe1)
+    expect(await sharp(out).raw().toBuffer()).toEqual(await sharp(b).raw().toBuffer())
+    expect(() => bare(Buffer.from('not one'))).toThrow()
+  })
+})

@@ -1,6 +1,6 @@
 # Family Photos
 
-A private way to wander through decades of family photos and home videos. It runs only on this Mac.
+A private way to wander through decades of family photos and home videos. It runs on this Mac, and a copy for the family can go online behind a password.
 
 ```sh
 ./start          # start it and open it: http://127.0.0.1:1969
@@ -20,11 +20,11 @@ Only code lives here. The originals stay in their own folder and are never chang
 - **Scroll or drag** to move along. **Pinch, or hold Command and scroll,** to go closer.
 - **By year, person, place or occasion** puts the same pictures in different albums.
 - **Look for Anything** sends every picture up into the air. Type, or choose someone, somewhere or something, and only those come down.
-- **Play** runs through the years by itself, from the first one on.
+- **Play** opens an album and goes through it by itself, then the next one. The arrows at the sides are one picture back or on. The small albums along the bottom change the year.
 
 | Key | What it does |
 |---|---|
-| Arrows | Move along, closer and farther |
+| Arrows | Move along, closer and farther. In Play, left and right are one picture, up and down are one album |
 | Escape | Back out one step |
 | Space | Pause or play |
 | `P` | Play |
@@ -52,6 +52,20 @@ done
 ```
 
 What was chosen or written by hand (names, dates, titles, covers) isn't remade. `docs/library.md` marks which files those are.
+
+## Putting it online
+
+`./publish` makes a copy for the family at photos.conordewey.com, behind one password. It only reads the library. `docs/hosting.md` says what goes up, what stays home and how it's locked.
+
+```sh
+./publish --dry-run     # what would go up, and how big. Sends nothing
+./publish               # send what changed (the first time: --real)
+./publish down          # take it offline in seconds. down --erase also deletes the online copies
+./publish up            # put it back
+./publish password      # change the password, and sign everyone out
+```
+
+To try it on this Mac with a made-up family: `node host/local.ts`, then `node scripts/hosted.mjs http://127.0.0.1:8787 "paper boats"`.
 
 ## Working on it
 

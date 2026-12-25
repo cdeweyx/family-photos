@@ -14,6 +14,8 @@ export const cat = computed(() => (base.value ? applyEdits(base.value, edits.val
 export const NAME = signal('Family Photos')
 /** The library has the family's own drawing of their name (docs/library.md). Without one, the name is set in type. */
 export const ART = signal(false)
+/** This is the copy online: there's a password, and nothing can be changed. */
+export const HOSTED = signal(false)
 export const by = signal<Way>('year')
 export const level = signal(0)
 export const center = signal(0)

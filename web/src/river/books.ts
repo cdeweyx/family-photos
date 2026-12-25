@@ -156,6 +156,9 @@ void main() {
 const LAY_FS = `#version 300 es
 precision highp float;
 in vec2 p; uniform sampler2D t; out vec4 o; void main() { o = texture(t, p); }`
+const NIGHT_FS = `#version 300 es
+precision highp float;
+uniform vec4 c; out vec4 o; void main() { o = vec4(c.rgb * c.a, c.a); }`
 
 export interface Standing {
   box: Box
@@ -166,6 +169,12 @@ export interface Standing {
   x: number; w: number; top: number; h: number; rise: number; gone: number; opening: boolean
   /** How much of it shows. */
   on: number
+  /** Less than 1 with the lights down. */
+  lit?: number
+  /** Its pages lie still while it opens and stay there, for a picture that's coming up off them. */
+  still?: boolean
+  /** How much of a shadow it has where it stands. None in the dark, with nothing to stand on. */
+  foot?: number
 }
 
 /** What's stamped on a cover, and where: shares of the cover's width, from its top left. For a shut one, `y` is from the bottom. A small cover needs half the detail, and only fills a quarter of its layer. */
@@ -175,7 +184,7 @@ type Solid = number[]
 
 export class Books {
   private gl: WebGL2RenderingContext
-  private prog; private cover; private back; private lay
+  private prog; private cover; private back; private lay; private night
   private vao; private none; private buf; private tex
   private data = new Float32Array(FLOATS * 6 * 48 * 64)
   private n = 0
@@ -187,6 +196,7 @@ export class Books {
     this.cover = program(gl, COVER_VS, COVER_FS)
     this.back = program(gl, BACK_VS, BACK_FS)
     this.lay = program(gl, BACK_VS, LAY_FS)
+    this.night = program(gl, BACK_VS, NIGHT_FS)
     this.none = gl.createVertexArray()!
     this.vao = gl.createVertexArray()!
     this.buf = gl.createBuffer()!
@@ -289,13 +299,14 @@ export class Books {
 
   // ---- drawing ----
 
+  private lit = 1
   private quad(p: number[], uv: number[], kind: number, own: number, light: number, c: number[]) {
-    const d = this.data
+    const d = this.data, { lit } = this
     for (const k of [0, 1, 2, 2, 1, 3]) {
       const o = this.n++ * FLOATS
       d[o] = p[k * 3]; d[o + 1] = p[k * 3 + 1]; d[o + 2] = p[k * 3 + 2]; d[o + 3] = kind
       d[o + 4] = uv[k * 2]; d[o + 5] = uv[k * 2 + 1]; d[o + 6] = own; d[o + 7] = light
-      d[o + 8] = c[0]; d[o + 9] = c[1]; d[o + 10] = c[2]; d[o + 11] = c[3]
+      d[o + 8] = c[0] * lit; d[o + 9] = c[1] * lit; d[o + 10] = c[2] * lit; d[o + 11] = c[3]
     }
   }
   private view: [number, number] = [1, 1]
@@ -323,15 +334,17 @@ export class Books {
     if (ledge > 0.01) this.quad([-400, floor, -90, view[0] + 400, floor, -90, -400, floor, 1100, view[0] + 400, floor, 1100], U, 6, 0, 1, [0.968, 0.98, 0.988, ledge])
     seen.sort((a, b) => Number(a.opening) - Number(b.opening) || Math.abs(b.x + b.w / 2 - view[0] / 2) - Math.abs(a.x + a.w / 2 - view[0] / 2))
     const solid = seen.filter((s) => s.u < 0.95)
-    for (const s of solid) this.shadows(s)
+    for (const s of solid) if (s.foot !== 0) this.shadows(s)
     this.under = this.n
     const from = this.made
     let late = false
     for (const s of seen) {
       // New stamps are cut one a frame while the books are still coming up, so nothing waits for them.
       if (s.gone > 0.25 && this.made > from && !this.stamps.has(this.keyOf(s.box, true))) { late = true; continue }
+      this.lit = s.lit ?? 1
       if (s.u < 0.95) this.one(s); else this.open(s)
     }
+    this.lit = 1
     this.ready = this.todo.length > 0
     if (this.ready) this.smooth()
     return late
@@ -407,6 +420,15 @@ export class Books {
     gl.uniform2f(back.u('mood'), how, wide)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
+  /** The lights going down over everything drawn so far. */
+  dim(c: [number, number, number], a: number) {
+    if (a < 0.004) return
+    const { gl, night } = this
+    gl.useProgram(night.p)
+    gl.uniform4f(night.u('c'), ...c, a)
+    gl.bindVertexArray(this.none)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+  }
   /** Lays the ledge, the shadows and the books down on the wall. */
   draw() {
     const { gl, smoothed: s, area: a } = this, W = gl.drawingBufferWidth, H = gl.drawingBufferHeight
@@ -432,7 +454,7 @@ export class Books {
 
   /** Where it stands, and what it throws on the ledge and the wall. */
   private shadows(s: Standing) {
-    const { P, l, r, f, b, y0, y1 } = frame(s), { u, w, h, rise } = s, a = (1 - s.gone) * s.on, down = (RAISE - 1) * rise, off = 1 - clamp(u / 0.6, 0, 1)
+    const { P, l, r, f, b, y0, y1 } = frame(s), { u, w, h, rise } = s, a = (1 - s.gone) * s.on * (s.foot ?? 1), down = (RAISE - 1) * rise, off = 1 - clamp(u / 0.6, 0, 1)
     if (off > 0) {
       this.quad([...P(l - w * 0.22, y1 - w * 0.2 + down, b - 6), ...P(r + w * 0.3, y1 - w * 0.2 + down, b - 6), ...P(l - w * 0.22, y1 + w * 0.17 + down, f), ...P(r + w * 0.3, y1 + w * 0.17 + down, f)], U, 2, 0, 1, [0.05, 0.1, 0.17, 0.5 * a * off * (1 - 0.35 * rise)])
       // Right where it touches, a thin dark line.
@@ -446,7 +468,7 @@ export class Books {
     const face = (x0: number, d0: number, x1: number, d1: number, ya: number, yb: number) => [...P(x0, ya, d0), ...P(x1, ya, d1), ...P(x0, yb, d0), ...P(x1, yb, d1)]
     const flat = (y: number, x0: number, x1: number, d0: number, d1: number) => [...P(x0, y, d0), ...P(x1, y, d0), ...P(x0, y, d1), ...P(x1, y, d1)]
     const shade = (k: number): Solid => [...cloth.map((v) => v * k), a]
-    const shut = a * (1 - smooth(0.6, 0.95, turn))
+    const shut = s.still ? a : a * (1 - smooth(0.6, 0.95, turn))
     // The back board, and its edges.
     if (shut > 0.004) {
       const c = [...cloth.map((v) => v * 0.5), shut]
@@ -463,9 +485,9 @@ export class Books {
     }
     if (turn > 0.001) {
       // The first page, and a few that the cover lifts as it goes, bending, before they fall back.
-      const show = a * (1 - smooth(0.62, 0.94, u)), paper = [0.985, 0.986, 0.982]
+      const show = s.still ? a : a * (1 - smooth(0.62, 0.94, u)), paper = [0.985, 0.986, 0.982]
       this.quad(face(l, f - 0.5, r - over, f - 0.5, y0 + over, y1 - over), U, 3, 0, 1, [...paper, show])
-      for (let j = 4; j >= 0; j--) {
+      for (let j = s.still ? -1 : 4; j >= 0; j--) {
         const p = clamp(turn * 1.3 - 0.04 - j * 0.06, 0, 1), up = Math.sin(Math.PI * Math.pow(p, 0.8)), q = up * (1.32 - j * 0.23), bend = up * (0.95 - j * 0.13) * (p < 0.5 ? 1 : 0.4 - p), n = 6, step = (w - over * 2) / n
         if (q < 0.02) continue
         let x = l, d = f
@@ -518,7 +540,7 @@ export class Books {
       gl.uniform4f(p.u('word'), st.x * w, shut ? h - st.y * w : st.y * w, st.w * w, st.h * w)
       gl.uniform1f(p.u('part'), st.part)
       gl.uniform4f(p.u('how'), st.layer, shut ? 1 : 0, k.light ? 0 : 1, clamp(w * 0.0085, 0.7, 1.7))
-      gl.uniform4f(p.u('lit'), light, sheen, cast, a)
+      gl.uniform4f(p.u('lit'), light * (s.lit ?? 1), sheen, cast, a)
       gl.uniform3f(p.u('fold'), shut ? fw : w - fw, fw * 0.24, pad ? 1.8 : 0)
       gl.uniform3f(p.u('base'), ...rgb(k.base))
       gl.uniform3f(p.u('foil'), ...rgb(k.foil))

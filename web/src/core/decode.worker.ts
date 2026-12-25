@@ -1,5 +1,5 @@
 // Fetches and decodes pictures off the main thread, already sized and turned for the graphics card.
-export interface Job { n: number; url: string; w: number; h: number; mips: number; rot: number; fit: 'stretch' | 'none'; /** With `none`: no longer than this on its long side. */ most?: number }
+export interface Job { n: number; url: string; w: number; h: number; mips: number; rot: number; fit: 'stretch' | 'none'; }
 export interface Pixels { data: Uint8Array; width: number; height: number }
 const dead = new Set<number>()
 const plain = (b: ImageBitmap): Pixels => {
@@ -11,16 +11,18 @@ const plain = (b: ImageBitmap): Pixels => {
 }
 self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
   if ('cancel' in e.data) return void dead.add(e.data.cancel)
-  const { n, url, w, h, mips, rot, fit, most = Infinity } = e.data
+  const { n, url, w, h, mips, rot, fit } = e.data
   try {
     const res = await fetch(url)
-    if (!res.ok) throw new Error(String(res.status))
+    if (!res.ok) { dead.delete(n); return self.postMessage({ n, status: res.status }) }
     const blob = await res.blob()
     if (dead.delete(n)) return self.postMessage({ n, dead: true })
     let src: ImageBitmap = await createImageBitmap(blob, { colorSpaceConversion: 'default' })
-    // Made smaller before it's turned: a phone's canvas comes out empty past 16 megapixels.
-    const long = Math.max(src.width, src.height)
-    if (fit === 'none' && long > most) { const whole = src; src = await createImageBitmap(whole, { resizeWidth: Math.round((whole.width * most) / long), resizeHeight: Math.round((whole.height * most) / long), resizeQuality: 'high' }); whole.close() }
+    // Whole, and no larger than it's asked for. Made smaller before it's turned: a phone's canvas comes out empty past 16 megapixels.
+    if (fit === 'none' && w) {
+      const side = rot % 180 !== 0, k = Math.min(1, w / (side ? src.height : src.width), h / (side ? src.width : src.height))
+      if (k < 0.98) { const b = await createImageBitmap(src, { resizeWidth: Math.round(src.width * k), resizeHeight: Math.round(src.height * k), resizeQuality: 'high' }); src.close(); src = b }
+    }
     if (rot) {
       const swap = rot % 180 !== 0
       const c = new OffscreenCanvas(swap ? src.height : src.width, swap ? src.width : src.height)
