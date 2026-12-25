@@ -13,6 +13,7 @@ import { EXTRA, Flock } from './flock.ts'
 import { showable } from './groups.ts'
 import type { Lent, Reel } from './reel.ts'
 import { rnd } from './air.ts'
+import { type Held, letGo } from '../core/textures.ts'
 
 export const PHOTO = 4
 // One room, the same pale wall however close you are. It goes a shade deeper behind an open picture. Only Play turns the lights off (reel.ts).
@@ -134,7 +135,9 @@ export class Space {
   speed = 0
   private last = 0
   private backs: { z: number; i: number; sx: number }[] = []
-  private full: { i: number; now: Solo | null; before: Solo | null; since: number; job: number; asked: boolean } = { i: -1, now: null, before: null, since: 0, job: 0, asked: false }
+  /** The longest side of a picture you're right inside. A phone can't unpack more than 16 megapixels. */
+  private longest = Infinity
+  private full: { i: number; now: Solo | null; before: Solo | null; since: number; job: number; asked: boolean; /** Smaller than its file, since this screen can't show more of it yet. */ less?: boolean } = { i: -1, now: null, before: null, since: 0, job: 0, asked: false }
   video: HTMLVideoElement | null = null
   private videoFor = -1
   private videoTex: Solo | null = null
@@ -266,11 +269,12 @@ export class Space {
   /** Everything went up or is coming down, and whether someone's there to choose what comes down. */
   onAir: (up: boolean, choosing: boolean) => void = () => {}
 
-  constructor(canvas: HTMLCanvasElement, cat: Catalog, opts: { small: boolean; reduced: boolean }) {
+  constructor(canvas: HTMLCanvasElement, cat: Catalog, opts: { held: Held; reduced: boolean }) {
     this.cat = cat
     this.items = cat.items
     this.n = cat.items.length
-    this.gpu = new Gpu(canvas, cat, opts.small)
+    this.gpu = new Gpu(canvas, cat, opts.held)
+    if (opts.held !== 'desk') this.longest = 4096
     this.reduced = opts.reduced
     this.cur = new Float32Array(this.n * 4)
     this.was = new Float32Array(this.n * 4)
@@ -474,6 +478,65 @@ export class Space {
 
   // ---- camera ----
 
+  /** Going a long way along: the pages in the middle are left out, so it's one turn of the page and not a hundred flying by. Between the two ends of the way, what's past `at` stands `by` closer. */
+  private short: { lo: number; hi: number; at: number; by: number; to: number } | null = null
+  /** The camera goes there at this closeness, by the short way if it's far. */
+  private slide(to: number, response: number) {
+    this.whole()
+    const lo = Math.min(to, this.cam.x), hi = Math.max(to, this.cam.x), way = this.W * 2.2
+    if (hi - lo > this.W * 3) this.short = { lo, hi, at: lo + way / 2, by: hi - lo - way, to }
+    this.glide = 0
+    this.cam.response = this.short ? 0.62 : response
+    this.cam.soft = SOFT * 0.7
+    this.cam.to = to
+    this.wake()
+  }
+  private seenFrom() { const h = this.short; return h ? h.lo + (this.cam.x - h.lo) * ((this.W * 2.2) / (h.hi - h.lo)) : this.cam.x }
+  /** Everything's back in its own place, with the same thing in view. */
+  private whole() {
+    const h = this.short
+    if (!h) return
+    const x = this.seenFrom()
+    this.cam.v *= (this.W * 2.2) / (h.hi - h.lo)
+    this.cam.x = x + this.W / 2 > h.at ? x + h.by : x
+    this.lastCam = this.cam.x
+    this.short = null
+  }
+  /** Between an album and one picture nothing else is shown on the way: the picture grows straight out of its page, and goes straight back. */
+  private straight = false
+  /** The two layouts this moment is between, and how far along. The two ways of going agree at both ends, so it can be turned round anywhere. */
+  private pair(): [number, number, number] {
+    const z = this.z.x, k = Math.min(PHOTO, this.level())
+    if (!this.straight || z <= 1 || z >= PHOTO) return [k, Math.min(PHOTO, k + 1), k >= PHOTO ? 0 : z - k]
+    const a = this.z.size(1), b = this.z.size(PHOTO)
+    return [1, PHOTO, clamp((this.z.size(z) - a) / (b - a), 0, 1)]
+  }
+  /** Where the page around it goes on the straight way: it's all one page being gone into, so it grows by as much as the picture does, and parts to either side of it. */
+  private around() {
+    const a = this.layouts[1].rect, b = this.photo, o = this.pin.i * 4, s = b[o + 2] / Math.max(1, a[o + 2]), { W } = this
+    return {
+      s, x: (x: number, side = Math.sign(x - a[o])) => b[o] + (x - a[o]) * s + side * W * 0.9,
+      y: (y: number) => b[o + 1] + (y - a[o + 1]) * s,
+    }
+  }
+  private parted = new Float32Array(0)
+  private part() {
+    const a = this.layouts[1].rect, p = this.around(), { order } = this, out = this.parted.length === a.length ? this.parted : (this.parted = new Float32Array(a.length)), me = this.pin.i * 4
+    let side = -1
+    for (const j of order) {
+      const o = j * 4
+      if (o === me) { side = 1; out.set(this.photo.subarray(o, o + 4), o); continue }
+      const dx = a[o] - a[me]
+      out[o] = p.x(a[o], Math.abs(dx) > 1 ? Math.sign(dx) : side)
+      out[o + 1] = p.y(a[o + 1]); out[o + 2] = a[o + 2] * p.s; out[o + 3] = a[o + 3] * p.s
+    }
+    return out
+  }
+  /** From here on every closeness counts again. In the middle of the straight way, the pictures slide over to where they'd be. */
+  private byStep() {
+    if (this.straight && this.z.x > 1.001 && this.z.x < PHOTO - 0.001) { this.snapshot(this.centerItem()); this.delay.fill(0); this.morphDur = 0.3 }
+    this.straight = false
+  }
   private level() { return clamp(Math.floor(this.z.x + 1e-6), 0, PHOTO) }
   /** How far an open book stands from the left of the page. */
   private get inset() { return this.W < 700 ? 16 : 40 }
@@ -518,14 +581,13 @@ export class Space {
   place() {
     const z = this.z.x
     const { layouts, cur, alpha, W } = this
-    const k = Math.min(PHOTO, this.level())
+    const [k, next, u] = this.pair()
     const deep = Math.max(0, z - PHOTO)
-    const u = k >= PHOTO ? 0 : z - k
     const A = layouts[k]
-    const B = layouts[Math.min(PHOTO, k + 1)]
+    const B = layouts[next]
     const midY = this.midY
     const offY = this.offY.x
-    if (z > PHOTO - 1.01) this.expose()
+    if (next === PHOTO) this.expose()
     if (deep > 1e-4) {
       // Inside one picture: everything scales around the pinned point.
       const s = Math.pow(DEEP_STEP, deep)
@@ -541,45 +603,50 @@ export class Space {
       }
       return this.applyMorph()
     }
-    const ra = this.rects(k), rb = this.rects(Math.min(PHOTO, k + 1))
+    const ra = this.rects(k), straight = next - k > 1, rb = straight ? this.part() : this.rects(next)
     let ca: number, cb: number
     if (this.zooming) {
       ca = this.camFor(k, this.pin, this.sx.x)
-      cb = u > 0 ? this.camFor(k + 1, this.pin, this.sx.x) : 0
+      cb = u > 0 ? this.camFor(next, this.pin, this.sx.x) : 0
     } else {
-      ca = this.cam.x
+      ca = this.seenFrom()
       cb = 0
     }
-    const U = Math.pow(A.unit, 1 - u) * Math.pow(B.unit, u)
-    const fa = (U / A.unit) * (1 - u), fb = (U / B.unit) * u
+    const ua = straight ? 1 : A.unit, ub = straight ? this.around().s : B.unit, U = Math.pow(ua, 1 - u) * Math.pow(ub, u)
+    const fa = (U / ua) * (1 - u), fb = (U / ub) * u
     // The pinned spot is where both layouts agree. Everything opens out from there.
     const sx = this.zooming ? clamp(this.sx.x, -W, W * 2) : W / 2
     const pa = ca + sx, pb = cb + sx
     this.see = { sx, pa, pb, fa, fb }
+    const cut = this.zooming ? null : this.short
     for (const j of this.order) {
       const o = j * 4
       cur[o] = sx + (ra[o] - pa) * fa + (u > 0 ? (rb[o] - pb) * fb : 0)
       cur[o + 1] = midY + offY + ra[o + 1] * fa + rb[o + 1] * fb
       cur[o + 2] = ra[o + 2] * fa + rb[o + 2] * fb
       cur[o + 3] = ra[o + 3] * fa + rb[o + 3] * fb
+      if (cut && ra[o] > cut.at) {
+        if (ra[o] < cut.at + cut.by) { cur[o] = -1e5; alpha[j] = 0; continue }
+        cur[o] -= cut.by * fa
+      }
       const aa = A.alpha[j], ab = B.alpha[j]
       // Going back to the shelf, everything is still there until it's in its box.
-      alpha[j] = aa === ab ? aa : aa < ab ? smooth(0.5, 0.96, u) : k === 0 ? 1 - smooth(0.86, 0.985, u) : 1 - smooth(0.04, 0.5, u)
+      alpha[j] = straight ? (j === this.pin.i ? 1 : aa) : aa === ab ? aa : aa < ab ? smooth(0.5, 0.96, u) : k === 0 ? 1 - smooth(0.86, 0.985, u) : 1 - smooth(0.04, 0.5, u)
     }
     this.applyMorph()
   }
   private see = { sx: 0, pa: 0, pb: 0, fa: 1, fb: 0 }
   private lineView(): LineView {
     const none: Box = { id: '', text: '', x: 0, w: 0, lid: 0, y: 0, h: 0, cap: 0, pad: 0, num: 0 }
-    const k = Math.min(PHOTO, this.level()), z = this.z.x
-    const A = this.layouts[k], B = this.layouts[Math.min(PHOTO, k + 1)]
+    const [k, next, u] = this.pair(), z = this.z.x
+    const A = this.layouts[k], B = this.layouts[next]
     const { sx, pa, pb, fa, fb } = this.see
-    const deep = z > PHOTO
+    const deep = z > PHOTO, page = next - k > 1 ? this.around() : null, cut = this.zooming ? null : this.short
     return {
-      a: A, b: B, k, u: k >= PHOTO ? 0 : z - k,
-      x: (a, b) => sx + (a - pa) * fa + (fb > 0 ? (b - pb) * fb : 0),
-      y: (a, b) => this.midY + (k ? 0 : this.offY.x) + a * fa + b * fb,
-      size: (a, b) => a * fa + b * fb,
+      a: A, b: B, k, u,
+      x: (a, b) => cut && a > cut.at ? (a < cut.at + cut.by ? -1e5 : sx + (a - cut.by - pa) * fa) : sx + (a - pa) * fa + (fb > 0 ? ((page ? page.x(a) : b) - pb) * fb : 0),
+      y: (a, b) => this.midY + (k ? 0 : this.offY.x) + a * fa + (page ? page.y(a) : b) * fb,
+      size: (a, b) => a * fa + (page ? a * page.s : b) * fb,
       boxes: (A.boxes ?? B.boxes ?? []).map((a, i) => ({ a, b: B.boxes?.[i] ?? a ?? none, rise: (this.rise[i] ?? 0) * (1 - clamp(z, 0, 1)) })),
       on: deep ? 1 - smooth(PHOTO, PHOTO + 0.2, z) : 1,
       midY: this.midY, offY: this.offY.x,
@@ -618,6 +685,8 @@ export class Space {
     }
   }
 
+  /** Something's on its way somewhere. */
+  get busy() { return this.zooming || this.pinching || !!this.next || this.morph < 1 || Math.abs(this.air.x - this.air.to) > 0.002 }
   /** The books are shut, or not all the way open yet. */
   get home() { return this.z.x < 1 }
   /** The picture at a point, or the closest one. */
@@ -690,6 +759,7 @@ export class Space {
     this.riding = false
   }
   private jumpTo(i: number, sx = this.W / 2) {
+    this.short = null
     const l = clamp(Math.round(this.z.x), 0, PHOTO)
     const [a, b] = this.bounds(l)
     this.cam.set(clamp(this.layouts[l].rect[i * 4] - sx, a, b))
@@ -703,11 +773,12 @@ export class Space {
   wake() { this.dirty = 3; if (this.flock.calm < 0.5) this.flock.stir() }
 
   pinchStart(x: number, y: number) {
+    this.whole()
     if (!this.pinching) this.pinAt(x, y, this.z.x > PHOTO - 0.05 && this.at(x, y) < 0 ? this.centerItem() : undefined)
     // A pause of a few frames in the middle of one pinch doesn't make it a second one.
     if (!this.pinching) this.fromAfar = this.z.x < PHOTO - 0.02 || (this.fromAfar && performance.now() - this.pinchDone < 350)
     this.riding = false
-    if (!this.pinching) { this.pinchY = this.pinY(); this.z.to = this.z.x }
+    if (!this.pinching) { this.byStep(); this.pinchY = this.pinY(); this.z.to = this.z.x }
     this.pinching = true
     this.wake()
   }
@@ -910,6 +981,9 @@ export class Space {
   /** Dive to a picture (or rise to any level) in one move, and remember the way back. */
   go(i: number, z = PHOTO, opts: { remember?: boolean; response?: number } = {}) {
     if (this.groupOf[i] < 0) return
+    this.whole()
+    const ends = (q: number) => q < 1.001 || q > PHOTO - 0.001
+    if (ends(z) && (this.straight || ends(this.z.x))) { if (i !== this.pin.i) this.byStep(); this.straight = true } else this.byStep()
     this.place()
     const o = i * 4
     const far = this.cur[o] < -this.W * 0.6 || this.cur[o] > this.W * 1.6
@@ -1032,9 +1106,9 @@ export class Space {
     const i = this.coverOf(b)
     if (this.z.to > 0.5 && this.z.to < 1.5 && !this.zooming) {
       const L = this.layouts[1], [lo, hi] = this.bounds(1), to = clamp(L.boxes![band].x - this.inset, lo, hi)
-      if (Math.abs(to - this.cam.x) < this.W * 6 && !this.reduced) { this.glide = 0; this.cam.response = 0.42; this.cam.soft = SOFT * 0.7; this.cam.to = to; return this.wake() }
+      if (!this.reduced) return this.slide(to, 0.42)
       this.snapshot(this.centerItem())
-      if (this.reduced) this.morphDur = 0.3
+      this.morphDur = 0.3
       this.cam.set(to)
       this.glide = 0
       return this.wake()
@@ -1080,22 +1154,18 @@ export class Space {
     const l = clamp(Math.round(this.z.x), 0, PHOTO)
     const [a, b] = this.bounds(l)
     const to = clamp(this.layouts[l].rect[i * 4] - this.W / 2, a, b)
-    if (this.reduced || Math.abs(to - this.cam.x) > this.W * 6) {
-      this.snapshot(this.centerItem())
-      if (this.reduced) this.morphDur = 0.3
-      this.pin = { i, lx: 0, ly: 0 }
-      this.cam.set(to)
-    } else {
-      this.cam.response = response
-      this.cam.soft = SOFT * 0.7
-      this.cam.to = to
-    }
+    if (!this.reduced) return this.slide(to, response)
+    this.snapshot(this.centerItem())
+    this.morphDur = 0.3
+    this.pin = { i, lx: 0, ly: 0 }
+    this.cam.set(to)
     this.glide = 0
     this.wake()
   }
   /** Scrub: a place along the whole life, 0 to 1, straight to that time at this closeness. */
   scrub(p: number) {
     if (!this.order.length) return
+    this.whole()
     if (this.zooming) {
       // Grabbed in the middle of a zoom: the rest of the way is a quick glide from exactly where things are.
       if (Math.abs(this.z.x - this.z.to) > 0.01) { this.snapshot(this.centerItem()); this.delay.fill(0); this.morphDur = 0.3 }
@@ -1188,6 +1258,7 @@ export class Space {
       }
     }
     if (Math.abs(this.glide) > 4) {
+      this.whole()
       this.cam.set(this.cam.x + this.glide * dt)
       this.glide *= Math.pow(0.998, dt * 1000)
       const [a, b] = this.bounds(Math.round(this.z.x))
@@ -1199,9 +1270,14 @@ export class Space {
         this.cam.v = clamp(v, -3200, 3200)
       } else if (Math.abs(this.glide) <= 4) this.glide = 0
       moving = true
-    } else if (!this.zooming) moving = this.cam.step(dt) || moving
-    this.camSpeed = lerp(this.camSpeed, Math.abs(this.cam.x - this.lastCam) / dt, 0.3)
-    this.lastCam = this.cam.x
+    } else if (!this.zooming) {
+      if (this.short && this.cam.to !== this.short.to) this.whole()
+      const more = this.cam.step(dt)
+      if (this.short && !more) this.short = null
+      moving = more || moving
+    }
+    this.camSpeed = lerp(this.camSpeed, Math.abs(this.seenFrom() - this.lastCam) / dt, 0.3)
+    this.lastCam = this.seenFrom()
 
     if (this.hover !== this.held) { this.held = this.hover; this.heldAt = ms }
     const wantLens = this.pointer.inside && !this.lookAway && this.hover >= 0 && (this.lens.to > 0 || ms - this.heldAt > 80) && this.camSpeed < 240 && this.wheelIdle <= 0 && !this.pointer.down && !this.pinching && this.z.x < 0.5 && !this.reduced && this.pointer.y > this.top - 30
@@ -1215,8 +1291,9 @@ export class Space {
     moving = this.fill.step(dt) || moving
     if (this.reel) moving = this.reel.tick(dt) || moving
     moving = this.air.step(dt) || moving
+    this.rising = this.air.x < 0.002 ? 1 : lerp(this.rising, this.air.to > 0.5 ? 1 : 0, 1 - Math.exp(-dt * 12))
     // The last one's up, so it turns over right there. Past the top nothing moves, and it would only hang.
-    if (this.next && this.air.x > 0.99) { const f = this.next; this.next = null; this.air.set(1); f() }
+    if (this.next && this.air.x > 0.96) { const f = this.next; this.next = null; this.air.set(1); f(); if (!this.reduced) this.air.v = -1.2 }
     // Once a page is open there's nobody left in the air to come back to.
     if (this.air.x > 0 && this.z.x > 0.97 && !this.next && this.z.to >= 1 && this.z.to < PHOTO) { this.air.set(0); this.onAir(false, false) }
 
@@ -1240,6 +1317,10 @@ export class Space {
       this.cam.to = clamp(this.cam.x, a, b)
     }
   }
+
+  /** How far the books have gone, 0 to 1. On the way up they stay until their pictures have left, and on the way down they're standing before one lands. */
+  private rising = 0
+  private away() { return smooth(lerp(0.5, 0.31, this.rising), lerp(0.84, 0.46, this.rising), this.air.x) }
 
   private draw(now: number, dt: number) {
     const { gpu, cur, alpha, W, H, items } = this
@@ -1268,7 +1349,7 @@ export class Space {
     }
     // Books are drawn first, on their own, so the screen itself is only ever gone over once.
     const floor = (this.floorY = this.midY + this.offY.x * (1 - clamp(z, 0, 1)) + (this.layouts[0].floor ?? 0) * (1 + clamp(z, 0, 1) * 2))
-    if (this.shelf.prepare(this.reel ? this.books.filter((_, k) => !this.reel!.away(k)) : this.books, [W, H], this.eye, floor, smooth(0.25, 0.7, this.air.x))) this.fading = true
+    if (this.shelf.prepare(this.reel ? this.books.filter((_, k) => !this.reel!.away(k)) : this.books, [W, H], this.eye, floor, this.away())) this.fading = true
     gpu.begin(this.ground)
     this.shelf.wall(this.ground, 1, W / H)
     this.shelf.draw()
@@ -1330,13 +1411,14 @@ export class Space {
 
     // Ask for sharper pictures, nearest the middle first. At full speed, only what can arrive in time.
     const fast = this.camSpeed > W * 7
-    const mid: number[] = [], large: number[] = [], flip: number[] = []
+    const mid: number[] = [], tiny: number[] = [], large: number[] = [], flip: number[] = [], tight = visible.length > tex.mid.capacity
     for (const { i } of visible) {
       const o = i * 4
       const size = (home ? Math.max(seen[o + 2], seen[o + 3], cur[o + 2]) : Math.max(cur[o + 2], cur[o + 3])) * dpr * (lift[i] > 0.1 ? 1.6 : 1)
-      if (mid.length < 380) mid.push(i)
+      // With room for fewer than are in sight, the ones the tiny copy is enough for come last.
+      if (mid.length < 380) (tight && size <= 64 ? tiny : mid).push(i)
       if (size > 420 && !fast && large.length < 26) large.push(i)
-      if (items[i].flip && cur[o + 2] > 64 && flip.length < 40 && (z > 1.3 || (home && (this.flock.near(i) > 0.1 || i === this.hover)))) flip.push(i)
+      if (items[i].flip && cur[o + 2] > 64 && flip.length < 40 && ((z > 1.3 && !this.straight) || (home && (this.flock.near(i) > 0.1 || i === this.hover)))) flip.push(i)
     }
     if (z > 2.9 && !this.scrubbing) {
       // The pictures on either side are ready before they're asked for.
@@ -1346,6 +1428,7 @@ export class Space {
         if (j !== undefined && !large.includes(j)) large.push(j)
       }
     }
+    mid.push(...tiny)
     mid.unshift(...this.flock.handful)
     if (this.glass.marbles.length) mid.unshift(...this.glass.marbles.map((m) => m.item))
     if (this.reel) { const l = this.reel.needs; mid.unshift(...l); large.unshift(...l) }
@@ -1423,7 +1506,7 @@ export class Space {
       this.books = on < 0.01 ? [] : v.boxes.map(({ a, b }, k) => { const top = v.y(a.lid, b.lid); return { box: a, inside: inside[k], u: 1, x: v.x(a.x, b.x), w: v.size(a.w, b.w), top, h: v.y(a.y, b.y) + v.size(a.h, b.h) - top, rise: 0, gone: 0, opening: false, on } })
       return
     }
-    const gone = smooth(0.25, 0.7, this.air.x) * (1 - smooth(0.2, 0.9, clamp(this.z.x, 0, 1))), which = this.bandOfItem[this.pin.i]
+    const gone = this.away() * (1 - smooth(0.2, 0.9, clamp(this.z.x, 0, 1))), which = this.bandOfItem[this.pin.i]
     if (this.stoodAt.size !== v.boxes.length || v.boxes.some((b) => !this.stoodAt.has(b.a.id))) for (const k of [...this.stoodAt.keys()]) if (!v.boxes.some((b) => b.a.id === k)) this.stoodAt.delete(k)
     this.books = v.boxes.map(({ a, b, rise }, k) => {
       const lid = v.y(a.lid, b.lid), h = v.y(a.y + a.h, b.y + b.h) - lid, x = v.x(a.x, b.x), w = v.size(a.w, b.w)
@@ -1460,7 +1543,7 @@ export class Space {
   }
   /** Nobody squares a stack up perfectly. The lower ones fan out while things are moving, and settle. */
   private askew(i: number, off: number, g: number) {
-    const low = off > 4, way = rnd(i, low ? 61 : 62) > 0.5 ? 1 : -1, z = this.z.x, loose = this.reduced ? 0 : 1 - smooth(0, 1, clamp(1 - Math.abs(z - Math.round(z)) * 9, 0, 1))
+    const low = off > 4, way = rnd(i, low ? 61 : 62) > 0.5 ? 1 : -1, u = this.pair()[2], loose = this.reduced ? 0 : 1 - smooth(0, 1, clamp(1 - Math.min(u, 1 - u) * 9, 0, 1))
     return way * (low ? 1 : -1) * (low ? 5.2 : 3.4) / Math.max(120, g) * (0.7 + 0.6 * rnd(i, 63)) * (1 + 2.4 * loose)
   }
   /** The picture on the front of a book. */
@@ -1555,8 +1638,12 @@ export class Space {
       if (i >= 0 && this.items[i].k === 'p') {
         const it = this.items[i]
         const mine = this.full
-        mine.job = gpu.tex.dec.get({ url: mediaUrl(it, 'l'), w: 0, h: 0, mips: 1, rot: it.rot ?? 0, fit: 'none' }, (b) => {
+        // As much of it as this screen can show, with some room to go closer. A whole one is up to 80 MB on the graphics card.
+        const most = Math.round(Math.max(this.W, this.H) * gpu.dpr * 1.25)
+        mine.job = gpu.tex.dec.get({ url: mediaUrl(it, 'l'), w: most, h: most, mips: 1, rot: it.rot ?? 0, fit: 'none' }, (b) => {
           mine.job = 0
+          mine.less = !!b && Math.max(b[0].width, b[0].height) === most
+          if (b && this.full !== mine) letGo(...b)
           if (b && this.full === mine) gpu.picture(b[0], (s) => {
             if (this.full !== mine) return gpu.drop(s)
             mine.now = s
@@ -1567,6 +1654,16 @@ export class Space {
           this.wake()
         })
       }
+    }
+    // Closer than that, all of it.
+    if (full.i === i && full.now && full.less && this.cur[i * 4 + 2] * gpu.dpr > full.now.w) {
+      full.less = false
+      full.job = gpu.tex.dec.get({ url: mediaUrl(this.items[i], 'l'), w: this.longest, h: this.longest, mips: 1, rot: this.items[i].rot ?? 0, fit: 'none' }, (b) => {
+        full.job = 0
+        if (b && this.full !== full) letGo(...b)
+        if (b && this.full === full) gpu.picture(b[0], (s) => { if (this.full !== full) return gpu.drop(s); gpu.drop(full.now); full.now = s; this.wake() })
+        this.wake()
+      })
     }
     // Video: one real player, for the open scene only.
     const wantsVideo = near && !this.reel && i >= 0 && this.items[i].k === 's' ? i : -1
@@ -1711,7 +1808,7 @@ export class Space {
       labels.push({ key: 'g' + a.key, x: (x0 + x1) / 2, x1: x1 - x0, y: this.midY, text: gap.label, sub: gap.sub, alpha: gapA * held, kind: 'gap', index: o[a.to - 1] })
     }
     // Words stay with their picture, so they step aside while the pictures trade places, and come back once those have landed.
-    const momA = smooth(0.6, 0.95, z) * (1 - smooth(3.3, 3.8, z)) * (1 - smooth(0.004, 0.05, Math.abs(z - Math.round(z))))
+    const momA = smooth(0.6, 0.95, z) * (1 - smooth(3.3, 3.8, z)) * (this.straight ? 1 - smooth(0.01, 0.12, v.u) : 1 - smooth(0.004, 0.05, Math.min(v.u, 1 - v.u)))
     if (momA > 0.01) {
       const wa = v.a.words ?? v.b.words!, wb = v.b.words ?? wa
       this.groups.forEach((g, n) => {

@@ -10,9 +10,11 @@ export interface Cut { item: string; tape: string; from: number; to: number; com
 export interface Trimmed { cat: Catalog; lines: Map<string, Line[]>; cuts: Cut[]; hidden: string[]; notes: string[] }
 
 const ITEM = ['id', 'k', 'w', 'h', 'd', 't', 't2', 'conf', 'q', 'c', 'r', 'rot', 'face', 'fx', 'fy', 'ns', 'star', 'pl', 'dmg', 'quiet', 'db', 'mono', 'trim', 'flip', 'fs', 'loved', 'v'] as const
-const FEW = '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty)', SOON = '(?:only |almost |nearly |already |just |now )?'
+const FEW = '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?)', NTH = '(?:\\d{1,2}(?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)', SOON = '(?:only |about |almost |nearly |already |just |now )?'
 /** The page's own rule, and the ways of saying it that only matter in a file someone could read through: "53 days old", "I'm three". */
-const MORE = new RegExp(`\\b${FEW}(?:[ -]and[ -]a[ -]half)?[ -]?(?:years?|yrs?|months?|weeks?|days?)[ -]?olds?\\b|\\bi(?:['’]?m| am) ${SOON}${FEW}\\b(?! (?:of|or|and|hundred|thousand|minutes?|hours?|miles?|feet))|\\b(?:he|she|who)(?:['’]s| is| was) ${SOON}${FEW}(?: now| today| already)?(?=[.,!?]|$)|\\bis (?:almost|nearly|already|now) ${FEW}\\b(?! (?:o['’]?clock|of|feet|miles|hours|minutes))|sweet sixteen|\\bage (?:of )?\\d`, 'i')
+const MORE = new RegExp(`\\b${FEW}(?:[ -]and[ -]a[ -]half)?[ -]?(?:years?|yrs?|months?|weeks?|days?)[ -]?olds?\\b|\\bi(?:['’]?m| am) ${SOON}${FEW}\\b(?! (?:of|or|and|hundred|thousand|minutes?|hours?|miles?|feet))|\\b(?:he|she|who)(?:['’]s| is| was) ${SOON}${FEW}(?: now| today| already| and a half| and three quarters| going on \\w+)?(?=[.,!?]|$)|\\bwas ${SOON}${FEW}(?=[.,!?]|$)|\\b${FEW} (?:going on ${FEW}|years? young)\\b|\\ba (?:year|month|week|day)[ -]old\\b|\\b${FEW} years? (?:older|younger)\\b|\\b(?:girl|boy|kid|man|woman|lady) of ${FEW}\\b|\\b${NTH}[ -]grade(?:rs?)?\\b|\\bgrade ${FEW}\\b|\\b(?:bar|bat|bas) mitzvah|quincea[nñ]era|\\b(?:a|become|becomes|became) teenager\\b|\\bdouble digits\\b|\\b(?:big|the) (?:five|four|three)[ -]oh?\\b|\\bover the hill\\b|\\bclass of (?:19|20|['’])\\d\\d|\\bgraduat\\w+ in (?:19|20)\\d\\d|\\bis (?:almost|nearly|already|now) ${FEW}\\b(?! (?:o['’]?clock|of|feet|miles|hours|minutes))|sweet sixteen|\\bage (?:of )?\\d`, 'i')
+/** "Fourth grade graduation" is still a school graduation. */
+const GRADE = new RegExp(`\\b${NTH}[ -]grade\\b`, 'gi')
 export const tellsAge = (words: string) => tells(words) || MORE.test(words)
 const DIGIT = '(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|double)', TENS = '(?:Ten|Eleven|Twelve|[A-Z][a-z]+teen|Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety|One|Two|Three|Four|Five|Six|Seven|Eight|Nine)'
 const NUMBERS = [
@@ -53,7 +55,7 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
   for (const e of edits) if (e.type === 'hide' && e.hidden && !byId.has(e.item)) throw new Error("A hidden picture isn't in the catalog any more. Look at it before publishing.")
 
   // ---- Words. Nobody's age, and nobody's date of birth.
-  const title = (s?: string) => { const t = ageless(s ?? '').replace(/\s+/g, ' ').trim(); if (tellsAge(t)) { tally('titles that told an age'); return undefined } if (reaches(t)) { tally('titles with an address or a number'); return undefined } return t || undefined }
+  const title = (s?: string) => { const t = ageless(s ?? '').replace(GRADE, (_, at: number) => (at ? 'school' : 'School')).replace(/\s+/g, ' ').trim(); if (tellsAge(t)) { tally('titles that told an age'); return undefined } if (reaches(t)) { tally('titles with an address or a number'); return undefined } return t || undefined }
   const prose = (s?: string) => s?.split(/(?<=[.!?])(\s+)/).reduce<string[]>((out, bit, i, all) => { if (i % 2) return out; if (tellsAge(bit) || unfit(bit)) tally('sentences left out'); else if (reaches(bit)) tally('sentences with an address or a number'); else out.push(bit, all[i + 1] ?? ''); return out }, []).join('').trim() || undefined
   const clean = (list: Line[]) => {
     const bad = list.map((l) => tellsAge(l[2]) || unfit(l[2]))

@@ -29,10 +29,13 @@ export function inTheAir(o: Pose, i: number, rank: number, t: number, W: number,
   o[6] = Math.sin(t * 0.29 + i * 1.7) * 0.16 + Math.cos(a) * 0.1
   return o
 }
-/** Not in any of these books: a faint high drift behind everything. */
-export function adrift(o: Pose, i: number, rank: number, t: number, W: number, H: number, spin = 0) {
-  inTheAir(o, i, rank, t * 0.6, W, H, spin * 0.4)
-  o[0] *= 1.9; o[1] = o[1] * 0.7 - H * 0.34; o[2] = o[2] * 0.4 - 1500; o[3] *= 1.15
+/** Not in any of these books: up past the top of the room, where nobody sees it, until it's wanted again. */
+export function adrift(o: Pose, i: number, W: number, H: number) {
+  o[0] = (rnd(i, 51) - 0.5) * W * 2.3
+  o[1] = -H * (1.35 + 0.4 * rnd(i, 52))
+  o[2] = -1500
+  o[3] = (W < 700 ? 29 : 38) * (0.72 + rnd(i, 6) * 0.75)
+  o[4] = 0; o[5] = (rnd(i, 53) - 0.5) * 0.8; o[6] = (rnd(i, 54) - 0.5) * 0.5
   return o
 }
 /** A print's share of a move everyone is making, so they leave in a stream and not all at once. */
