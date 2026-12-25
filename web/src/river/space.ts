@@ -1209,7 +1209,8 @@ export class Space {
     this.dim.to = this.touring ? 1 : 0
     moving = this.dim.step(dt) || moving
     moving = this.air.step(dt) || moving
-    if (this.next && this.air.x > 0.965) { const f = this.next; this.next = null; f() }
+    // The last one's up, so it turns over right there. Past the top nothing moves, and it would only hang.
+    if (this.next && this.air.x > 0.99) { const f = this.next; this.next = null; this.air.set(1); f() }
     // Once a page is open there's nobody left in the air to come back to.
     if (this.air.x > 0 && this.z.x > 0.97 && !this.next && this.z.to >= 1 && this.z.to < PHOTO) { this.air.set(0); this.onAir(false, false) }
 

@@ -29,7 +29,7 @@ void main() {
   if (kind == 1) {
     float n = at.y * at.z, fine = 1.0 - smoothstep(0.25, 0.6, fwidth(n)), leaf = mix(0.5, abs(fract(n) - 0.5) * 2.0, fine);
     float sheen = exp(-pow((at.x - light) * 2.4, 2.0));
-    k.rgb = mix(vec3(0.60, 0.46, 0.24), vec3(0.98, 0.90, 0.69), 0.22 + 0.62 * sheen + 0.16 * leaf) * (0.60 + 0.40 * smoothstep(0.0, 0.16, at.y) * smoothstep(1.0, 0.84, at.y));
+    k.rgb = mix(vec3(0.60, 0.46, 0.24), vec3(0.98, 0.90, 0.69), 0.22 + 0.62 * sheen + 0.16 * leaf) * (0.76 + 0.24 * smoothstep(0.0, 0.16, at.y) * smoothstep(1.0, 0.84, at.y));
     o = vec4(k.rgb * k.a, k.a); return;
   }
   // A soft shadow.
@@ -115,8 +115,8 @@ void main() {
   if (how.y > 0.0) {
     // A window pressed into the board. The cloth goes down into it all the way round.
     vec2 hc = (hole.xy + hole.zw) * 0.5, hs = (hole.zw - hole.xy) * 0.5, hp = q - hc, hn = -side(hp, hs);
-    float w = box(hp, hs + 1.1, 0.8), ring = exp(-pow((w - 0.3) / max(0.7, px * 0.7), 2.0));
-    c *= 1.0 + how.y * ring * (dot(hn, SUN) * 0.24 - 0.05);
+    float w = box(hp, hs + max(2.0, size.x * 0.034), 1.2), ring = exp(-pow((w - 0.3) / max(0.7, px * 0.7), 2.0));
+    c *= 1.0 + how.y * ring * (dot(hn, SUN) * 0.42 - 0.06);
     float in_ = clamp(0.5 - w / px, 0.0, 1.0);
     c *= 1.0 - how.y * in_ * (0.16 + 0.34 * exp(-max(hp.y + hs.y, 0.0) / 2.6) + 0.22 * exp(-max(hp.x + hs.x, 0.0) / 2.2));
   } else {
@@ -455,8 +455,9 @@ export class Books {
     }
     if (t > 0.5) {
       const lines = Math.max(6, t * 0.8), sheen = 0.3 + rise * 0.5, p = [1, 1, 1, a * (1 - turn)]
-      this.quad(flat(y0 + over, l + over * 0.4, r - over, b + bt, f - bt), U, 1, lines, sheen, p)
-      this.quad(face(r - over, f - bt, r - over, b + bt, y0 + over, y1 - over * 0.5), [0, 0, 0, 1, 1, 0, 1, 1], 1, lines, sheen, p)
+      // They stand nearly as high as the boards, so from here there's a line of gold along the top.
+      this.quad(flat(y0 + over * 0.3, l + over * 0.4, r - over * 0.6, b + bt, f - bt), U, 1, lines, sheen, p)
+      this.quad(face(r - over * 0.6, f - bt, r - over * 0.6, b + bt, y0 + over * 0.3, y1 - over * 0.5), [0, 0, 0, 1, 1, 0, 1, 1], 1, lines, sheen, p)
       this.quad(face(l, b, l, f, y0, y1), U, 4, 0, 1, [...cloth, a * (1 - smooth(0.2, 0.6, turn))])
     }
     if (turn > 0.001) {
