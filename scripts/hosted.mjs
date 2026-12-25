@@ -72,12 +72,15 @@ const hunt = async (w) => {
   else {
     await s((id) => window.space.go(window.space.items.findIndex((i) => i.id === id), 4), film[0])
     await p.waitForFunction(() => window.space.video && !window.space.video.paused && window.space.video.currentTime > 0 && window.space.video.readyState >= 3 && !window.space.video.seeking, null, { timeout: 40000 }).catch(() => {})
-    const v = await s(() => ({ now: window.space.video?.currentTime ?? -1, long: window.space.items[window.space.open].b }))
-    check('a film found that way opens at that second', film[1] <= v.long && v.now >= Math.min(film[1], v.long - 0.5) - 0.3 && v.now < film[1] + 6, `${v.now.toFixed(1)} from ${film[1].toFixed(1)} of ${v.long.toFixed(1)}`)
+    const v = await s((id) => { const x = window.space, i = x.items.findIndex((it) => it.id === id); return { now: x.video?.currentTime ?? -1, long: x.items[i].b, where: `open ${x.open} of ${i}, group ${x.groupOf[i]}, zoom ${x.z.x.toFixed(2)}, film ${x.video ? `ready ${x.video.readyState}, ${x.video.paused ? 'paused' : 'playing'}` : 'none'}` } }, film[0])
+    check('a film found that way opens at that second', film[1] <= v.long && v.now >= Math.min(film[1], v.long - 0.5) - 0.3 && v.now < film[1] + 6, `${v.now.toFixed(1)} from ${film[1].toFixed(1)} of ${v.long.toFixed(1)}, ${v.where}`)
     await shot(p, 'found'); await s(() => window.space.go(window.space.centerItem(), 0)); await p.waitForTimeout(2500)
   }
 }
-{ const f = await hunt(none); check('what is hidden never comes up', !f.set || f.n === every, `${f.n}`); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(2500) }
+{ const f = await hunt(none); check('what is hidden never comes up', !f.set || f.n === every, `${f.n}`); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(2500)
+  // The one before is still set, since nothing was found instead of it.
+  if (await p.$('.dock .find.set')) await p.click('.dock .find.set button:last-child'); await p.waitForTimeout(3000)
+  check('Show Everything Again brings them all back', await s((n) => window.space.order.length === n, every)) }
 { const typed = [word, none].filter((w) => sent.some((x) => decodeURIComponent(x).toLowerCase().includes(w.toLowerCase()))); check('nothing typed is in an address or leaves the browser', !typed.length && !(await p.evaluate((w) => location.href.includes(w), word))) }
 p.off('request', note)
 await p.waitForTimeout(2500); await shot(p, 'search')
