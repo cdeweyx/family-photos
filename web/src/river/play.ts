@@ -3,7 +3,7 @@ import { signal } from '@preact/signals'
 import { clamp } from '../core/spring.ts'
 import { opens } from './layout.ts'
 import { PHOTO, type Space } from './space.ts'
-import { by, cat, chrome, live, narrowed } from './store.ts'
+import { by, chrome, live, narrowed } from './store.ts'
 
 export const show = signal<{ paused: boolean; dark: boolean; year: string } | null>(null)
 const NOTHING = { paused: false, dark: false, year: '' }
@@ -44,23 +44,6 @@ function stops(s: Space): number[] {
   return s.stripMarks.flatMap((_, band) => opens(s.items, l.filter((i) => s.bandOfItem[i] === band), s.frontAt(band)))
 }
 
-/** The time of year decides what comes first: Christmases in December, Halloweens at the end of October. */
-export function inSeason(day = new Date()): string | null {
-  const m = day.getMonth(), d = day.getDate()
-  return m === 11 || (m === 0 && d === 1) ? 'christmas' : m === 9 && d > 20 ? 'halloween' : null
-}
-function seasonFirst(s: Space, l: number[]): number[] {
-  const mine = new Set(cat.value?.traditions?.find((t) => t.key === inSeason())?.items)
-  if (!mine.size) return l
-  // Two from each year of it, then the whole life from the beginning.
-  const by = new Map<string, number[]>()
-  for (const i of s.order) if (mine.has(s.items[i].id) && !s.items[i].dmg && s.items[i].star !== -1) { const y = s.items[i].d.slice(0, 4); by.set(y, [...(by.get(y) ?? []), i]) }
-  const best = (i: number) => (s.items[i].pl ? 3 : 0) + (s.items[i].star ?? 0) / 3 + s.items[i].q + (s.items[i].face ?? 0) + (s.items[i].said ? 0.3 : 0)
-  const first = [...by.values()].flatMap((g) => g.sort((a, b) => best(b) - best(a)).slice(0, 2)).sort((a, b) => s.items[a].t - s.items[b].t)
-  const taken = new Set(first)
-  return [...first, ...l.filter((i) => !taken.has(i))]
-}
-
 /** The stop to start at from here: this very picture, or the next one along in the same book. */
 function nearest(s: Space, i: number): number {
   const band = s.bandOfItem[i], mine = list.filter((j) => s.bandOfItem[j] === band), place = s.order.indexOf(i)
@@ -77,7 +60,6 @@ export function play() {
   if (!list.length) return
   chrome.value = false
   // From where you are. With the whole life in view, from the start.
-  if (s.z.to < 0.5 && by.value === 'year' && !narrowed.value) list = seasonFirst(s, list)
   at = s.z.to < 0.5 ? 0 : nearest(s, s.centerItem())
   from = { i: s.centerItem(), z: Math.round(s.z.to) }
   show.value = NOTHING
@@ -133,12 +115,12 @@ async function to(n: number, first = false) {
   const i = list[at], it = s.items[i], from = starts(it)
   if (it.k === 's') s.startAt.set(it.id, from)
   show.value = NOTHING
-  if (s.video && !first) s.hush(500)
+  if (s.video && s.open !== i) s.hush(500)
   s.push(0)
   const near = !first && s.groupOf[i] === s.groupOf[was]
-  if (first || s.reduced) s.go(i, PHOTO, { remember: false, response: 1.5 })
+  if (s.reduced || (first && s.open === i)) s.go(i, PHOTO, { remember: false, response: 1.5 })
   else if (near) s.travel(i, 0.9)
-  else if (s.bandOf(was) === s.bandOf(i)) {
+  else if (first ? s.open >= 0 || by.value !== 'year' : s.bandOf(was) === s.bandOf(i)) {
     // The same year: the room goes dark for a breath, and it's another day.
     set({ dark: true })
     await wait(430)
@@ -148,7 +130,8 @@ async function to(n: number, first = false) {
     if (mine !== turn) return
     set({})
   } else {
-    // Another year: the front of its box comes up over everything, and then lifts away.
+    // Another year, or the first: the front of its box comes up over everything, and then lifts away. Flying there from the ledge would pass
+    // through every closeness on the way, and the picture would grow, shrink and grow again.
     set({ dark: true, year: s.items[i].d.slice(0, 4) })
     await wait(640)
     if (mine !== turn) return

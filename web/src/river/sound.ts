@@ -3,12 +3,12 @@
 import { clamp } from '../core/spring.ts'
 
 let ctx: AudioContext | null = null
-/** The first sound anything makes has the browser go looking for speakers, and the page stands still for an eighth of a second.
- *  Asked for as a list, it looks in the background, and the first press finds it done. */
-export function warm() { void navigator.mediaDevices?.enumerateDevices?.().catch(() => {}) }
+/** Starting the Mac's sound takes a fifth of a second and stops everything while it does, so it happens while the page loads and never under a press. */
+export function warm() { try { ctx ??= new AudioContext() } catch { /* No sound to be had. The films still play. */ } }
 /** Browsers only allow sound after a click or a key, so this has to be called from one. */
 export function wake() {
-  ctx ??= new AudioContext()
+  warm()
+  if (!ctx) return
   if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
 }
 

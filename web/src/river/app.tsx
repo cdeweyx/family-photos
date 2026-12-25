@@ -8,7 +8,7 @@ import { Labels } from './labels.ts'
 import { Shelf } from './shelf.ts'
 import { Name } from './mark.tsx'
 import { Strip, type StripHandle } from './strip.tsx'
-import { wake, warm } from './sound.ts'
+import { wake } from './sound.ts'
 import { One, toggleMute, togglePlay } from './one.tsx'
 import { WAYS, books, current, everythingBack, widen } from './views.ts'
 import { Dock, choosing, seek, up, useGlass } from './dock.tsx'
@@ -89,7 +89,6 @@ export function App() {
       el.onpause = () => (playing.value = false)
     }
     space.onPlaying = (on) => (playing.value = on)
-    warm()
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { capture: true, passive: true })
     space.onSilenced = () => (muted.value = true)
     space.onTapOpen = () => { if (space.video) togglePlay(); else full.value = !full.value }

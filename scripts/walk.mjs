@@ -81,6 +81,7 @@ await p.goBack(); await wait(1500); check('Back goes from a picture to its album
 await key('p', 1, 4200)
 check('with no words over the picture', await s(() => !document.querySelector('.show h2, .show-words')))
 check('p plays by itself', await s(() => !!document.querySelector('.show') && window.space.open >= 0))
+check('from the first book on', await s(() => window.space.bandOfItem[window.space.open] === 0))
 const f = await s(() => window.space.open); await key('ArrowRight', 1, 7000)
 check('right arrow skips ahead', (await s(() => window.space.open)) !== f)
 await key(' ', 1, 300); check('space pauses', await s(() => !!document.querySelector('[aria-label="Keep playing"]')))
