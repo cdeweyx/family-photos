@@ -50,6 +50,20 @@ await p.waitForFunction((end) => { const v = window.space.video; return !v.seeki
 await p.waitForTimeout(700); await shot(p, 'film')
 check('its length matches the file', await s(() => { const i = window.space.items[window.space.open], d = window.space.video.duration; return i.a === 0 && i.b < d && d - i.b < 0.4 }), await s(() => `${window.space.items[window.space.open].b} of ${window.space.video.duration}`))
 await p.waitForFunction(() => window.space.video.currentTime < 4, null, { timeout: 15000 }).then(() => check('then starts over', true), () => check('then starts over', false))
+// A picture whose moment isn't drawn from its year, opened from a link. Going back from one once lost every album until a reload.
+{ const i = await s(() => { const w = window.space; return w.groups.find((g) => !g.items.some((i) => w.layouts[1].alpha[i] > 0))?.items[0] ?? -1 })
+  check('there is a moment that waits behind its year', i >= 0)
+  if (i >= 0) for (const way of ['Escape', 'the button', "the browser's Back"]) {
+    const l = await c.newPage(); watch(l)
+    await l.goto(`${url}/#${await s((i) => window.space.items[i].id, i)}`); await l.waitForFunction(() => window.space?.open >= 0, null, { timeout: 60000 }); await l.waitForTimeout(2000)
+    const seen = []
+    for (let k = 0; k < 2; k++) {
+      if (way === 'Escape') await l.keyboard.press('Escape'); else if (way === 'the button') await l.click('.way-back'); else await l.goBack({ waitUntil: 'commit' }).catch(() => {})
+      await l.waitForTimeout(2500)
+      seen.push(await l.evaluate(() => { const w = window.space, c = w.cur; return [...w.order].some((i) => !Number.isFinite(c[i * 4])) ? -1 : [...w.order].filter((i) => w.alpha[i] > 0.3 && c[i * 4] > 0 && c[i * 4] < w.W).length }))
+    }
+    check(`going back from it with ${way} still shows the albums`, seen.every((n) => n > 0), seen.join(', then ')); await l.close()
+  } }
 // Back home, then Play and the search.
 await s(() => window.space.go(window.space.centerItem(), 0)); await p.waitForTimeout(2500)
 await p.click('.dock .play')

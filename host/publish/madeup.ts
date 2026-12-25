@@ -62,6 +62,8 @@ export async function madeUp(root: string, o: { each?: number; films?: number } 
     const [t, t2] = spanOf(DAYS[k])
     moments.push({ id: `Album (1)|secret folder ${k}`, from, to: items.length, hero: items[from + 1].id, t, t2, conf: 4, title, place: k % 2 ? 'Fernhill, Oregon' : 'Lake Wren' })
   }
+  // A moment with nothing worth showing large. It waits behind its year's cover, and going back from it once lost every album.
+  { const from = items.length, [t, t2] = spanOf('2009-12-05'); for (let i = 0; i < 2; i++, n++) await add(n, 11, '2009-12-05', { star: -1, name: 'Blurry Boots' }); moments.push({ id: 'Album (1)|secret folder blurry', from, to: items.length, hero: items[from].id, t, t2, conf: 4, title: 'Blurry Boots' }) }
   // The hidden one, magenta, in the middle of the third moment, with a title written for it.
   const secret = await add(9999, 2, DAYS[2], { name: 'A Secret Nobody Sees' }, 300), it = items.pop()!
   writeFileSync(join(p.originals, files[secret]), await sharp({ create: { width: 1500, height: 1000, channels: 3, background: '#ff00ff' } }).jpeg().toBuffer())
