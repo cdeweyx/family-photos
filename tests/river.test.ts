@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { developed, sheetsFirst } from '../web/src/core/textures.ts'
 import { cellsOf } from '../web/src/river/gpu.ts'
 import type { Catalog, Item, Moment } from '../web/src/core/types.ts'
-import { close, everything, layAll, moments, restAt, single, years } from '../web/src/river/layout.ts'
+import { asRead, close, everything, layAll, moments, restAt, single, years } from '../web/src/river/layout.ts'
 import { bound } from '../web/src/river/binding.ts'
 import { ageless, captionOf, filed, tellsAge, timeline, unfit, when } from '../web/src/river/groups.ts'
 import { applyEdits, spanOf } from '../shared/apply.ts'
@@ -95,6 +95,11 @@ describe('layouts', () => {
     for (const i of shown) { expect(Math.abs(l.rect[i * 4 + 1]) + l.rect[i * 4 + 3] / 2).toBeLessThan(s.h / 2); expect(l.rect[i * 4 + 3]).toBeGreaterThan(s.h * 0.5) }
     const xs = shown.map((i) => [l.rect[i * 4] - l.rect[i * 4 + 2] / 2, l.rect[i * 4] + l.rect[i * 4 + 2] / 2]).sort((p, q) => p[0] - q[0])
     for (let k = 1; k < xs.length; k++) expect(xs[k][0]).toBeGreaterThan(xs[k - 1][1])
+  })
+  it.each([['a desk', stage], ['a phone', { ...stage, w: 390, h: 640, pad: 16 }]])('reads an open album down each column, then the next, on %s', (_, s) => {
+    const l = years(cat.items, groups, s), list = asRead(l, groups.flatMap((g) => g.items)), left = (i: number) => l.rect[i * 4] - l.rect[i * 4 + 2] / 2
+    expect(list.length).toBe(cat.items.filter((_, i) => l.alpha[i] > 0.5).length)
+    for (let k = 1; k < list.length; k++) { const [a, b] = [list[k - 1], list[k]]; if (left(b) - left(a) < 40) expect(l.rect[b * 4 + 1]).toBeGreaterThan(l.rect[a * 4 + 1]); else expect(left(b)).toBeGreaterThan(left(a)) }
   })
   it('hangs the second picture right under the first on a phone, whatever shape they are', () => {
     const c = made(Array.from({ length: 24 }, (_, n) => [`2008-${String(1 + (n >> 1)).padStart(2, '0')}-${n % 2 ? 20 : 10}`, 1 + n % 5]))

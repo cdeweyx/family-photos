@@ -37,6 +37,22 @@ export function books(cat: Catalog, way: Way, keep: Keep = kept): Group[] {
   return led(cat, groups.map((g) => { const l = books.get(g.band)!, still = l.filter((i) => cat.items[i].k === 'p'); return { ...g, about: new Set(l), ...(g.front === undefined && l.length && { front: cover(cat.items, still.length ? still : l) }) } }))
 }
 
+/** What's kept and how it's bound, small enough to go in the browser's history, so a reload finds the same books. */
+export interface Shelved { way: Way; label?: string; only?: string[]; plain?: string[]; instead?: Way }
+export const shelved = (): Shelved => ({ way: by.value, ...(only && narrowed.value && { label: narrowed.value.label, only: [...only], ...(plain && { plain: [...plain] }), ...(instead.value && { instead: instead.value }) }) })
+/** Those same books again, or nothing if there are none any more. */
+export function unshelve(cat: Catalog, was: Shelved): Group[] | null {
+  if (!WAYS.some((w) => w.id === was.way)) return null
+  only = was.only ? new Set(was.only) : null
+  plain = was.plain ? new Set(was.plain) : null
+  const groups = books(cat, was.way)
+  if (!groups.length) { only = plain = null; return null }
+  by.value = was.way
+  narrowed.value = only ? { label: was.label ?? '', count: only.size } : null
+  instead.value = was.instead ?? null
+  return groups
+}
+
 /** Everything goes up and comes down in other books. */
 export function bindBy(cat: Catalog, way: Way) {
   const s = live.space!, groups = books(cat, way)
