@@ -454,6 +454,30 @@ export class Space {
 
   // ---- camera ----
 
+  /** Going a long way along: the pages in the middle are left out, so it's one turn of the page and not a hundred flying by. Between the two ends of the way, what's past `at` stands `by` closer. */
+  private short: { lo: number; hi: number; at: number; by: number; to: number } | null = null
+  /** The camera goes there at this closeness, by the short way if it's far. */
+  private slide(to: number, response: number) {
+    this.whole()
+    const lo = Math.min(to, this.cam.x), hi = Math.max(to, this.cam.x), way = this.W * 2.2
+    if (hi - lo > this.W * 3) this.short = { lo, hi, at: lo + way / 2, by: hi - lo - way, to }
+    this.glide = 0
+    this.cam.response = this.short ? 0.62 : response
+    this.cam.soft = SOFT * 0.7
+    this.cam.to = to
+    this.wake()
+  }
+  private seenFrom() { const h = this.short; return h ? h.lo + (this.cam.x - h.lo) * ((this.W * 2.2) / (h.hi - h.lo)) : this.cam.x }
+  /** Everything's back in its own place, with the same thing in view. */
+  private whole() {
+    const h = this.short
+    if (!h) return
+    const x = this.seenFrom()
+    this.cam.v *= (this.W * 2.2) / (h.hi - h.lo)
+    this.cam.x = x + this.W / 2 > h.at ? x + h.by : x
+    this.lastCam = this.cam.x
+    this.short = null
+  }
   /** Between an album and one picture nothing else is shown on the way: the picture grows straight out of its page, and goes straight back. */
   private straight = false
   /** The two layouts this moment is between, and how far along. The two ways of going agree at both ends, so it can be turned round anywhere. */
@@ -561,21 +585,26 @@ export class Space {
       ca = this.camFor(k, this.pin, this.sx.x)
       cb = u > 0 ? this.camFor(next, this.pin, this.sx.x) : 0
     } else {
-      ca = this.cam.x
+      ca = this.seenFrom()
       cb = 0
     }
-    const U = Math.pow(A.unit, 1 - u) * Math.pow(B.unit, u)
-    const fa = (U / A.unit) * (1 - u), fb = (U / B.unit) * u
+    const ua = straight ? 1 : A.unit, ub = straight ? this.around().s : B.unit, U = Math.pow(ua, 1 - u) * Math.pow(ub, u)
+    const fa = (U / ua) * (1 - u), fb = (U / ub) * u
     // The pinned spot is where both layouts agree. Everything opens out from there.
     const sx = this.zooming ? clamp(this.sx.x, -W, W * 2) : W / 2
     const pa = ca + sx, pb = cb + sx
     this.see = { sx, pa, pb, fa, fb }
+    const cut = this.zooming ? null : this.short
     for (const j of this.order) {
       const o = j * 4
       cur[o] = sx + (ra[o] - pa) * fa + (u > 0 ? (rb[o] - pb) * fb : 0)
       cur[o + 1] = midY + offY + ra[o + 1] * fa + rb[o + 1] * fb
       cur[o + 2] = ra[o + 2] * fa + rb[o + 2] * fb
       cur[o + 3] = ra[o + 3] * fa + rb[o + 3] * fb
+      if (cut && ra[o] > cut.at) {
+        if (ra[o] < cut.at + cut.by) { cur[o] = -1e5; alpha[j] = 0; continue }
+        cur[o] -= cut.by * fa
+      }
       const aa = A.alpha[j], ab = B.alpha[j]
       // Going back to the shelf, everything is still there until it's in its box.
       alpha[j] = straight ? (j === this.pin.i ? 1 : aa) : aa === ab ? aa : aa < ab ? smooth(0.5, 0.96, u) : k === 0 ? 1 - smooth(0.86, 0.985, u) : 1 - smooth(0.04, 0.5, u)
@@ -589,10 +618,10 @@ export class Space {
     const [k, next, u] = this.pair(), z = this.z.x
     const A = this.layouts[k], B = this.layouts[next]
     const { sx, pa, pb, fa, fb } = this.see
-    const deep = z > PHOTO, page = next - k > 1 ? this.around() : null
+    const deep = z > PHOTO, page = next - k > 1 ? this.around() : null, cut = this.zooming ? null : this.short
     return {
       a: A, b: B, k, u,
-      x: (a, b) => sx + (a - pa) * fa + (fb > 0 ? ((page ? page.x(a) : b) - pb) * fb : 0),
+      x: (a, b) => cut && a > cut.at ? (a < cut.at + cut.by ? -1e5 : sx + (a - cut.by - pa) * fa) : sx + (a - pa) * fa + (fb > 0 ? ((page ? page.x(a) : b) - pb) * fb : 0),
       y: (a, b) => this.midY + (k ? 0 : this.offY.x) + a * fa + (page ? page.y(a) : b) * fb,
       size: (a, b) => a * fa + (page ? a * page.s : b) * fb,
       boxes: (A.boxes ?? B.boxes ?? []).map((a, i) => ({ a, b: B.boxes?.[i] ?? a ?? none, rise: (this.rise[i] ?? 0) * (1 - clamp(z, 0, 1)) })),
@@ -715,6 +744,7 @@ export class Space {
     this.riding = false
   }
   private jumpTo(i: number, sx = this.W / 2) {
+    this.short = null
     const l = clamp(Math.round(this.z.x), 0, PHOTO)
     const [a, b] = this.bounds(l)
     this.cam.set(clamp(this.layouts[l].rect[i * 4] - sx, a, b))
@@ -728,6 +758,7 @@ export class Space {
   wake() { this.dirty = 3; if (this.flock.calm < 0.5) this.flock.stir() }
 
   pinchStart(x: number, y: number) {
+    this.whole()
     if (!this.pinching) this.pinAt(x, y, this.z.x > PHOTO - 0.05 && this.at(x, y) < 0 ? this.centerItem() : undefined)
     // A pause of a few frames in the middle of one pinch doesn't make it a second one.
     if (!this.pinching) this.fromAfar = this.z.x < PHOTO - 0.02 || (this.fromAfar && performance.now() - this.pinchDone < 350)
@@ -935,6 +966,7 @@ export class Space {
   /** Dive to a picture (or rise to any level) in one move, and remember the way back. */
   go(i: number, z = PHOTO, opts: { remember?: boolean; response?: number } = {}) {
     if (this.groupOf[i] < 0) return
+    this.whole()
     const ends = (q: number) => q < 1.001 || q > PHOTO - 0.001
     if (ends(z) && (this.straight || ends(this.z.x))) { if (i !== this.pin.i) this.byStep(); this.straight = true } else this.byStep()
     this.place()
@@ -1059,9 +1091,9 @@ export class Space {
     const i = this.coverOf(b)
     if (this.z.to > 0.5 && this.z.to < 1.5 && !this.zooming) {
       const L = this.layouts[1], [lo, hi] = this.bounds(1), to = clamp(L.boxes![band].x - this.inset, lo, hi)
-      if (Math.abs(to - this.cam.x) < this.W * 6 && !this.reduced) { this.glide = 0; this.cam.response = 0.42; this.cam.soft = SOFT * 0.7; this.cam.to = to; return this.wake() }
+      if (!this.reduced) return this.slide(to, 0.42)
       this.snapshot(this.centerItem())
-      if (this.reduced) this.morphDur = 0.3
+      this.morphDur = 0.3
       this.cam.set(to)
       this.glide = 0
       return this.wake()
@@ -1107,22 +1139,18 @@ export class Space {
     const l = clamp(Math.round(this.z.x), 0, PHOTO)
     const [a, b] = this.bounds(l)
     const to = clamp(this.layouts[l].rect[i * 4] - this.W / 2, a, b)
-    if (this.reduced || Math.abs(to - this.cam.x) > this.W * 6) {
-      this.snapshot(this.centerItem())
-      if (this.reduced) this.morphDur = 0.3
-      this.pin = { i, lx: 0, ly: 0 }
-      this.cam.set(to)
-    } else {
-      this.cam.response = response
-      this.cam.soft = SOFT * 0.7
-      this.cam.to = to
-    }
+    if (!this.reduced) return this.slide(to, response)
+    this.snapshot(this.centerItem())
+    this.morphDur = 0.3
+    this.pin = { i, lx: 0, ly: 0 }
+    this.cam.set(to)
     this.glide = 0
     this.wake()
   }
   /** Scrub: a place along the whole life, 0 to 1, straight to that time at this closeness. */
   scrub(p: number) {
     if (!this.order.length) return
+    this.whole()
     if (this.zooming) {
       // Grabbed in the middle of a zoom: the rest of the way is a quick glide from exactly where things are.
       if (Math.abs(this.z.x - this.z.to) > 0.01) { this.snapshot(this.centerItem()); this.delay.fill(0); this.morphDur = 0.3 }
@@ -1215,6 +1243,7 @@ export class Space {
       }
     }
     if (Math.abs(this.glide) > 4) {
+      this.whole()
       this.cam.set(this.cam.x + this.glide * dt)
       this.glide *= Math.pow(0.998, dt * 1000)
       const [a, b] = this.bounds(Math.round(this.z.x))
@@ -1226,11 +1255,16 @@ export class Space {
         this.cam.v = clamp(v, -3200, 3200)
       } else if (Math.abs(this.glide) <= 4) this.glide = 0
       moving = true
-    } else if (!this.zooming) moving = this.cam.step(dt) || moving
+    } else if (!this.zooming) {
+      if (this.short && this.cam.to !== this.short.to) this.whole()
+      const more = this.cam.step(dt)
+      if (this.short && !more) this.short = null
+      moving = more || moving
+    }
     if (this.pushing === 1 && this.pushed < 0.09) { this.pushed += dt * 0.0085; moving = true }
     if (this.pushing === 0 && this.pushed > 0) { this.pushed = Math.max(0, this.pushed - Math.max(0.01, this.pushed) * dt * 1.6); moving = true }
-    this.camSpeed = lerp(this.camSpeed, Math.abs(this.cam.x - this.lastCam) / dt, 0.3)
-    this.lastCam = this.cam.x
+    this.camSpeed = lerp(this.camSpeed, Math.abs(this.seenFrom() - this.lastCam) / dt, 0.3)
+    this.lastCam = this.seenFrom()
 
     if (this.hover !== this.held) { this.held = this.hover; this.heldAt = ms }
     const wantLens = this.pointer.inside && !this.lookAway && this.hover >= 0 && (this.lens.to > 0 || ms - this.heldAt > 80) && this.camSpeed < 240 && this.wheelIdle <= 0 && !this.pointer.down && !this.pinching && this.z.x < 0.5 && !this.reduced && this.pointer.y > this.top - 30
@@ -1247,7 +1281,7 @@ export class Space {
     moving = this.air.step(dt) || moving
     this.rising = this.air.x < 0.002 ? 1 : lerp(this.rising, this.air.to > 0.5 ? 1 : 0, 1 - Math.exp(-dt * 12))
     // The last one's up, so it turns over right there. Past the top nothing moves, and it would only hang.
-    if (this.next && this.air.x > 0.975) { const f = this.next; this.next = null; this.air.set(1); f(); if (!this.reduced) this.air.v = -0.9 }
+    if (this.next && this.air.x > 0.96) { const f = this.next; this.next = null; this.air.set(1); f(); if (!this.reduced) this.air.v = -1.2 }
     // Once a page is open there's nobody left in the air to come back to.
     if (this.air.x > 0 && this.z.x > 0.97 && !this.next && this.z.to >= 1 && this.z.to < PHOTO) { this.air.set(0); this.onAir(false, false) }
 
@@ -1273,7 +1307,7 @@ export class Space {
 
   /** How far the books have gone, 0 to 1. On the way up they stay until their pictures have left, and on the way down they're standing before one lands. */
   private rising = 0
-  private away() { return smooth(lerp(0.5, 0.31, this.rising), lerp(0.84, 0.53, this.rising), this.air.x) }
+  private away() { return smooth(lerp(0.5, 0.31, this.rising), lerp(0.84, 0.46, this.rising), this.air.x) }
 
   private draw(now: number, dt: number) {
     const { gpu, cur, alpha, W, H, items } = this

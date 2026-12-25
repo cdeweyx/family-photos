@@ -91,6 +91,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **Words on glass** stay at 4.5:1 or better over the busiest pictures. The glass takes on more navy or more white as it needs to. With reduced transparency it's nearly solid.
 - **Nothing gets lost on the way down.** When most of what matched has no book that way, it lands by year instead.
 - **Into a picture and back** is one move. The page is gone into around the picture you chose: everything on it grows together and parts to the sides, and it closes the same way. The closeness levels in between are for pinching, and never flash by on a click.
+- **From one album to another far along** is one turn of the page. The pages in between are left out, so nothing flies by.
 - **Loose prints.** A picture with no book in this set (nobody's face in it, or a search left it out) isn't hidden. It rises past the top of the room with the others and waits there, so the wall behind the books stays clean. It comes back down when the books change again.
 - **Who's shown as a person.** Only people the family has named, anywhere: albums, marbles, search, and what a screen reader says. Other faces stay in the data and are never shown, not even as a description.
 - **Whose book.** A picture with several people goes to the named person with the largest face. A face with no name never wins. A picture with nobody named in it stays with the loose prints.

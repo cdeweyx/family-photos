@@ -322,6 +322,8 @@ export class Glass {
       const to = on ? [r!.left + r!.width / 2, r!.top - up + r!.height / 2, (r!.width / 2) * press, (r!.height / 2) * press] : [p.at[0], p.at[1], 0, 0]
       // Glass never crosses the room. When it's needed somewhere else, it forms there.
       if (on && (!p.seen || Math.abs(to[0] - p.at[0]) > 320)) { p.at = [to[0], to[1], to[2] * 0.6, to[3] * 0.6]; p.v = [0, 0, 0, 0]; p.seen = true }
+      // Its words change all at once, so the glass is never narrower than they are.
+      if (s === 'more' && p.seen && on && press === 1 && to[2] > p.at[2]) { p.at[0] = to[0]; p.at[2] = to[2]; p.v[0] = p.v[2] = 0 }
       if (!p.seen) return
       const goes = this.spring(p.at, p.v, to, dt, on ? 240 : 320, on ? 25 : 34, still || (s === 'more' && !this.alone && back < 1))
       going = goes || going
