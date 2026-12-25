@@ -173,9 +173,9 @@ function Shut() {
 function WayBack() {
   const ref = useGlass('main'), z = level.value, at = open.value >= 0 ? open.value : center.value, s = live.space
   if (!s || full.value || z < 0.5) return null
-  const all = narrowed.value ? 'All of these' : WAYS.find((w) => w.id === by.value)!.all, book = s.bookOf(at)
-  const [say, go] = z > 4.2 ? ['Zoom out', () => s.back()]
-    : z >= PHOTO - 0.25 && s.backTo() > 0.5 ? [innerWidth > 700 ? `Back to ${book}` : book.length > 10 ? 'The album' : book, () => s.back()]
+  const all = narrowed.value ? 'All of These' : WAYS.find((w) => w.id === by.value)!.all, book = s.bookOf(at)
+  const [say, go] = z > 4.2 ? ['Zoom Out', () => s.back()]
+    : z >= PHOTO - 0.25 && s.backTo() > 0.5 ? [innerWidth > 700 ? `Back to ${book}` : book.length > 10 ? 'The Album' : book, () => s.back()]
     : [all, () => (z >= PHOTO - 0.25 ? s.back() : s.go(s.centerItem(), 0, { remember: false }))] as const
   return <button class="way-back" ref={ref as never} onClick={go} aria-label={/^(Back|All|Every|Zoom)/.test(say) ? undefined : `Back to ${book}`}><Icon.Left />{say}</button>
 }

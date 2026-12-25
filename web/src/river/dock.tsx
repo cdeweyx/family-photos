@@ -201,12 +201,12 @@ function Bar({ cat }: { cat: Catalog }) {
     <>
       <nav class={'dock' + (asking ? ' asking' : '')} aria-label="Choose what to look at, and which books it's in" onPointerDownCapture={(e) => { mouse.current = e.pointerType === 'mouse' }}>
         {asking
-          ? <label class="find" ref={look as never}><Icon.Search /><input ref={input} value={text} placeholder={words[took]?.text ?? 'Look for anything'} aria-label="Look for anything. A name, a place, a year, or something in the picture" spellcheck={false} autocomplete="off" enterkeyhint="search"
+          ? <label class="find" ref={look as never}><Icon.Search /><input ref={input} value={text} placeholder={words[took]?.text ?? 'Look for Anything'} aria-label="Look for anything. A name, a place, a year, or something in the picture" spellcheck={false} autocomplete="off" enterkeyhint="search"
               onInput={(e) => type(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') enter(); if (e.key === 'Escape') { if (text) type(''); else s.settle(); e.stopPropagation() } }} />
               <button aria-label={text ? 'Clear' : 'Put them back'} onClick={(e) => { e.preventDefault(); if (text) { type(''); input.current?.focus() } else s.settle() }}><Icon.Close /></button></label>
           : set
             ? <div class="find set" ref={look as never}><button class="what" onClick={() => s.throwUp()} aria-label={`Showing ${set.label}. Look for something else`}><Icon.Search /><span>{set.label}</span></button><button aria-label="Show everything again" onClick={() => widen(cat)}><Icon.Close /></button></div>
-            : <button class="find" ref={look as never} aria-label="Look for someone, somewhere or something" onClick={() => s.throwUp()}><Icon.Search /><span>Look for anything</span></button>}
+            : <button class="find" ref={look as never} aria-label="Look for someone, somewhere or something" onClick={() => s.throwUp()}><Icon.Search /><span>Look for Anything</span></button>}
         <div class="bar" ref={main as never} role="group" aria-label="Books by"
           onPointerDown={(e) => { if (e.button) return; grab.current = { x: e.clientX, on: true, moved: false, id: e.pointerId } }}
           onPointerMove={(e) => {
@@ -216,8 +216,7 @@ function Bar({ cat }: { cat: Catalog }) {
             if (g.moved) { s.glass.hold = e.clientX; s.glass.chosen = under(e.clientX); s.wake() }
           }}
           onPointerUp={(e) => drop(e, true)} onPointerCancel={(e) => drop(e, false)}>
-          <span class="by" data-word="0.84" aria-hidden="true">Books by</span>
-          {WAYS.map((w) => <button key={w.id} data-way={w.id} data-word="1" aria-label={`By ${w.one}`} aria-pressed={at === w.id} onClick={() => choose(w)}>{w.one}</button>)}
+          {WAYS.map((w) => <button key={w.id} data-way={w.id} data-word="1" aria-pressed={at === w.id} onClick={() => choose(w)}>{w.one}</button>)}
         </div>
         <button class="play" ref={go as never} aria-label="Sit back and let it play" onClick={() => { if (up.value) s.settle(); play() }}><Icon.Play /><span>Play</span></button>
       </nav>
@@ -228,7 +227,7 @@ function Bar({ cat }: { cat: Catalog }) {
       </div>
       {asking && <div class="also">
         <p role="status" class={n > 0 ? 'sr' : ''}>{n < 0 ? '' : n ? `${n.toLocaleString()} ${n === 1 ? 'picture' : 'pictures'}` : 'Nothing matches that yet'}</p>
-        {n > 0 && took < 0 && <button class="bring" onClick={enter}>{n === 1 ? 'Show this picture' : `Show these ${n.toLocaleString()} pictures`}</button>}
+        {n > 0 && took < 0 && <button class="bring" onClick={enter}>{n === 1 ? 'Show This Picture' : `Show These ${n.toLocaleString()} Pictures`}</button>}
       </div>}
     </>
   )
