@@ -2,8 +2,8 @@
 import type { Catalog } from '../core/types.ts'
 import { bound, type Keep } from './binding.ts'
 import { dye } from '../core/look.ts'
-import { showable } from './groups.ts'
-import { cover, type Group } from './layout.ts'
+import { captionOf, showable } from './groups.ts'
+import { bandsOf, cover, frontOf, type Group } from './layout.ts'
 import { signal } from '@preact/signals'
 import { by, live, narrowed, tell, type Way } from './store.ts'
 
@@ -19,13 +19,22 @@ const kept: Keep = (it) => !only || only.has(it.id)
 /** Of those, the ones that plainly show what was asked for. Their best goes on the front of each book. */
 let plain: Set<string> | null = null
 
+/** The picture on the front of a book leads its moment inside too, with its own words under it. */
+export function led(cat: Catalog, groups: Group[]): Group[] {
+  const out = [...groups]
+  for (const b of bandsOf(groups)) {
+    const f = frontOf(cat.items, b.groups, b.items), n = groups.findIndex((g) => g.band === b.band && g.items.includes(f)), m = cat.moments.find((m) => f >= m.from && f < m.to)
+    if (n >= 0 && m && groups[n].hero !== f) out[n] = { ...groups[n], hero: f, label: captionOf(cat.items[f], m) }
+  }
+  return out
+}
 /** The books for what's kept. Each gets its color from the whole set, so it's the same book however few pictures are in it. */
-function books(cat: Catalog, way: Way, keep: Keep = kept): Group[] {
+export function books(cat: Catalog, way: Way, keep: Keep = kept): Group[] {
   if (way !== 'year') dye([...new Set(bound(cat, way).map((g) => g.band))])
   const groups = bound(cat, way, keep), books = new Map<string, number[]>()
-  if (!plain?.size) return groups
+  if (!plain?.size) return led(cat, groups)
   for (const g of groups) books.set(g.band, [...(books.get(g.band) ?? []), ...g.items.filter((i) => { const it = cat.items[i]; return plain!.has(it.id) && !it.dmg && it.star !== -1 })])
-  return groups.map((g) => { const l = books.get(g.band)!, still = l.filter((i) => cat.items[i].k === 'p'); return { ...g, about: new Set(l), ...(g.front === undefined && l.length && { front: cover(cat.items, still.length ? still : l) }) } })
+  return led(cat, groups.map((g) => { const l = books.get(g.band)!, still = l.filter((i) => cat.items[i].k === 'p'); return { ...g, about: new Set(l), ...(g.front === undefined && l.length && { front: cover(cat.items, still.length ? still : l) }) } }))
 }
 
 /** Everything goes up and comes down in other books. */
@@ -68,9 +77,9 @@ export function bindOnly(cat: Catalog, way: Way, label: string, keep: Keep | nul
 export function current(cat: Catalog): Group[] {
   const v = books(cat, by.value)
   if (v.length || !only) return v
-  only = null
+  only = plain = null
   narrowed.value = null
-  return bound(cat, by.value)
+  return books(cat, by.value)
 }
 
 export function widen(cat: Catalog) {

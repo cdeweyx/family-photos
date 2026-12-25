@@ -45,6 +45,9 @@ export function gapBetween(cat: Catalog, a: number, b: number): Group['gap'] {
   return { label: a + 1 === b - 1 ? String(a + 1) : `${a + 1} to ${b - 1}`, sub: 'No pictures yet', wide: b - a > 5 ? 1 : 0.5 }
 }
 
+/** What goes under a picture that stands for its moment. The title was written for the moment's best one, so another keeps the name someone gave it. */
+export const captionOf = (it: Item, m: Moment) => ageless((it.id !== m.hero && it.ns && it.name) || (m.title ?? it.name ?? ''))
+
 /** The whole archive, moment by moment. */
 export function timeline(cat: Catalog, only?: (it: Item, i: number) => boolean): Group[] {
   const out: Group[] = []
@@ -59,7 +62,7 @@ export function timeline(cat: Catalog, only?: (it: Item, i: number) => boolean):
     const y = years.get(m.id)!
     const gap = last && y !== last ? gapBetween(cat, last, y) : undefined
     last = y
-    out.push({ key: m.id, items: list, hero, label: ageless(m.title ?? cat.items[hero].name ?? ''), band: String(y), ...(gap && { gap }) })
+    out.push({ key: m.id, items: list, hero, label: captionOf(cat.items[hero], m), band: String(y), ...(gap && { gap }) })
   })
   return out
 }

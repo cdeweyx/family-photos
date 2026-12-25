@@ -89,7 +89,7 @@ function behind(out: Layout, list: number[], front: number) {
   for (const i of list) if (i !== front) put(out, i, out.rect[f], out.rect[f + 1], out.rect[f + 2] * 0.5, out.rect[f + 3] * 0.5, 0)
 }
 const yearOfBand = (band: string) => band.split('|').pop()!
-function bandsOf(groups: Group[]) {
+export function bandsOf(groups: Group[]) {
   const out: { band: string; groups: Group[]; items: number[]; gap?: Group['gap'] }[] = []
   for (const g of groups) {
     const b = out[out.length - 1]
