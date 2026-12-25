@@ -9,12 +9,12 @@ import type { Catalog, Item } from '../../web/src/core/types.ts'
 import { find } from '../photos/files.ts'
 import { bare, parts } from './jpeg.ts'
 import { cut, lasts, RECIPE } from './film.ts'
-import { audit, readEdits, trim, type Cut, type Line } from './trim.ts'
+import { audit, readEdits, trim, type Cut, type Line, type Wording } from './trim.ts'
 import { search } from './search.ts'
 import { each } from './store.ts'
 import { Turns } from './turns.ts'
 
-export interface Places { library: string; originals: string; /** Where this keeps its own work. */ out: string; /** What the online ids are made from: the file key. */ key: string; /** Films that go up with the date burned into them, because Conor said so for each one. Any other stays home. */ dated?: string[]; /** Names of people outside the family, which no title or caption says online. */ others?: string[]; /** The few names that go from the spoken words too. */ unsaid?: string[] }
+export interface Places { library: string; originals: string; /** Where this keeps its own work. */ out: string; /** What the online ids are made from: the file key. */ key: string; /** Films that go up with the date burned into them, because Conor said so for each one. Any other stays home. */ dated?: string[]; /** Names of people outside the family, which no title or caption says online. */ others?: string[]; /** The few names that go from the spoken words too. */ unsaid?: string[]; /** What's said another way online, and what can't go up at all. */ swaps?: Wording['swaps']; never?: Wording['never'] }
 /** What a picture is called online. The library's own ids come from where a file is kept, and a scene's also says which tape it's on and how far along, so they stay home. */
 export const online = (key: string) => (id: string) => `${id[0]}${createHmac('sha256', key).update(`id ${id}`).digest('hex').slice(0, 10)}${id.includes('-') ? '-00000' : ''}`
 /** One file that goes up. `what` is its name before it's scrambled, and `own` is the library's id for the picture. */
@@ -54,7 +54,7 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
   if (!existsSync(join(lib, 'edits.jsonl'))) throw new Error("edits.jsonl is missing, so there's no way to know what's hidden. Nothing was published.")
   const raw: Catalog = json('catalog.json'), originals: Record<string, string> = json('files.json')
   const t = trim(raw, readEdits(readFileSync(join(lib, 'edits.jsonl'), 'utf8')), (id): Line[] => { const f = join(lib, 'said', `${id}.json`); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : [] },
-    (id) => { const f = join(lib, 'analysis/vision', `${id}.json`); return existsSync(f) ? ((JSON.parse(readFileSync(f, 'utf8')).ocr ?? []) as { text: string }[]).map((x) => x.text).join(' ') : '' }, new Set(p.dated), p.others, p.unsaid)
+    (id) => { const f = join(lib, 'analysis/vision', `${id}.json`); return existsSync(f) ? ((JSON.parse(readFileSync(f, 'utf8')).ocr ?? []) as { text: string }[]).map((x) => x.text).join(' ') : '' }, new Set(p.dated), p.others, p.unsaid, p.swaps)
   const book = new Notebook(join(out, 'notebook.json')), files: Made[] = [], cuts = new Map(t.cuts.map((c) => [c.item, c])), films = { secs: 0, todo: 0, made: 0 }, as = online(p.key)
   const original = (id: string) => { const f = originals[id] && resolve(orig, originals[id]); if (!f || !within(f, orig)) throw new Error("A picture's original isn't where the library says."); return f }
   /** The Worker's own list of addresses decides what each file is called, so nothing goes up that it can't serve. */
@@ -144,8 +144,8 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
   const page = new Map<string, Buffer>(), sheets = await sheet(t.cat.items, lib)
   sheets.forEach((b, n) => page.set(`lib/media/micro-${n}.jpg`, b))
   t.cat.micro = { stamp: sha(Buffer.concat(sheets)).slice(0, 12), pages: sheets.length, cell: CELL, page: PAGE }
-  const wrong = audit(JSON.stringify(t.cat) + [...t.lines.values()].map(() => '').join(''), raw, t.hidden, p.others, p.unsaid)
-  for (const l of t.lines.values()) wrong.push(...audit(JSON.stringify({ said: l.map((x) => x[2]) }), raw, t.hidden, [], p.unsaid))
+  const wrong = audit(JSON.stringify(t.cat) + [...t.lines.values()].map(() => '').join(''), raw, t.hidden, p.others, p.unsaid, p.never)
+  for (const l of t.lines.values()) wrong.push(...audit(JSON.stringify({ said: l.map((x) => x[2]) }), raw, t.hidden, [], p.unsaid, p.never))
   if (wrong.length) throw new Error(`Something private is still in what would go up: ${[...new Set(wrong)].join(', ')}. Nothing was published.`)
   // From here on everything goes by its online id.
   const shown = t.cat.items.map((i) => i.id), renamed = (l: { items: string[]; front?: string }[] = []) => { for (const x of l) { x.items = x.items.map(as); if (x.front) x.front = as(x.front) } }
