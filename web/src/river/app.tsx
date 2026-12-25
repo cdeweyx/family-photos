@@ -60,7 +60,9 @@ export function App() {
       if (show.value) return
       // Moving around inside a picture isn't reaching for a control.
       if (!chrome.value && (reach || level.value <= 4.2)) chrome.value = true
-      idle = window.setTimeout(() => {
+      idle = window.setTimeout(function still() {
+        // Not while it's telling you about a photo you're saving, or needs another tap.
+        if (document.querySelector('.save.telling')) return void (idle = window.setTimeout(still, 1300))
         // Once your hands are still, there's only the picture.
         if (open.value >= 0 && (innerWidth >= 700 || level.value > 4.2) && !show.value && !document.activeElement?.closest('.one, .top') && !(HOVERS && document.querySelector('.one :hover, .top > :hover'))) chrome.value = false
       }, level.value > 4.2 ? 1300 : 5200)

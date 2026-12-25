@@ -1,9 +1,10 @@
-// Around one open picture: the ones before and after it, and a film's own controls. Nothing else.
+// Around one open picture: the ones before and after it, a photo's way to be saved, and a film's own controls. Nothing else.
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Catalog, Item } from '../core/types.ts'
 import { clock } from '../core/time.ts'
 import { clamp } from '../core/spring.ts'
 import { live, muted, open, playing } from './store.ts'
+import { Save } from './save.tsx'
 import * as Icon from './icons.tsx'
 
 export function One({ cat }: { cat: Catalog }) {
@@ -17,6 +18,7 @@ export function One({ cat }: { cat: Catalog }) {
       <button class="turn before" aria-label="Previous picture" disabled={k <= 0} onClick={() => s.step(-1)}><Icon.Left /></button>
       {it.k === 's' && <Player it={it} key={it.id} />}
       <button class="turn after" aria-label="Next picture" disabled={k >= s.order.length - 1} onClick={() => s.step(1)}><Icon.Right /></button>
+      {it.k === 'p' && <Save cat={cat} it={it} i={last.current} on={i >= 0} />}
     </div>
   )
 }

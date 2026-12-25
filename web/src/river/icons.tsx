@@ -10,3 +10,5 @@ export const Sound = ({ off }: { off?: boolean }) => <I><path d="M4 8v4h2.6L10 1
 export const Back = () => <I><path d="M12 4.5 6.5 10l5.5 5.5" /></I>
 export const Left = () => <I><path d="M16.500 10h-13M9 4.200 3.200 10 9 15.800" /></I>
 export const Right = () => <I><path d="M3.500 10h13M11 4.200l5.800 5.800-5.800 5.800" /></I>
+/** An arrow coming down onto a line. Once it has landed, it's a check. */
+export const Save = () => <I><g class="down"><path d="M10 2.200v9.600M5.400 7.400 10 12l4.600-4.600" /><path d="M4 16.200h12" /></g><path class="check" pathLength="1" d="m4.200 10.200 3.900 3.900 7.700-8.600" /></I>
