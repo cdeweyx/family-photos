@@ -7,7 +7,7 @@ type Done = (levels: Pixels[] | null) => void
 /** How much may go to the graphics card in one frame, shared by every size of picture. More than this at once and the frame is late. */
 export class Allowance {
   left = 0
-  fresh() { this.left = 4e6 }
+  fresh(times = 1) { this.left = 4e6 * times }
   /** How many rows of `width` pixels still fit, up to `want`. */
   rows(width: number, want: number) {
     const n = Math.min(want, Math.floor(this.left / (width * 4)))
@@ -55,7 +55,7 @@ export class Decoder {
   }
 }
 
-interface PoolSpec { cell: [number, number]; grid: [number, number]; layers: number; mips: number; inflight: number; url: (it: Item) => string | null; rot: boolean; /** Most visits never need it, so it takes no room until then. */ rare?: boolean }
+interface PoolSpec { cell: [number, number]; grid: [number, number]; layers: number; mips: number; inflight: number; url: (it: Item) => string | null; rot: boolean; /** Most visits never need it, so it takes no room until then. */ rare?: boolean; /** Each has its own place and keeps it, and one that's been asked for always comes. */ stays?: boolean }
 
 /** A texture array cut into equal cells, holding whichever pictures were wanted most recently. */
 export class Pool {
@@ -69,8 +69,14 @@ export class Pool {
   private itemIn: Int32Array
   private used: Float64Array
   private pending = new Map<number, number>()
+  /** How long the last one took to come, in milliseconds. */
+  took = Infinity
   /** Ones that didn't come, how often, and when to ask again: soon at first, then once a minute. The server may only be restarting. */
   private failed = new Map<number, { n: number; at: number }>()
+  /** It didn't come, and it isn't time to ask again. */
+  off(it: number) { return (this.failed.get(it)?.at ?? 0) > performance.now() }
+  /** The ones it's waiting to ask for again. */
+  get late() { return [...this.failed.keys()].filter((it) => this.off(it)) }
   /** When the next of those still wanted is due, in milliseconds, or 0. */
   get due() { let at = 0; for (const f of this.failed.values()) at = at ? Math.min(at, f.at) : f.at; return at }
   private ready: { item: number; levels: Pixels[]; slot: number; level: number; row: number }[] = []
@@ -116,7 +122,7 @@ export class Pool {
     this.free = Array.from({ length: this.capacity }, (_, i) => this.capacity - 1 - i)
   }
   /** Ask for these, best first. Call every frame. Returns true while something is still on its way. */
-  want(list: number[], now: number): boolean {
+  want(list: number[], now: number, inflight = this.spec.inflight): boolean {
     if (list.length) { this.last = now; if (!this.tex) this.make() } else this.rest(now)
     this.frame++
     const max = Math.min(list.length, this.capacity)
@@ -128,26 +134,26 @@ export class Pool {
       const slot = this.slotOf[it]
       if (slot >= 0) this.used[slot] = this.frame
     }
-    for (const [it, job] of this.pending) if (!keep.has(it)) {
+    if (!this.spec.stays) for (const [it, job] of this.pending) if (!keep.has(it)) {
       this.dec.cancel(job)
       this.pending.delete(it)
     }
     for (const it of this.failed.keys()) if (!keep.has(it)) this.failed.delete(it)
     // Nor is there any use for one that's here but was scrolled past before its turn.
-    this.ready = this.ready.filter((r) => { const ok = r.slot >= 0 || keep.has(r.item); if (!ok) letGo(...r.levels); return ok })
-    for (let i = 0; i < max && this.pending.size + this.ready.length < this.spec.inflight; i++) {
+    this.ready = this.ready.filter((r) => { const ok = this.spec.stays || r.slot >= 0 || keep.has(r.item); if (!ok) letGo(...r.levels); return ok })
+    for (let i = 0; i < max && this.pending.size + this.ready.length < inflight; i++) {
       const it = list[i]
-      if (this.slotOf[it] >= 0 || this.pending.has(it) || (this.failed.get(it)?.at ?? 0) > performance.now()) continue
+      if (this.slotOf[it] >= 0 || this.pending.has(it) || this.off(it)) continue
       if (this.ready.some((r) => r.item === it)) continue
       const url = this.spec.url(this.items[it])
       if (!url) continue
       started++
-      const id = this.items[it].id
+      const id = this.items[it].id, asked = performance.now()
       const job = this.dec.get({ url, w: this.spec.cell[0], h: this.spec.cell[1], mips: this.spec.mips, rot: this.spec.rot ? this.items[it].rot ?? 0 : 0, fit: 'stretch' }, (levels) => {
         // One that was called off on the way isn't one that didn't come.
         const wanted = this.pending.get(it) === job
         if (wanted) this.pending.delete(it)
-        if (levels) this.failed.delete(it)
+        if (levels) { this.failed.delete(it); this.took = performance.now() - asked }
         if (levels && this.items[it]?.id === id) this.ready.push({ item: it, levels, slot: -1, level: 0, row: 0 })
         else if (levels) letGo(...levels)
         else if (wanted) { const n = (this.failed.get(it)?.n ?? 0) + 1; this.failed.set(it, { n, at: performance.now() + Math.min(60000, 1000 * 2 ** n) }) }
@@ -187,7 +193,7 @@ export class Pool {
     while (ready.length) {
       const r = ready[0]
       if (r.slot < 0) {
-        if (this.slotOf[r.item] >= 0 || (r.slot = this.take()) < 0) { letGo(...r.levels); ready.shift(); continue }
+        if (this.slotOf[r.item] >= 0 || (r.slot = this.spec.stays ? r.item : this.take()) < 0) { letGo(...r.levels); ready.shift(); continue }
         // Nobody else gets this place while it's being filled.
         this.used[r.slot] = Infinity
       }
@@ -229,40 +235,91 @@ const KEEP = {
   desk: { mid: 12, large: 26, cell: 1280, flip: 16 },
 }
 
+/** How many colors to a row. */
+const TINTS = 64
+/** On a quick line everything's here before anyone could look at a blank, so it comes up at once. */
+const SOON = 0.9
+/** How far a picture has come up, 0 to 1, `t` seconds after its sheet came. Each starts in its own time, so a sheet never shows as a block. */
+export function developed(t: number, n: number, soon: boolean): number {
+  const x = soon ? t / 0.16 : (t - ((n * 0.618034) % 1) * 0.3) / 0.5, k = Math.min(1, Math.max(0, x))
+  return k * k * (3 - 2 * k)
+}
+/** The sheets still to come: those in sight, the fullest first, then the rest, the nearest to what's in sight first. `seen` is how many are in sight. */
+export function sheetsFirst(sight: ArrayLike<number>, here: (s: number) => boolean): { list: number[]; seen: number } {
+  const all = Array.from(sight, (_, s) => s), top = all.reduce((a, s) => (sight[s] > sight[a] ? s : a), 0), list = all.filter((s) => !here(s))
+  list.sort((a, b) => sight[b] - sight[a] || Math.abs(a - top) - Math.abs(b - top) || a - b)
+  return { list, seen: list.filter((s) => sight[s] > 0).length }
+}
+
 /** Every size of picture the space needs, from a 64 px cell that's always there to a 1280 px one. */
 export class Textures {
-  micro: WebGLTexture
+  /** Every picture at 64 px, on sheets that stay. They come a few at a time, the ones in sight first. */
+  sheets: Pool
   mid: Pool
   large: Pool
   flip: Pool
   readonly dec = new Decoder()
   readonly can = new Allowance()
-  microReady: Promise<void>
-  constructor(gl: WebGL2RenderingContext, cat: Catalog, held: Held = 'desk') {
+  /** Each picture's own color, and how far it's come up from that, 0 to 255. Until its sheet is here it's a blank print. */
+  readonly tint: WebGLTexture
+  private ink: Uint8Array
+  private up: Uint8Array
+  private per: number
+  private first = -1
+  /** Every sheet is here and every picture has come up. */
+  whole = false
+  private gl: WebGL2RenderingContext
+  /** `made` is every picture in the order the sheets were made in. */
+  constructor(gl: WebGL2RenderingContext, cat: Catalog, held: Held = 'desk', made: Item[] = cat.items) {
     const keep = KEEP[held]
     const { page, pages, stamp, cell } = cat.micro
-    this.micro = gl.createTexture()!
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.micro)
-    const mips = Math.log2(cell) - 1
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, mips, gl.RGBA8, page, page, pages)
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    const load = async (i: number) => {
-      const res = await fetch(`/lib/media/micro-${i}.jpg?${stamp}`)
-      shut(res.status)
-      if (!res.ok) throw new Error(String(res.status))
-      const bmp = await createImageBitmap(await res.blob())
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.micro)
-      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, page, page, 1, gl.RGBA, gl.UNSIGNED_BYTE, bmp)
-      bmp.close()
-    }
-    const smooth = () => { gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.micro); gl.generateMipmap(gl.TEXTURE_2D_ARRAY) }
-    // The page opens even when one of these won't come. It keeps asking, and the sharper pictures arrive on their own.
-    const again = (i: number, wait: number) => void setTimeout(() => load(i).then(smooth, () => again(i, Math.min(60000, wait * 2))), wait)
-    this.microReady = Promise.all(Array.from({ length: pages }, (_, i) => load(i).catch(() => again(i, 1000)))).then(smooth)
+    this.gl = gl
+    this.per = (page / cell) ** 2
+    this.up = new Uint8Array(pages)
+    this.sheets = new Pool(gl, this.dec, this.can, Array.from({ length: pages }, (_, i) => ({ id: String(i) }) as Item), { cell: [page, page], grid: [1, 1], layers: pages, mips: Math.log2(cell) - 1, inflight: 3, url: (it) => `/lib/media/micro-${it.id}.jpg?${stamp}`, rot: false, stays: true })
+    const n = made.length
+    this.ink = new Uint8Array(TINTS * Math.ceil(n / TINTS) * 4)
+    made.forEach((it, i) => { const c = parseInt(it.c?.replace('#', '') ?? '', 16); const v = Number.isNaN(c) ? 0xb9c0c6 : c; this.ink[i * 4] = v >> 16; this.ink[i * 4 + 1] = (v >> 8) & 255; this.ink[i * 4 + 2] = v & 255 })
+    this.tint = gl.createTexture()!
+    // This place is never used for anything else, so it's set once.
+    gl.activeTexture(gl.TEXTURE7)
+    gl.bindTexture(gl.TEXTURE_2D, this.tint)
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, TINTS, this.ink.length / 4 / TINTS)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+    this.colors()
     this.mid = new Pool(gl, this.dec, this.can, cat.items, { cell: [320, 320], grid: [6, 6], layers: keep.mid, mips: 4, inflight: 24, url: (it) => mediaUrl(it, 's'), rot: true })
     this.large = new Pool(gl, this.dec, this.can, cat.items, { cell: [keep.cell, keep.cell], grid: [1, 1], layers: keep.large, mips: 4, inflight: 4, url: (it) => mediaUrl(it, 'm'), rot: true })
     this.flip = new Pool(gl, this.dec, this.can, cat.items, { cell: [1152, 576], grid: [1, 1], layers: keep.flip, mips: 2, inflight: 4, url: (it) => (it.flip ? flipUrl(it) : null), rot: false, rare: held !== 'desk' })
+  }
+  private colors() {
+    const { gl } = this
+    gl.activeTexture(gl.TEXTURE7)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TINTS, this.ink.length / 4 / TINTS, gl.RGBA, gl.UNSIGNED_BYTE, this.ink)
+    gl.activeTexture(gl.TEXTURE0)
+  }
+  /** Which sheet a cell is on. */
+  sheetOf(cell: number) { return Math.floor(cell / this.per) }
+  /** Asks for sheets and brings up what's on the ones that have come. `sight` is how much of the screen each one would fill, and `rest` is how many of the others may come along. True while there's more to do. */
+  develop(sight: ArrayLike<number>, rest: number, now: number): boolean {
+    if (this.whole) return false
+    if (this.first < 0) this.first = now
+    // One that won't come doesn't hold up the others. It keeps its turn, and is asked for again in time.
+    const { list, seen } = sheetsFirst(sight, (s) => this.sheets.slotOf[s] >= 0 || this.sheets.off(s)), late = this.sheets.late
+    // On a slow line a few at a time, so the first ones are whole sooner. A quick one can take many small ones at once.
+    const coming = this.sheets.want([...list.slice(0, seen + rest), ...late], now, this.sheets.took < 250 && this.sheets.spec.cell[0] < 1024 ? 12 : 3)
+    let changed = false, fading = false
+    for (let s = 0; s < this.up.length; s++) {
+      if (this.up[s] || this.sheets.slotOf[s] < 0) continue
+      const from = s * this.per, to = Math.min(this.ink.length / 4, from + this.per), t = now - this.sheets.since[s], soon = this.sheets.since[s] - this.first < SOON
+      let done = true
+      for (let n = from; n < to; n++) { const a = developed(t, n, soon); if (a < 1) done = false; this.ink[n * 4 + 3] = Math.round(a * 255) }
+      if (done) this.up[s] = 1; else fading = true
+      changed = true
+    }
+    if (changed) this.colors()
+    this.whole = this.up.every((x) => x > 0)
+    return coming || fading
   }
   reorder(items: Item[], was: number[]) {
     for (const p of [this.mid, this.large, this.flip]) p.reorder(items, was)

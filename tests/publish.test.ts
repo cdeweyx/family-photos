@@ -47,18 +47,21 @@ describe('what goes up', () => {
       expect(b.includes('Secret'), f.address).toBe(false)
     }
     // It was the only magenta one, so any of it left on the sheet would show.
-    const { data, info } = await sharp(await file('lib/media/micro-0.jpg')).raw().toBuffer({ resolveWithObject: true })
     let magenta = 0
-    for (let i = 0; i < data.length; i += info.channels) if (data[i] > 200 && data[i + 1] < 70 && data[i + 2] > 200) magenta++
+    for (let n = 0; n < cat.micro.pages; n++) {
+      const { data, info } = await sharp(await file(`lib/media/micro-${n}.jpg`)).raw().toBuffer({ resolveWithObject: true })
+      for (let i = 0; i < data.length; i += info.channels) if (data[i] > 200 && data[i + 1] < 70 && data[i + 2] > 200) magenta++
+    }
     // The made-up films have a magenta bar in them, 64 by 64 and a sixth of the width. A whole picture of it would be 4,096.
     expect(magenta).toBeLessThan(cat.items.filter((i) => i.k === 's').length * 900)
     const own = await sharp(join(p.library, 'media/s', `${secret}.jpg`)).stats()
     expect(own.channels[0].mean).toBeGreaterThan(200)
   })
   it("keeps the sheet's cells in step with the list", async () => {
-    const page = sharp(await file('lib/media/micro-0.jpg'))
-    for (const n of [0, 5, cat.items.length - 1]) {
-      const at = await page.clone().extract({ left: (n % 32) * 64, top: Math.floor(n / 32) * 64, width: 64, height: 64 }).resize(1, 1).raw().toBuffer(), it = cat.items[n]
+    const { page, cell, pages } = cat.micro, across = page / cell, per = across ** 2
+    expect(pages).toBe(Math.ceil(cat.items.length / per))
+    for (const n of [0, 5, per - 1, per, cat.items.length - 1].filter((n) => n < cat.items.length)) {
+      const k = n % per, at = await sharp(await file(`lib/media/micro-${Math.floor(n / per)}.jpg`)).extract({ left: (k % across) * cell, top: Math.floor(k / across) * cell, width: cell, height: cell }).resize(1, 1).raw().toBuffer(), it = cat.items[n]
       const own = await sharp(await file(`lib/media/${it.r ? 'r/' : ''}s/${it.id}.jpg?z=${it.z}`)).resize(64, 64, { fit: 'fill' }).resize(1, 1).raw().toBuffer()
       for (let c = 0; c < 3; c++) expect(Math.abs(at[c] - own[c])).toBeLessThan(8)
     }

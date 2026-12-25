@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { developed, sheetsFirst } from '../web/src/core/textures.ts'
+import { cellsOf } from '../web/src/river/gpu.ts'
 import type { Catalog, Item, Moment } from '../web/src/core/types.ts'
 import { close, everything, layAll, moments, restAt, single, years } from '../web/src/river/layout.ts'
 import { bound } from '../web/src/river/binding.ts'
@@ -411,4 +413,26 @@ describe('Play', () => {
     expect(endOf(it, 0, [[0, 60, 'x']])).toBeLessThanOrEqual(20)
     expect(HOLD).toBeGreaterThan(4)
   })
+})
+
+describe('the first visit', () => {
+  it('asks for the sheets in sight first, the fullest before the rest, and then the nearest', () => {
+    expect(sheetsFirst([0, 0, 5, 90, 0, 0], () => false)).toEqual({ list: [3, 2, 4, 1, 5, 0], seen: 2 })
+    expect(sheetsFirst([0, 0, 5, 90, 0, 0], (s) => s === 3)).toEqual({ list: [2, 4, 1, 5, 0], seen: 1 })
+    expect(sheetsFirst([1, 1], () => true)).toEqual({ list: [], seen: 0 })
+  })
+  it('brings each picture up from its blank in its own time, and all the way', () => {
+    for (const n of [0, 1, 7, 63, 2000]) {
+      let was = 0
+      for (let t = 0; t <= 1; t += 0.05) { const a = developed(t, n, false); expect(a).toBeGreaterThanOrEqual(was); was = a }
+      expect(developed(0, n, false)).toBe(0); expect(developed(0.91, n, false)).toBe(1)
+    }
+    expect(developed(0.3, 1, false)).not.toBe(developed(0.3, 2, false))
+  })
+  it("finds each picture's cell when a saved change has moved it", () => {
+    const made = ['a', 'b', 'c'].map((id) => ({ id }))
+    expect(cellsOf(made, made)).toBeNull(); expect(cellsOf([...made], made)).toBeNull()
+    expect([...cellsOf([made[2], made[0], made[1]], made)!]).toEqual([2, 0, 1])
+  })
+  it('is no slower on a quick line', () => { for (const n of [0, 5, 99]) expect(developed(0.16, n, true)).toBe(1) })
 })

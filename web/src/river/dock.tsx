@@ -123,6 +123,7 @@ function Bar({ cat }: { cat: Catalog }) {
     document.documentElement.style.setProperty('--also', `${(k >= 0 ? innerHeight * 0.43 + at[0].r * 1.9 + 38 : b + 52).toFixed(0)}px`)
   }
   useEffect(() => {
+    s.glass.looking = asking
     if (!asking) {
       s.glass.marbles.forEach((m) => { m.on = m.hot = false })
       s.flock.hole = clear()

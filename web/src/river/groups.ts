@@ -17,8 +17,10 @@ export const ageless = (title: string) => title.replace(PARTY, '').replace(COUNT
 export const tellsAge = (words: string) => AGE.test(words)
 /** Written down by a computer from old tape, a swear is more often a word it got wrong. Neither belongs under a family's film. */
 export const unfit = (words: string) => /\b(f+u+c+k\w*|shit\w*|piss\w*|bitch\w*|asshole|crotch\w*|sex\w*|goddamn\w*)\b/i.test(words)
+/** Its day would be somebody's birth date. */
+export const onlyYear = (title: string) => /\b(birthday|bday|cake|candles)\b/i.test(title)
 /** A picture's date in words. One of a birthday says only its year, since the day would be somebody's birth date. */
-export const when = (title: string, d: string, conf?: number) => (/\b(birthday|bday|cake|candles)\b/i.test(title) ? d.slice(0, 4) : say(d.split('T')[0], conf))
+export const when = (title: string, d: string, conf?: number) => (onlyYear(title) ? d.slice(0, 4) : say(d.split('T')[0], conf))
 
 const placed = new WeakMap<Moment[], Map<string, number>>()
 /** The one year each moment is filed under. When a date could be several years, it stays with its neighbors. The date itself still says it's a guess. */

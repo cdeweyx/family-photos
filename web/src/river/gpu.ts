@@ -1,5 +1,5 @@
 // Draws every tile in one go. Each tile picks the sharpest picture that has arrived, and fades it in over the last.
-import type { Catalog } from '../core/types.ts'
+import type { Catalog, Item } from '../core/types.ts'
 import { type Held, letGo, Textures } from '../core/textures.ts'
 import type { Pixels } from '../core/decode.worker.ts'
 import { EYE } from './air.ts'
@@ -45,8 +45,10 @@ void main() {
   gl_Position = vec4((p.x / view.x * 2.0 - w), (w - p.y / view.y * 2.0), 0.0, w);
 }`
 
+/** What a print looks like before its picture comes up: paper with a wash of its color. A picture's average is muddy, so the wash keeps its hue and leaves the mud. */
+export const BLANK = '#define BLANK(c) clamp(vec3(0.90, 0.905, 0.905) + ((c) - dot(c, vec3(0.3, 0.59, 0.11))) * 0.8 + (dot(c, vec3(0.3, 0.59, 0.11)) - 0.5) * 0.16, 0.0, 1.0)\n'
 const FS = `#version 300 es
-precision highp float;
+${BLANK}precision highp float;
 precision highp sampler2DArray;
 in vec2 q;
 flat in vec4 vPic, vTex, vFilm, vLook, vMore, vAir;
@@ -54,6 +56,7 @@ flat in vec2 size;
 flat in float vScale;
 uniform vec3 ground;
 uniform sampler2DArray micro, mid, large, flip;
+uniform sampler2D tint;
 uniform vec4 microGrid;   // cells across a page, cells a page, cell uv, inset uv
 uniform vec4 midGrid;     // cells across, down, inset x, inset y
 uniform float dpr;
@@ -91,7 +94,10 @@ void main() {
     if (!mid_) {
       float n = vFilm.w, page = floor(n / microGrid.y), k = n - page * microGrid.y;
       vec2 cell = vec2(mod(k, microGrid.x), floor(k / microGrid.x));
-      c = textureGrad(micro, vec3((cell + mix(vec2(microGrid.w), vec2(1.0 - microGrid.w), uv)) * microGrid.z, page), dx * microGrid.z, dy * microGrid.z).rgb;
+      // A blank print in the picture's own color, and the picture comes up on it.
+      vec4 blank = texelFetch(tint, ivec2(int(n) & 63, int(n) >> 6), 0);
+      c = BLANK(blank.rgb);
+      if (blank.a > 0.0) c = mix(c, textureGrad(micro, vec3((cell + mix(vec2(microGrid.w), vec2(1.0 - microGrid.w), uv)) * microGrid.z, page), dx * microGrid.z, dy * microGrid.z).rgb, blank.a);
     }
     if (vTex.x >= 0.0) {
       float per = midGrid.x * midGrid.y, layer = floor(vTex.x / per), s = vTex.x - layer * per;
@@ -211,6 +217,13 @@ void main() {
   o = c * cover * vPic.w;
 }`
 
+/** Where each picture is on the sheets, when they aren't in the same order. */
+export function cellsOf(items: { id: string }[], made: { id: string }[]): Float32Array | null {
+  if (items === made || items.every((it, i) => it.id === made[i]?.id)) return null
+  const at = new Map(made.map((it, i) => [it.id, i]))
+  return Float32Array.from(items, (it, i) => at.get(it.id) ?? i)
+}
+
 export class Gpu {
   readonly gl: WebGL2RenderingContext
   readonly tex: Textures
@@ -229,14 +242,16 @@ export class Gpu {
   cssW = 0
   cssH = 0
   dpr = 1
-  constructor(canvas: HTMLCanvasElement, cat: Catalog, held: Held) {
+  constructor(canvas: HTMLCanvasElement, cat: Catalog, held: Held, made: Item[] = cat.items) {
     this.canvas = canvas
     this.cat = cat
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance', desynchronized: false })
     if (!gl) throw new Error("This browser can't draw the timeline (it needs WebGL 2).")
     this.gl = gl
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
-    this.tex = new Textures(gl, cat, held)
+    this.tex = new Textures(gl, cat, held, made)
+    // A saved change may already have moved some, and the sheets were made before it.
+    this.cell = cellsOf(cat.items, made)
     this.tile = program(gl, VS, FS)
     this.solo = program(gl, VS, SOLO_FS)
     this.matte = program(gl, VS, MAT_FS)
@@ -257,6 +272,7 @@ export class Gpu {
       gl.useProgram(p.p)
       gl.uniform4f(p.u('microGrid'), across, across * across, 1 / across, 0.75 / m.cell)
       gl.uniform1i(p.u('micro'), 0)
+      gl.uniform1i(p.u('tint'), 7)
     }
     gl.useProgram(this.tile.p)
     const s = this.tex.mid.spec
@@ -333,7 +349,7 @@ export class Gpu {
     gl.uniform1f(tile.u('grow'), 0)
     gl.uniform1f(tile.u('dpr'), this.dpr)
     gl.uniform3f(tile.u('ground'), ...this.ground)
-    ;[tex.micro, tex.mid.tex, tex.large.tex, tex.flip.tex ?? tex.micro].forEach((t, i) => {
+    ;[tex.sheets.tex, tex.mid.tex, tex.large.tex, tex.flip.tex ?? tex.sheets.tex].forEach((t, i) => {
       gl.activeTexture(gl.TEXTURE0 + i)
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, t)
     })

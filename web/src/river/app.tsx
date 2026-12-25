@@ -18,7 +18,7 @@ import { end, leave, pause, play, show, step, turn } from './play.ts'
 import { listenIn } from './said.ts'
 import { asked as stillIn } from '../core/shut.ts'
 import { address, follow, listenBack } from './back.ts'
-import { by, cat as shown, center, chrome, full, HOSTED, level, live, muted, narrowed, open, playing, ready, tell, toast } from './store.ts'
+import { base, by, cat as shown, center, chrome, full, HOSTED, level, live, muted, narrowed, open, playing, ready, tell, toast } from './store.ts'
 import * as Icon from './icons.tsx'
 
 const failed = signal(false)
@@ -35,7 +35,7 @@ export function App() {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     const small = Math.min(innerWidth, innerHeight) < 700
     let space: Space
-    try { space = new Space(canvas.current!, cat, { held: small ? 'phone' : matchMedia('(pointer: coarse)').matches ? 'tablet' : 'desk', reduced: reduced.matches }) } catch { return void (failed.value = true) }
+    try { space = new Space(canvas.current!, cat, { held: small ? 'phone' : matchMedia('(pointer: coarse)').matches ? 'tablet' : 'desk', reduced: reduced.matches, made: base.value!.items }) } catch { return void (failed.value = true) }
     // The graphics card was taken away (a long sleep, another app). Coming back, the page opens again on the same picture.
     canvas.current!.addEventListener('webglcontextlost', (e) => { e.preventDefault(); end(); space.lost = true })
     canvas.current!.addEventListener('webglcontextrestored', () => location.reload())
@@ -60,7 +60,9 @@ export function App() {
       if (show.value) return
       // Moving around inside a picture isn't reaching for a control.
       if (!chrome.value && (reach || level.value <= 4.2)) chrome.value = true
-      idle = window.setTimeout(() => {
+      idle = window.setTimeout(function still() {
+        // Not while it's telling you about a photo you're saving, or needs another tap.
+        if (document.querySelector('.save.telling')) return void (idle = window.setTimeout(still, 1300))
         // Once your hands are still, there's only the picture.
         if (open.value >= 0 && (innerWidth >= 700 || level.value > 4.2) && !show.value && !document.activeElement?.closest('.one, .top') && !(HOVERS && document.querySelector('.one :hover, .top > :hover'))) chrome.value = false
       }, level.value > 4.2 ? 1300 : 5200)
@@ -124,10 +126,8 @@ export function App() {
     listen(stage.current!, space, { onKey: keys })
     const stop = effect(() => { space.chrome.to = chrome.value && !full.value ? 1 : 0; space.glass.alone = full.value; space.wake() })
     ready.value = true
-    void space.gpu.tex.microReady.then(() => {
-      // A canvas is black until it's first drawn on, so it waits for that.
-      requestAnimationFrame((t) => { paint(t); canvas.current!.style.visibility = 'visible' })
-    })
+    // Nothing waits for a picture. A canvas is black until it's first drawn on, so it only waits for that.
+    requestAnimationFrame((t) => { paint(t); canvas.current!.style.visibility = 'visible' })
     ;(window as never as { space: Space }).space = space
     return stop
   }, [])

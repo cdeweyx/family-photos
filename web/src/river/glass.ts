@@ -1,7 +1,7 @@
 // One piece of glass that does every job. It floats over the pictures and bends the real ones behind it,
 // and it changes shape for what's needed: a bar on the ledge, a lens on a word, a field to type in, a way back.
 import { clamp, smooth } from '../core/spring.ts'
-import { program, type Gpu } from './gpu.ts'
+import { BLANK, program, type Gpu } from './gpu.ts'
 
 const FULL = `#version 300 es
 out vec2 p; void main() { p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`
@@ -120,11 +120,12 @@ void main() {
 
 /** A picture sealed inside a glass marble. */
 const MARBLE = `#version 300 es
-precision highp float;
+${BLANK}precision highp float;
 precision highp sampler2DArray;
 in vec2 q; out vec4 o;
 uniform sampler2D room;
 uniform sampler2DArray micro, mid;
+uniform sampler2D tint;
 uniform vec4 microGrid, midGrid, ball, pic, slot, more;   // ball: middle, radius, how much; pic: aspect, focus; slot: number, mid slot, mid mix, lit
 uniform vec2 view, light; uniform float dpr, dark;
 vec3 face(vec2 st, float soft) {
@@ -134,7 +135,9 @@ vec3 face(vec2 st, float soft) {
   vec2 uv = left + span * (at + clamp(st, 0.0, 1.0) * vis);
   float n = slot.x, page = floor(n / microGrid.y), k = n - page * microGrid.y;
   vec2 cell = vec2(mod(k, microGrid.x), floor(k / microGrid.x));
-  vec3 c = textureLod(micro, vec3((cell + mix(vec2(microGrid.w), vec2(1.0 - microGrid.w), uv)) * microGrid.z, page), soft).rgb;
+  vec4 blank = texelFetch(tint, ivec2(int(n) & 63, int(n) >> 6), 0);
+  vec3 c = BLANK(blank.rgb);
+  if (blank.a > 0.0) c = mix(c, textureLod(micro, vec3((cell + mix(vec2(microGrid.w), vec2(1.0 - microGrid.w), uv)) * microGrid.z, page), soft).rgb, blank.a);
   if (slot.y >= 0.0) {
     float per = midGrid.x * midGrid.y, layer = floor(slot.y / per), s = slot.y - layer * per;
     vec2 mc = vec2(mod(s, midGrid.x), floor(s / midGrid.x));
@@ -176,13 +179,13 @@ void main() {
   o = vec4(clamp(c, 0.0, 1.0) * a + gl, a);
 }`
 
-export type Slot = 'main' | 'find' | 'play' | 'more'
+export type Slot = 'main' | 'find' | 'play' | 'more' | 'save'
 interface Piece { at: number[]; v: number[]; ink: number; seen: boolean }
 export interface Marble { el: HTMLElement | null; item: number; crop: number[]; /** Where it rests, and how large. */ x: number; y: number; r: number; at: number[]; v: number[]; wait: number; on: boolean; hot: boolean; lit: boolean; bob: number; bobbed?: number }
-const ORDER: Slot[] = ['main', 'find', 'play', 'more']
+const ORDER: Slot[] = ['main', 'find', 'play', 'more', 'save']
 
 /** The element each piece of glass is under, wherever the page put it. */
-export const held: Record<Slot, HTMLElement | null> = { main: null, find: null, play: null, more: null }
+export const held: Record<Slot, HTMLElement | null> = { main: null, find: null, play: null, more: null, save: null }
 
 export class Glass {
   private gl: WebGL2RenderingContext
@@ -197,6 +200,8 @@ export class Glass {
   hold: number | null = null
   private lens = { at: [0, 0, 0, 0], v: [0, 0, 0, 0], on: 0 }
   marbles: Marble[] = []
+  /** While someone's looking for something, a word can send every marble away and the next one bring them back. */
+  looking = false
   private light: [number, number] = [0, 0]
   /** The glass that stays when everything else has gone quiet. */
   alone = false
@@ -211,7 +216,7 @@ export class Glass {
     this.none = gl.createVertexArray()!
     this.words = gl.createTexture()!
     const piece = (ink = 0): Piece => ({ at: [0, 0, 0, 0], v: [0, 0, 0, 0], ink, seen: false })
-    this.pieces = { main: piece(), find: piece(), play: piece(1), more: piece() }
+    this.pieces = { main: piece(), find: piece(), play: piece(1), more: piece(), save: piece() }
   }
 
   /** Takes a copy of what's on the screen inside a box, half as fine, so glass can bend it. Only as much as is needed: on a large screen the whole room is most of a frame's work.
@@ -294,6 +299,7 @@ export class Glass {
   setDock(el: HTMLElement | null) { this.dock = el; if (el && this.dockAt) el.style.transform = this.dockAt }
   private dockAt = ''
   private tall = 0
+  private formed = false
   frame(o: { W: number; H: number; z: number; dt: number; now: number; dark: number; busy: number; chrome: number; still: boolean; pointer: { x: number; y: number; inside: boolean } }): boolean {
     const { gl, gpu, pieces, body } = this, { W, H, still } = o, dt = Math.min(0.033, o.dt)
     let going = false
@@ -316,12 +322,12 @@ export class Glass {
     let mr: DOMRect | null = null
     const shape = new Float32Array(PIECES * 4), ink = new Float32Array(PIECES)
     ORDER.forEach((s, n) => {
-      const p = pieces[s], r = held[s]?.getBoundingClientRect(), up = s === 'more' ? high : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
+      const p = pieces[s], r = held[s]?.getBoundingClientRect(), up = s === 'more' ? high : s === 'save' ? 0 : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
       if (s === 'main' && r) mr = r
       const press = held[s]?.matches(':active') && s !== 'main' ? 0.93 : 1
       const to = on ? [r!.left + r!.width / 2, r!.top - up + r!.height / 2, (r!.width / 2) * press, (r!.height / 2) * press] : [p.at[0], p.at[1], 0, 0]
-      // Glass never crosses the room. When it's needed somewhere else, it forms there.
-      if (on && (!p.seen || Math.abs(to[0] - p.at[0]) > 320)) { p.at = [to[0], to[1], to[2] * 0.6, to[3] * 0.6]; p.v = [0, 0, 0, 0]; p.seen = true }
+      // Glass never crosses the room. When it's needed somewhere else, it forms there. What's there when the page opens is already whole.
+      if (on && (!p.seen || Math.abs(to[0] - p.at[0]) > 320)) { const k = this.formed ? 0.6 : 1; p.at = [to[0], to[1], to[2] * k, to[3] * k]; p.v = [0, 0, 0, 0]; p.seen = true }
       // Its words change all at once, so the glass is never narrower than they are.
       if (s === 'more' && p.seen && on && press === 1 && to[2] > p.at[2]) { p.at[0] = to[0]; p.at[2] = to[2]; p.v[0] = p.v[2] = 0 }
       if (!p.seen) return
@@ -331,6 +337,7 @@ export class Glass {
       shape.set([p.at[0], p.at[1] + up, Math.max(0, p.at[2]), Math.max(0, p.at[3])], n * 4)
       ink[n] = p.ink
     })
+    this.formed = true
     // The lens, on the word that's chosen or wherever a hand has it.
     const L = this.lens, word = this.chosen?.isConnected && mr && held.main?.contains(this.chosen) ? this.chosen.getBoundingClientRect() : null
     L.on = still ? Number(!!word) : clamp(L.on + (word ? dt * 6 : -dt * 9), 0, 1)
@@ -409,7 +416,7 @@ export class Glass {
       if (m.at[2] > 0.5) any = true
       this.stand(m, o.still ? 0 : Math.sin(o.now * 0.9 + m.y * 0.012) * 1.8)
     }
-    if (this.marbles.length && !going && !any && !this.marbles.some((m) => m.on)) this.marbles = []
+    if (this.marbles.length && !this.looking && !going && !any && !this.marbles.some((m) => m.on)) this.marbles = []
     return { any, going }
   }
   private stand(m: Marble, bob = 0) {
@@ -424,8 +431,8 @@ export class Glass {
   private drawMarbles(W: number, H: number, dark: number, now: number) {
     const { gl, gpu, ball } = this, { tex } = gpu, across = gpu.cat.micro.page / gpu.cat.micro.cell, s = tex.mid.spec
     gl.useProgram(ball.p)
-    ;[tex.micro, tex.mid.tex].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D_ARRAY, x) })
-    gl.uniform1i(ball.u('micro'), 0); gl.uniform1i(ball.u('mid'), 1); gl.uniform1i(ball.u('room'), 5)
+    ;[tex.sheets.tex, tex.mid.tex].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D_ARRAY, x) })
+    gl.uniform1i(ball.u('micro'), 0); gl.uniform1i(ball.u('tint'), 7); gl.uniform1i(ball.u('mid'), 1); gl.uniform1i(ball.u('room'), 5)
     gl.uniform4f(ball.u('microGrid'), across, across * across, 1 / across, 0.75 / gpu.cat.micro.cell)
     gl.uniform4f(ball.u('midGrid'), s.grid[0], s.grid[1], 1 / s.cell[0], 1 / s.cell[1])
     gl.uniform2f(ball.u('view'), W, H); gl.uniform2f(ball.u('light'), ...this.light)
