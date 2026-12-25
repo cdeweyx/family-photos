@@ -19,6 +19,11 @@ const wide = (m: Mark, tight: boolean) => (brief(m, tight) === m.label ? m.w : M
 /** How far a press can wander and still be a press. A fingertip rolls as it lifts, a mouse doesn't. */
 const SLOP = { touch: 14, other: 4 }
 
+/** How one tab is drawn: its edges, how tall it is, and the size of its writing. */
+type Look = [left: number, right: number, tall: number, type: number]
+/** Done as soon as nobody could see the rest of it, so the row isn't still busy after it looks still. */
+const soon = (s: Spring) => { s.near = 0.003; return s }
+
 export interface StripHandle { draw(f: Frame): void; layout(): void }
 
 export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripHandle | null } }) {
@@ -38,8 +43,8 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
   const [aim, setAim] = useState(-1), aimed = useRef(0)
   if (aim >= 0) aimed.current = aim
   /** The row grows under a finger and settles when it lifts. `slip` is how far the growth is from the finger, for a press that was meant for the tab next door. */
-  const row = useRef({ grown: new Spring(0, 0.3), x: 0, tab: -1, slip: 0, rest: -1, frame: 0, t: 0, drawn: [] as number[], full: null as ReturnType<typeof swell> | null })
-  const cover = useRef<HTMLDivElement>(null), name = useRef<HTMLElement>(null), half = useRef(0)
+  const row = useRef({ grown: soon(new Spring(0, 0.3)), x: 0, tab: -1, slip: 0, rest: -1, frame: 0, t: 0, drawn: [] as number[], full: null as ReturnType<typeof swell> | null, type: 14, looks: [] as Look[], was: null as Look[] | null, fade: 0 })
+  const cover = useRef<HTMLDivElement>(null), name = useRef<HTMLElement>(null), half = useRef(0), lines = useRef(0)
   /** Every cover is fetched as soon as there's a row to slide along, so none is ever waited for. */
   const [covers, setCovers] = useState(false)
   /** The tab that was opened, until it's reached. It stays up the whole way, so the row holds still for the next press. */
@@ -93,29 +98,40 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
     const r = row.current, { to } = tabs.current, el = years.current, dt = Math.min(0.05, (t - r.t) / 1000), held = r.tab >= 0
     r.t = t
     const moving = r.grown.step(dt), g = r.grown.x
-    if (!el || el.children.length * 2 !== to.length) return void (r.frame = 0)
+    if (!el) return void (r.frame = 0)
+    // The row's being given other tabs, which are there by the next frame.
+    if (el.children.length * 2 !== to.length) return void (r.frame = requestAnimationFrame(paint))
     if (held || moving) {
       if (!press.current) r.slip = Math.abs(r.slip) < 0.004 ? 0 : r.slip * Math.exp(-dt * 24)
       // Once it has lifted, the row settles from exactly how it was, whatever the row does next.
-      const s = held || !r.full ? swell(to, r.x, among(to, r.x) + r.slip) : r.full
+      const s = held || r.full?.spans.length !== to.length ? swell(to, r.x, among(to, r.x) + r.slip) : r.full
       r.full = s
-      r.drawn = to.map((v, n) => lerp(v, s.spans[n], g))
-      el.classList.add('grown')
-      for (let n = 0; n < s.near.length; n++) {
-        const { style } = el.children[n] as HTMLElement, up = n === r.rest ? 1 : 0
-        style.setProperty('--x', `${r.drawn[n * 2].toFixed(2)}px`)
-        style.setProperty('--w', `${(r.drawn[n * 2 + 1] - r.drawn[n * 2]).toFixed(2)}px`)
+      // A press that lands while the row's still settling starts from how it looks, not from where the last one left it.
+      const was = r.was?.length === s.near.length ? r.was : null, old = smooth(0, 1, (r.fade = Math.max(0, r.fade - dt / 0.14)))
+      r.looks = s.near.map((near, n): Look => {
+        const up = n === r.rest ? 4 : 0, L = s.spans[n * 2], R = s.spans[n * 2 + 1]
         // Squeezed, a year is written smaller, so both its numbers still fit.
-        style.setProperty('--s', `${clamp(r.drawn[n * 2 + 1] - r.drawn[n * 2] - 4, 10, 17).toFixed(1)}px`)
-        style.setProperty('--h', `${lerp(32 + 4 * up, 32 + 30 * s.near[n], g).toFixed(2)}px`)
-        style.setProperty('--up', `${(-4 * up * (1 - g)).toFixed(2)}px`)
-      }
+        const now: Look = [lerp(to[n * 2], L, g), lerp(to[n * 2 + 1], R, g), lerp(32 + up, 32 + 30 * near, g), lerp(r.type, clamp(R - L - 4, 10, 17), g)]
+        return was && old > 0 ? now.map((v, k) => lerp(v, was[n][k], old)) as Look : now
+      })
+      if (!old) r.was = null
+      r.drawn = r.looks.flatMap(([a, b]) => [a, b])
+      el.classList.add('grown')
+      r.looks.forEach(([a, b, tall, type], n) => {
+        const { style } = el.children[n] as HTMLElement
+        style.setProperty('--x', `${a.toFixed(2)}px`)
+        style.setProperty('--w', `${(b - a).toFixed(2)}px`)
+        style.setProperty('--s', `${type.toFixed(2)}px`)
+        style.setProperty('--h', `${tall.toFixed(2)}px`)
+        style.setProperty('--up', `${n === r.rest ? (-4 * (1 - g)).toFixed(2) : 0}px`)
+      })
       return void (r.frame = requestAnimationFrame(paint))
     }
     // Settled: the same places the page would give them, so the next change starts from there.
     r.frame = 0
     r.drawn = []
-    r.full = null
+    r.looks = []
+    r.full = r.was = null
     for (let n = 0; n * 2 < to.length; n++) { const { style } = el.children[n] as HTMLElement; style.setProperty('--x', `${to[n * 2].toFixed(1)}px`); style.setProperty('--w', `${(to[n * 2 + 1] - to[n * 2]).toFixed(1)}px`) }
     el.classList.remove('grown')
     if (last.current >= 0) setBig(last.current)
@@ -123,12 +139,11 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
   const follow = (x: number) => {
     const r = row.current
     r.x = x
-    cover.current!.style.transform = `translate3d(${clamp(x, 80, innerWidth - 80)}px,0,0)`
     place()
   }
-  const place = () => { const x = Math.min(half.current + 14, innerWidth / 2); name.current!.style.transform = `translate3d(${clamp(row.current.x, x, innerWidth - x)}px,0,0) translateX(-50%)` }
-  // A long name takes more room, so it stops sooner at the edge.
-  useLayoutEffect(() => { if (aim >= 0) { half.current = name.current!.offsetWidth / 2; place() } }, [aim])
+  const place = () => { cover.current!.style.transform = `translate3d(${clamp(row.current.x, 80, innerWidth - 80)}px,${-lines.current}px,0)`; const x = Math.min(half.current + 14, innerWidth / 2); name.current!.style.transform = `translate3d(${clamp(row.current.x, x, innerWidth - x)}px,0,0) translateX(-50%)` }
+  // A long name takes more room, so it stops sooner at the edge, and on two lines it lifts the cover off it.
+  useLayoutEffect(() => { if (aim >= 0) { const { offsetWidth: w, offsetHeight: h } = name.current!; half.current = w / 2; lines.current = Math.max(0, h - 44); place() } }, [aim])
   useEffect(() => () => cancelAnimationFrame(row.current.frame), [])
   const touch = (x: number, tab: number) => {
     const r = row.current, at = among(tabs.current.to, x)
@@ -137,7 +152,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
     follow(x)
     setAim(tab)
     if (space().reduced) return
-    if (!r.frame) { r.rest = here; r.t = performance.now(); r.frame = requestAnimationFrame(paint) }
+    if (r.frame) { r.was = r.looks; r.fade = 1 } else { r.rest = here; r.type = parseFloat(getComputedStyle(years.current!.children[0]).fontSize); r.t = performance.now(); r.frame = requestAnimationFrame(paint) }
     r.grown.response = 0.3
     r.grown.to = 1
   }

@@ -214,6 +214,8 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 .strip-covers img { position: absolute; left: 10px; top: 10px; width: 112px; height: 134px; object-fit: cover; }
 .strip-covers .side { left: -1px; top: 21px; width: 134px; height: 112px; }
 .strip-over b { position: absolute; left: 0; bottom: 92px; width: max-content; max-width: calc(100vw - 28px); font: 400 var(--f1)/1.1 var(--serif); color: var(--ink); text-align: center; text-wrap: balance; }
+/* On its side there's little room above the row, so the cover is smaller and stays clear of the header. */
+@media (max-height: 499px) { .strip-covers { bottom: 144px; } .strip-covers span { scale: 0.68; transform-origin: 50% 100%; } }
 .strip-window { position: absolute; left: 0; bottom: 10px; height: 40px; pointer-events: none; }
 .strip-bubble { position: absolute; z-index: 2; left: 0; bottom: 66px; width: 0; opacity: 0; pointer-events: none; transition: opacity 0.15s; }
 .strip-bubble.on { opacity: 1; }
