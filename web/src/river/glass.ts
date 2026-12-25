@@ -1,5 +1,6 @@
 // One piece of glass that does every job. It floats over the pictures and bends the real ones behind it,
 // and it changes shape for what's needed: a bar on the ledge, a lens on a word, a field to type in, a way back.
+import { lying } from '../core/size.ts'
 import { clamp, smooth } from '../core/spring.ts'
 import { sink } from '../core/under.ts'
 import { BLANK, program, type Gpu } from './gpu.ts'
@@ -35,7 +36,7 @@ uniform float ink[${PIECES}];       // 0 frosted, 1 dark
 uniform vec4 lens; uniform float lensOn, wordsOn, pull;
 uniform vec4 win;                   // the piece of the room behind it: left, top, width, height
 uniform vec4 page;                  // where the words sit: left, top, width, height
-uniform float dark, busy, solid, dpr, t;
+uniform float dark, busy, solid, dpr, t, rim;   // rim: how far its edge bends what's behind it
 float box(vec2 p, vec2 b) { float r = min(b.x, b.y); r = min(r, 34.0); vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
 // Two pieces that come close run together, like drops do.
 float melt(float a, float b) { float k = 9.0, h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
@@ -73,8 +74,8 @@ void main() {
   float L = lensOn > 0.0 ? box(q - lens.xy, lens.zw) : 1e4, inn = clamp(0.5 - L * dpr, 0.0, 1.0) * lensOn;
   vec2 lg = normalize(vec2(box(q - lens.xy + vec2(0.7, 0.0), lens.zw) - box(q - lens.xy - vec2(0.7, 0.0), lens.zw), box(q - lens.xy + vec2(0.0, 0.7), lens.zw) - box(q - lens.xy - vec2(0.0, 0.7), lens.zw)) + 1e-5);
   float ls = pow(1.0 - clamp(-L / 13.0, 0.0, 1.0), 2.2) * inn;
-  // Light turns at the edge, blue more than red.
-  vec2 bend = g * steep * mix(26.0, 46.0, dark) - lg * ls * 20.0;
+  // Light turns at the edge, blue more than red. On a phone's side the pictures start just under the glass, and it doesn't reach that far.
+  vec2 bend = g * steep * mix(rim, 46.0, dark) - lg * ls * 20.0;
   float soft = mix(mix(3.6, 0.6, steep), 2.4, inn * (1.0 - ls));
   vec3 c = vec3(see(q + bend * 0.95, soft).r, see(q + bend, soft).g, see(q + bend * 1.05, soft).b);
   float gray = dot(c, vec3(0.3, 0.59, 0.11));
@@ -181,7 +182,7 @@ void main() {
 }`
 
 export type Slot = 'main' | 'find' | 'play' | 'more' | 'save'
-interface Piece { at: number[]; v: number[]; ink: number; seen: boolean; /** How dark a finger on it makes it. */ down: number }
+interface Piece { at: number[]; v: number[]; ink: number; seen: boolean; /** Whether it was last in a phone's top corner. */ corner: boolean; /** How dark a finger on it makes it. */ down: number }
 export interface Marble { el: HTMLElement | null; item: number; crop: number[]; /** Where it rests, and how large. */ x: number; y: number; r: number; at: number[]; v: number[]; wait: number; on: boolean; hot: boolean; lit: boolean; bob: number; bobbed?: number }
 const ORDER: Slot[] = ['main', 'find', 'play', 'more', 'save']
 
@@ -216,7 +217,7 @@ export class Glass {
     this.ball = program(gl, QUAD, MARBLE)
     this.none = gl.createVertexArray()!
     this.words = gl.createTexture()!
-    const piece = (ink = 0): Piece => ({ at: [0, 0, 0, 0], v: [0, 0, 0, 0], ink, seen: false, down: 0 })
+    const piece = (ink = 0): Piece => ({ at: [0, 0, 0, 0], v: [0, 0, 0, 0], ink, seen: false, corner: false, down: 0 })
     this.pieces = { main: piece(), find: piece(), play: piece(1), more: piece(), save: piece() }
   }
 
@@ -331,7 +332,7 @@ export class Glass {
     let mr: DOMRect | null = null
     const shape = new Float32Array(PIECES * 4), ink = new Float32Array(PIECES)
     ORDER.forEach((s, n) => {
-      const p = pieces[s], r = held[s]?.getBoundingClientRect(), corner = !!this.corner?.contains(held[s]), up = s === 'more' ? high : s === 'save' ? 0 : corner ? gone : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
+      const p = pieces[s], r = held[s]?.getBoundingClientRect(), corner = (p.corner = held[s] ? !!this.corner?.contains(held[s]) : p.corner), up = s === 'more' ? high : s === 'save' ? 0 : corner ? gone : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
       if (s === 'main' && r) mr = r
       const hit = !!held[s]?.matches(':active, .down') && s !== 'main', press = hit ? 0.93 : 1
       const to = on ? [r!.left + r!.width / 2, r!.top - up + r!.height / 2, (r!.width / 2) * press, (r!.height / 2) * press] : [p.at[0], p.at[1], 0, 0]
@@ -391,6 +392,7 @@ export class Glass {
       const pw = this.pen.canvas.width / gpu.dpr, ph = this.pen.canvas.height / gpu.dpr
       gl.uniform4f(body.u('page'), main.at[0] - pw / 2, main.at[1] + ride - ph / 2, pw, ph)
       gl.uniform1f(body.u('dark'), o.dark)
+      gl.uniform1f(body.u('rim'), lying(W, innerHeight) ? 6 : 26)
       gl.uniform1f(body.u('busy'), o.busy)
       gl.uniform1f(body.u('solid'), this.solid ? 1 : 0)
       gl.uniform1f(body.u('dpr'), gpu.dpr)

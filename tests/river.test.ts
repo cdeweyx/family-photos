@@ -512,3 +512,13 @@ describe('which phone it is', () => {
     expect(tallest(inside)).toBeCloseTo(tallest(large), 0)
   })
 })
+
+describe('looking for something on a short phone held upright', () => {
+  it('keeps every row and its names between the field and Sign Out, large enough to touch', () => {
+    for (const [W, H] of [[320, 454], [360, 560], [375, 548], [375, 603], [430, 777], [440, 796]]) {
+      const at = seats(offer(W, H), W, H)
+      for (const { y, r } of at) { expect(r).toBeGreaterThanOrEqual(22); expect(y - r).toBeGreaterThanOrEqual(66); expect(y + r + 45).toBeLessThanOrEqual(H - 60) }
+    }
+    expect(offer(320, 454)).toEqual([8, 0, 4]); expect(offer(375, 548)).toEqual([8, 4, 4])
+  })
+})

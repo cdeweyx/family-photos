@@ -6,8 +6,11 @@ import { lying } from '../core/size.ts'
 export const TOP = 58
 const NAME = 45
 
-/** How many people, places and occasions there's room for. On its side a phone has two rows: people, and what everyone does every year. */
-export const offer = (W: number, H: number) => (lying(W, H) ? [Math.min(8, Math.floor((W - 40) / 74)), 0, Math.min(6, Math.floor((W - 40) / 104))] : [8, 4, W < 700 ? 4 : 6])
+/** Upright: the room between two rows, and how large a marble can be for `n` rows and their names to fit between the search field and Sign Out. */
+const between = (H: number) => Math.min(56, Math.max(46, H * 0.082))
+const fit = (n: number, H: number) => (H - 184 - (n - 1) * between(H)) / (n * 2)
+/** How many people, places and occasions there's room for. On its side a phone has two rows: people, and what everyone does every year. A very short one held upright leaves out the places too. */
+export const offer = (W: number, H: number) => (lying(W, H) ? [Math.min(8, Math.floor((W - 40) / 74)), 0, Math.min(6, Math.floor((W - 40) / 104))] : W >= 700 ? [8, 4, 6] : [8, fit(4, H) < 22 ? 0 : 4, 4])
 
 /** Rows that fill the middle of the wheel: people, then what everyone does every year, then where. `kinds` is how many there are of each. */
 export function seats(kinds: number[], W: number, H: number) {
@@ -18,7 +21,7 @@ export function seats(kinds: number[], W: number, H: number) {
     return use.flatMap((k, j) => Array.from({ length: k }, (_, i) => ({ x: W / 2 + (i - (k - 1) / 2) * Math.min(104, (W - 40) / k), y: top + j * (r * 2 + NAME + gap), r })))
   }
   const small = W < 700, rows = small ? kinds.flatMap((n) => (n > 4 ? [4, n - 4] : [n])) : kinds
-  const r = small ? Math.min(35, W * 0.088) : Math.min(68, Math.max(38, Math.min(W * 0.036, H * 0.06))), dx = small ? Math.min(r * 2 + 27, (W - 26) / 4) : r * 2 + (Math.max(...rows) > 6 ? 42 : 60), dy = r * 2 + (small ? Math.min(56, H * 0.082) : H < 820 ? 58 : 66), out: { x: number; y: number; r: number }[] = []
+  const r = small ? Math.min(35, W * 0.088, Math.max(22, fit(rows.filter(Boolean).length || 1, H))) : Math.min(68, Math.max(38, Math.min(W * 0.036, H * 0.06))), dx = small ? Math.min(r * 2 + 27, (W - 26) / 4) : r * 2 + (Math.max(...rows) > 6 ? 42 : 60), dy = r * 2 + (small ? between(H) : H < 820 ? 58 : 66), out: { x: number; y: number; r: number }[] = []
   const use = rows.filter(Boolean), half = ((use.length - 1) / 2) * dy
   // On a short phone the first names still clear the search glass over them.
   const mid = small ? Math.max(74 + r + half, H * 0.47 - 12) : H * 0.458

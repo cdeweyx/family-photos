@@ -1,8 +1,8 @@
 // Goes through every view on a phone, upright and on its side, and says what overlaps, falls off the edge, is too small to press, or would bring back the flat color Safari lays under its own bar.
-//   node scripts/phone.mjs http://127.0.0.1:1970 [chromium] [sizes=375,430,440,568,667,844,932] [shots=<folder>]
+//   node scripts/phone.mjs http://127.0.0.1:1970 [chromium] [sizes=320,360,375,430,440,568,667,844,932] [shots=<folder>]
 import * as pw from 'playwright'
 const [url, ...rest] = process.argv.slice(2), opt = (k, d) => rest.find((x) => x.startsWith(`${k}=`))?.slice(k.length + 1) ?? d, engine = rest.includes('chromium') ? 'chromium' : 'webkit', shots = opt('shots')
-const SIZES = { 375: [375, 603], 430: [430, 777], 440: [440, 796], 568: [568, 256], 667: [667, 311], 844: [844, 330], 932: [932, 370] }
+const SIZES = { 320: [320, 454], 360: [360, 560], 375: [375, 603], 430: [430, 777], 440: [440, 796], 568: [568, 256], 667: [667, 311], 844: [844, 330], 932: [932, 370] }
 const b = await (engine === 'chromium' ? pw.chromium.launch({ channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }) : pw.webkit.launch())
 let bad = 0
 const go = async (size) => {
@@ -33,6 +33,7 @@ const go = async (size) => {
   say((await names()) === 'Search,Sit back and let it play', 'home: Search and Play are in the corner', await names())
   say(await s(() => { const k = document.querySelector('.spine, .headline').getBoundingClientRect(), S = window.space; return S.books.every((b) => b.top > k.bottom || b.x > innerWidth) }), 'home: the name is clear of the books')
   await p.tap('.corner .find'); await wait(3300); await look('search')
+  say(await s(() => { const o = document.querySelector('.sign-out button').getBoundingClientRect(); return [...document.querySelectorAll('.marbles button, .marbles span')].every((e) => { const q = e.getBoundingClientRect(); return q.bottom <= o.top + 2 || q.top >= o.bottom || q.right <= o.left || q.left >= o.right }) }), 'search: Sign Out is clear of the marbles and their names')
   await p.tap('.corner input'); await p.keyboard.type('19', { delay: 40 }); await wait(1800); await look('typed')
   await p.keyboard.press('Enter'); await wait(4000); await look('found')
   say(!!(await p.$('.corner .set')) && !!(await p.$('.corner .play')), 'found: what you looked for is beside Play')
@@ -41,10 +42,13 @@ const go = async (size) => {
   await s(() => { const S = window.space; S.go(S.order.find((i) => S.items[i].k === 'p'), 4) }); await wait(2600); await look('photo')
   await s(() => { const S = window.space; S.go(S.order.find((i) => S.items[i].k === 's'), 4) }); await wait(2600); await look('film')
   await p.keyboard.press('Escape'); await wait(1500); await p.keyboard.press('Escape'); await wait(2200); await look('back')
+  // The longest name an album has, for the way back.
+  await p.tap('.dock [data-way=tradition]'); await wait(4500); await s(() => { const S = window.space; window.long = S.order.filter((i) => S.items[i].k === 'p').sort((a, b) => S.bookOf(b).length - S.bookOf(a).length)[0]; S.go(window.long, 1) }); await wait(2600); await s(() => window.space.go(window.long, 4)); await wait(2600); await look('long')
+  await s(() => window.space.go(window.long, 0)); await wait(2600)
   await p.tap('.corner .play'); await wait(5000); await p.touchscreen.tap(w / 2, h * 0.4); await wait(700); await look('play')
   await c.close()
 }
-const list = opt('sizes', '375,430,440,568,667,844,932').split(',')
+const list = opt('sizes', '320,360,375,430,440,568,667,844,932').split(',')
 for (let i = 0; i < list.length; i += 3) await Promise.all(list.slice(i, i + 3).map((x) => go(x).catch((e) => { bad++; console.log(`✗ ${engine} ${x} stopped: ${e.message.split('\n')[0]}`) })))
 await b.close()
 console.log(bad ? `${bad} to look at` : `all good in ${engine} at ${list.join(', ')}`)

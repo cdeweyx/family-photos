@@ -227,9 +227,10 @@ function WayBack() {
   if (!s || full.value || z < 0.5) return null
   const all = narrowed.value ? 'All of These' : WAYS.find((w) => w.id === by.value)!.all, book = s.bookOf(at)
   const [say, go] = z > 4.2 ? ['Zoom Out', () => s.back()]
-    : z >= PHOTO - 0.25 && s.backTo() > 0.5 ? [!narrow() ? `Back to ${book}` : book.length > 10 ? 'The Album' : book, () => s.back()]
-    : [all, () => (z >= PHOTO - 0.25 ? s.back() : s.go(s.centerItem(), 0, { remember: false }))] as const
-  return <button class="way-back" ref={ref as never} onClick={go} aria-label={/^(Back|All|Every|Zoom)/.test(say) ? undefined : `Back to ${book}`}><Fragment key={say}><Icon.Left /><span class="say">{say}</span></Fragment></button>
+    : z >= PHOTO - 0.25 && s.backTo() > 0.5 ? [innerWidth >= 700 ? `Back to ${book}` : book.length <= 10 ? book : innerWidth < 360 ? 'Album' : 'The Album', () => s.back()]
+    // The narrowest phones have the name and one short word.
+    : [innerWidth < 360 ? 'All' : all, () => (z >= PHOTO - 0.25 ? s.back() : s.go(s.centerItem(), 0, { remember: false }))] as const
+  return <button class="way-back" ref={ref as never} onClick={go} aria-label={say === 'All' ? all : /^(Back|All|Every|Zoom)/.test(say) ? undefined : `Back to ${book}`}><Fragment key={say}><Icon.Left /><span class="say">{say}</span></Fragment></button>
 }
 
 /** The name goes back to every year at once, from anywhere. */
