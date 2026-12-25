@@ -71,7 +71,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - On a short phone, the last row of names still clears the search glass.
 - A column's large prints stay over their own book, worked out from where you see them and not from where they are.
 - Large prints never cover each other. From the book up, each one clears the last, so nobody loses a face. One with no room goes back in with the small ones. They're the ones that show what the book is about, never two from the same minute or of the same thing, never the cover over again, and none is cut off by the side of the page.
-- An open cover leaves most of the width to pictures, and the next one always shows at the edge.
+- An open cover leaves most of the width to pictures, and the next one always shows at the edge. On the ledge too: when there are more books than fit, the last one you see is cut by the side of the page.
 - On a phone held sideways there's one row of pictures, as tall as the room allows, and an open picture runs nearly to the bottom.
 - The tabs along the bottom always say their year. Where four numbers don't fit, all of them use the last two, the one you're at says the whole year, and the others move over to make room.
 - Words wait for the pictures they're about to land.

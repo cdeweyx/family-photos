@@ -109,7 +109,11 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
   // Taller than it is wide: bigger books, and pictures that rise to fill the room over them.
   const pose = out.pose!, upright = s.h > s.w * 0.9, room = s.w - s.pad * 2 - (small ? 0 : 12)
   const gaps: number[] = bands.map((b, k) => (k && b.gap?.wide === 1 ? (small ? 14 : 26) : 0)), spare = gaps.reduce((a, g) => a + g, 0)
-  const least = small ? 106 : upright ? 96 : 62, sw = Math.min(small ? least : Math.min(230, s.h * 0.27), Math.max(least, (room - spare) / Math.max(1, bands.length - 0.18)))
+  const least = small ? 106 : upright ? 96 : 62, even = Math.min(small ? least : Math.min(230, s.h * 0.27), Math.max(least, (room - spare) / Math.max(1, bands.length - 0.18)))
+  /** How much of the book at the edge of the page shows, when each has this much room. */
+  const peek = (n: number) => { let l = ledgeEdge(s.w); for (let k = 0; k < bands.length; k++) { l += gaps[k]; if (l + n > s.w) return (s.w - l) / n; l += n } return 1 }
+  // More than fits: a book is always cut by the edge, so it's plain there's more that way.
+  const sw = even * (bands.length - 0.18) + spare <= room + 1 ? even : [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map((n) => even * (1 + n * 0.02)).find((n) => peek(n) > 0.38 && peek(n) < 0.8) ?? even
   // The first book starts where the title does, and the last ends as far from the other side.
   const wide = sw * (bands.length - 0.18) + spare
   // The stage ends above the shelf of years, which isn't out yet, so the ledge can sit lower.
@@ -132,7 +136,9 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
     const about = b.groups[0].about, first = (i: number) => (about?.has(i) ? 20 : 0) + worth(items[i])
     // Never two from the same minute, on film or by the camera's own clock, or two of the same thing by name. The one on the cover counts.
     const again = (i: number, l: number[]) => { const p = items[i]; return [front, ...l].some((j) => { const o = items[j]; return (!!p.name && p.name === o.name) || (p.k === 's' ? o.v === p.v && Math.abs(o.a! - p.a!) < 90 : p.d.includes('T') && o.d.includes('T') && Math.abs(o.t - p.t) * 1440 < 1.5) }) }
-    const lead = new Set([...rest].sort((p, q) => first(q) - first(p)).reduce<number[]>((l, i) => (l.length < Math.min(7, Math.round(1.4 + tall / (sw * 0.95))) && !again(i, l) ? [...l, i] : l), []))
+    // One from each moment, and only then a second from any of them.
+    const count = Math.min(7, Math.round(1.4 + tall / (sw * 0.95))), moment = new Map(b.groups.flatMap((g, n) => g.items.map((i) => [i, n]))), ranked = rest.filter((i) => items[i].star !== -1).sort((p, q) => first(q) - first(p))
+    const lead = new Set([false, true].reduce<number[]>((all, twice) => ranked.reduce((l, i) => (l.length < count && !l.includes(i) && !again(i, l) && (twice || !l.some((j) => moment.get(j) === moment.get(i))) ? [...l, i] : l), all), []))
     let l = 0
     const large: { i: number; y: number; w: number; h: number; near: number }[] = []
     rest.forEach((i, j) => {
@@ -255,7 +261,7 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
     const tuck = (l: number[]) => behind(out, l, front)
     if (s.w >= 700) {
       // The cover comes first. Where the room is taller than it, the next ones hang underneath.
-      const w = Math.min((tall - foot) * outer(items[front]), s.w * (s.w < 1000 ? 0.46 : 0.56)), first = [at], fits = new Map([[at, tall]])
+      const fit = (words: number) => Math.min((tall - words) * outer(items[front]), s.w * (s.w < 1000 ? 0.46 : 0.56)), w = fit(under(b.groups[at], fit(foot))), first = [at], fits = new Map([[at, tall]])
       let spare = tall - w / outer(items[front]) - under(b.groups[at], w)
       while (rest.length && spare - under(b.groups[rest[0]], w) > 150 * k) { const n = rest.shift()!, most = spare - under(b.groups[n], w); fits.set(n, most); spare = most - Math.min(most, w / outer(items[heads[n]])); first.push(n) }
       // On a tablet held upright they grow until they fill the height.

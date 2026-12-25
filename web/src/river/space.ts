@@ -362,6 +362,7 @@ export class Space {
     this.air.response = this.reduced ? 0.01 : this.rounds > 1 ? 1 : 1.5
     this.air.to = 1
     this.onAir(true, choosing && !this.next)
+    this.lookAway = true
     this.flock.stir()
     this.wake()
   }
@@ -371,6 +372,7 @@ export class Space {
     this.air.response = this.reduced ? 0.01 : this.rounds > 1 ? 1.25 : 1.7
     this.air.to = 0
     this.onAir(false, false)
+    this.lookAway = true
     this.flock.stir()
     this.wake()
   }
@@ -378,7 +380,6 @@ export class Space {
   bind(groups: Group[], then: () => void = () => {}) {
     this.rounds++
     this.next = () => {
-      const at = this.centerItem()
       this.groups = groups
       this.layout()
       this.backs = []
@@ -386,7 +387,8 @@ export class Space {
       this.offY.set(0)
       this.morph = 1
       this.glide = 0
-      this.jumpTo(this.groupOf[at] >= 0 && this.layouts[0].width > this.W ? at : this.order[0])
+      // A new shelf is always seen from its beginning, so nothing's hidden off to the left.
+      this.jumpTo(this.order[0])
       then()
       this.settle()
     }
@@ -608,7 +610,7 @@ export class Space {
     const { alpha } = this, home = this.home, cur = home ? this.flock.seen : this.cur, list = home ? this.flock.list.subarray(0, this.flock.n).slice().reverse() : this.order
     let best = -1, bd = reach
     for (const j of list) {
-      if (alpha[j] < 0.4 || this.groupOf[j] < 0) continue
+      if (alpha[j] < 0.4 || this.groupOf[j] < 0 || (home && this.flock.quiet(j))) continue
       const o = j * 4
       const dx = Math.abs(x - cur[o]) - cur[o + 2] / 2, dy = Math.abs(y - cur[o + 1]) - cur[o + 3] / 2
       if (dx <= 0 && dy <= 0) return j
@@ -1129,7 +1131,7 @@ export class Space {
 
   setPointer(x: number, y: number, inside: boolean) {
     // Pressing where you already are isn't a move: a quick tap opens the picture that's up.
-    if (Math.hypot(x - this.pointer.x, y - this.pointer.y) > 2 || inside !== this.pointer.inside) this.moved = true
+    if (Math.hypot(x - this.pointer.x, y - this.pointer.y) > 2 || inside !== this.pointer.inside) { this.moved = true; this.lookAway = false }
     this.pointer.x = x
     this.pointer.y = y
     this.pointer.inside = inside
@@ -1138,6 +1140,8 @@ export class Space {
   }
   /** The pointer went somewhere since the last frame, so what it's over isn't known yet. */
   moved = false
+  /** Everything just went up or came down, so what's under a hand that hasn't moved isn't something it chose. */
+  private lookAway = false
 
   // ---- every frame ----
 
@@ -1187,7 +1191,7 @@ export class Space {
     this.lastCam = this.cam.x
 
     if (this.hover !== this.held) { this.held = this.hover; this.heldAt = ms }
-    const wantLens = this.pointer.inside && this.hover >= 0 && (this.lens.to > 0 || ms - this.heldAt > 80) && this.camSpeed < 240 && this.wheelIdle <= 0 && !this.pointer.down && !this.pinching && this.z.x < 0.5 && !this.reduced && this.pointer.y > this.top - 30
+    const wantLens = this.pointer.inside && !this.lookAway && this.hover >= 0 && (this.lens.to > 0 || ms - this.heldAt > 80) && this.camSpeed < 240 && this.wheelIdle <= 0 && !this.pointer.down && !this.pinching && this.z.x < 0.5 && !this.reduced && this.pointer.y > this.top - 30
     this.lens.to = wantLens ? 1 - smooth(0.05, 0.4, this.z.x) : 0
     moving = this.lens.step(dt) || moving
     this.stripOn.to = this.z.x > 0.3 ? 1 : 0
@@ -1286,7 +1290,7 @@ export class Space {
         : Math.max(Math.abs(lx - (rest ? cur[o] : x)) - (rest ? cur[o + 2] : w) / 2, Math.abs(ly - (rest ? cur[o + 1] : y)) - (rest ? cur[o + 3] : h) / 2)
       // The nearest one wins, and the one already up keeps its place.
       if (home) {
-        if (this.pointer.inside && this.hoverBox < 0 && this.groupOf[j] >= 0 && !this.front[j] && extra[j * EXTRA] < 520) {
+        if (this.pointer.inside && !this.lookAway && this.hoverBox < 0 && !this.flock.quiet(j) && this.groupOf[j] >= 0 && !this.front[j] && extra[j * EXTRA] < 520) {
           if (far <= 0) { if (hoverD > 0 || hover !== this.held) hover = j; hoverD = 0 }
           // Between two of them, the closer one.
           else if (far < Math.min(26, hoverD)) { hoverD = far; hover = j }
@@ -1299,7 +1303,7 @@ export class Space {
     // The columns turn, but a picture you've stopped on stays until your hand moves. So a click opens the one you're looking at.
     const { x: hx, y: hy } = this.pointer
     if (hover === this.held) this.heldFrom = [hx, hy]
-    else if (home && this.held >= 0 && lens > 0.2 && this.pointer.inside && this.hoverBox < 0 && alpha[this.held] > 0.2 && Math.hypot(hx - this.heldFrom[0], hy - this.heldFrom[1]) < 4) hover = this.held
+    else if (home && this.held >= 0 && !this.lookAway && !this.flock.quiet(this.held) && lens > 0.2 && this.pointer.inside && this.hoverBox < 0 && alpha[this.held] > 0.2 && Math.hypot(hx - this.heldFrom[0], hy - this.heldFrom[1]) < 4) hover = this.held
     this.hover = hover
     this.moved = false
     visible.sort((a, b) => a.d - b.d)
@@ -1503,7 +1507,7 @@ export class Space {
     d[o + 19] = 1
     // A small mark on what moves. Tape too damaged to look at goes quiet and gray.
     if (it.dmg) d[o + 18] = -1
-    else if (it.k === 's' && !this.touring && (held > 0.5 || (this.home && this.layouts[0].lead![i] === 1)) && pts[p + 3] > 56) d[o + 18] = smooth(56, 74, pts[p + 3]) * (1 - smooth(PHOTO - 0.7, PHOTO - 0.2, this.z.x)) * (i === this.hover ? 1 - this.lens.x : 1)
+    else if (it.k === 's' && !this.touring && (held > 0.5 || (this.home && this.layouts[0].lead![i] === 1)) && pts[p + 3] > 38) d[o + 18] = smooth(38, 46, pts[p + 3]) * (1 - smooth(PHOTO - 0.7, PHOTO - 0.2, this.z.x)) * (i === this.hover ? 1 - this.lens.x : 1)
   }
 
   // ---- the open picture ----
