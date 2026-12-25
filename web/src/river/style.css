@@ -64,8 +64,8 @@ html.long { height: auto; overflow: visible; }
 .long body { position: relative; height: calc(100dvh + var(--sink)); overflow: visible; background: none; }
 .long #app { height: 100%; overflow: visible; background: none; }
 .long .stage { position: absolute; inset: 0 0 auto; height: calc(100dvh + var(--sink)); }
-.long:is(.pinned, .typing) .stage, .long.typing .marbles { position: fixed; } .long.typing .marbles { height: 80dvh; }
-.long :is(.top, .dock, .also) { touch-action: pinch-zoom; }
+.long.typing .stage, .long.typing .marbles { position: fixed; } .long.typing .marbles { height: 80dvh; }
+.long :is(.top, .dock, .also, .corner) { touch-action: pinch-zoom; }
 .long input { touch-action: pan-x; }
 .long:has(.showing) { background: #07090d; }
 
@@ -133,9 +133,9 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 .dock .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 0; }
 .dock :focus-visible { outline-offset: -4px; }
 @media (hover: hover) { .dock label button:hover, .dock .set button:last-child:hover { opacity: 1; } }
-@media (min-width: 701px) and (max-width: 1279px) { .dock button.find span { display: none; } }
+@media (min-width: 700px) and (max-width: 1279px) { .dock button.find span { display: none; } }
 /* A small tablet, or a laptop at 200%: what you're looking for goes over the four words, so they stay where they are. */
-@media (min-width: 701px) and (max-width: 929px) and (min-height: 500px) {
+@media (min-width: 700px) and (max-width: 929px) and (min-height: 500px) {
   .dock .bar { grid-column: 2; } .dock .play { grid-column: 3; } .dock label { width: 300px; }
   .dock :is(label, .set) { position: absolute; left: 50%; translate: -50% 0; bottom: calc(100% + 12px); }
 }
@@ -161,7 +161,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 .edges.left .earlier, .edges.right .later { opacity: 1; visibility: visible; transition: opacity 0.25s, scale 0.12s; }
 .edges svg { width: 20px; height: 20px; }
 @media (hover: hover) { .edges button:hover, .turn:not(:disabled):hover { background: #fff; scale: 1.06; } }
-@media (max-width: 699px) { .edges { display: none; } }
+@media (max-width: 559px), (max-width: 699px) and (min-height: 500px) { .edges { display: none; } }
 
 /* ---- Around one open picture ---- */
 .one { opacity: 0; pointer-events: none; transition: opacity 0.25s; }
@@ -170,7 +170,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 .quiet .one, .quiet .one > * { opacity: 0; pointer-events: none; }
 /* With the whole screen to itself a picture still has its arrows, and a film what works it, while a hand's moving. On a phone you swipe. */
 .full.handy .one { opacity: 1; } .full.handy .one.on > .player { opacity: 1; pointer-events: auto; }
-@media (min-width: 701px) { .full.handy .one.on > .turn:not(:disabled) { opacity: 1; pointer-events: auto; } }
+@media (min-width: 700px), (min-width: 560px) and (max-height: 499px) { .full.handy .one.on > .turn:not(:disabled) { opacity: 1; pointer-events: auto; } }
 .showing .one { display: none; }
 .turn { top: 50%; width: 48px; height: 48px; margin-top: -24px; transition: opacity 0.4s, scale 0.12s, background-color 0.2s; }
 .turn.before { left: 32px; } .turn.after { right: 32px; }
@@ -244,7 +244,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 @media (hover: hover) { .show-keys button:hover { background: rgb(255 255 255 / 0.16); } :is(.pic, .show-out):hover { background: rgb(48 60 84 / 0.8); } }
 /* Every album again, small, on its own ledge. */
 .little { --l: 0px; --r: 0px; position: absolute; left: 50%; bottom: 12px; translate: -50% 0; width: max-content; max-width: calc(100vw - 292px); height: 102px; display: flex; align-items: flex-end; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; mask-image: linear-gradient(90deg, #0000, #000 var(--l), #000 calc(100% - var(--r)), #0000); }
-@media (min-width: 701px) { .little.left { --l: 44px; } .little.right { --r: 44px; } }
+@media (min-width: 700px), (min-width: 560px) and (max-height: 499px) { .little.left { --l: 44px; } .little.right { --r: 44px; } }
 .little button { position: relative; flex: none; width: 54px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px; padding-bottom: 8px; }
 .little:not(.years) button { width: auto; min-width: 86px; max-width: 340px; padding-inline: 9px; }
 .little .mini { width: 38px !important; display: block; border-radius: 1.5px; filter: brightness(0.7); transition: width 0.3s var(--out), filter 0.2s; }
@@ -261,48 +261,93 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
   .way-back { margin-left: auto; height: 40px; padding: 0 13px 0 9px; } .way-back > * { animation: seep 0.16s 0.05s both; }
   .show-said { bottom: 32px; }
 }
-@media (max-width: 700px) {
+@media (max-width: 559px), (max-width: 699px) and (min-height: 500px) {
   .top { padding: 10px 18px 0; }
-  .headline { left: 18px; top: 16px; } .up .headline, .up.home .spine { opacity: 0; } .up.home .spine button { pointer-events: none; }
   .spine button { width: calc(175px * var(--k)); height: calc(40.2px * var(--k)); --deep: calc(64px * var(--k)); } .spine img { width: calc(203px * var(--k)); height: calc(68.2px * var(--k)); }
-  .show-out { right: 14px; top: 14px; }
   /* A thumb reaches the bottom, so everything's there: a picture back, pause, sound, a picture on. */
   .pic { top: auto; margin: 0; bottom: 122px; left: 16px; width: 50px; height: 50px; } .pic.after { right: 16px; }
   .show-keys { left: 50%; translate: -50% 0; bottom: 120px; } .little { max-width: 100vw; padding: 0 12px; }
   .show.near .show-said { translate: -50% -150px; }
-  /* What to look for and Play share a row, and the four words have the next one to themselves. */
-  .dock { bottom: 18px; gap: 8px; grid-template-columns: 1fr 52px; width: calc(100vw - 32px); max-width: 420px; }
-  .dock > * { height: 52px; } .dock > button { width: 52px; }
-  .dock .bar { order: 1; grid-column: 1 / -1; padding: 0 4px; justify-content: space-between; } .dock .bar button { flex: auto; height: 44px; padding: 0 8px; }
-  .dock .find { width: 100% !important; min-width: 0; } .dock button.find { justify-content: flex-start; padding: 0 20px; }
-  .dock .what { flex: 1; min-width: 0; max-width: none; }
   .marbles span { max-width: calc(2 * var(--r) + 20px); font-size: 17px; }
-  .shut { right: 14px; top: 14px; }
   .turn { top: auto; bottom: 18px; width: 52px; height: 52px; margin: 0; }
   .player { left: 82px; right: 82px; width: auto; translate: none; gap: 2px; }
 }
 /* The arrows' kind of glass. On a phone it's in the middle of their row. */
-@media (max-width: 700px), (max-width: 860px) and (min-height: 500px) {
+@media (max-width: 559px), (max-width: 860px) and (min-height: 500px) {
   .save { top: auto; right: auto; left: 50%; bottom: 18px; height: 52px; translate: -50% 0; background: var(--glass); backdrop-filter: blur(9px) saturate(1.3); box-shadow: var(--glass-edge); }
   @media (hover: hover) { .save:hover { background: #fff; } }
 }
 @media (max-width: 385px) { .dock .bar button { padding: 0 6px; } .spine { --k: 0.88; } }
 /* A phone on its side. */
-@media (min-width: 700px) and (max-height: 499px) {
-  .top { height: 56px; padding: 0 40px; } .spine { --k: 0.8; } .way-back { height: 40px; margin-left: 0; } .save { top: 8px; height: 40px; }
-  .dock { bottom: 10px; } .dock > * { height: 46px; } .dock > button.play { width: 46px; } .dock button.find { min-width: 46px; padding: 0 12px; } .dock .bar button { height: 38px; }
-  .edges { display: none; } .player { bottom: 10px; } .shut { top: 12px; }
-  .show-out { top: 12px; } .show-keys { bottom: 14px; } .little { bottom: 6px; height: 72px; } .little .mini { width: 24px !important; } .little .here .mini { width: 30px !important; } .show.near .show-said { translate: -50% -62px; }
+@media (min-width: 560px) and (max-height: 499px) {
+  .spine { --k: 0.8; } .way-back { margin-left: 0; } .save { top: 6px; right: var(--side); height: 44px; }
+  .edges { display: none; } .player { bottom: 10px; }
+  .show-keys { bottom: 14px; } .little { bottom: 6px; height: 72px; } .little .mini { width: 24px !important; } .little .here .mini { width: 30px !important; } .show.near .show-said { translate: -50% -62px; }
 }
 @media (min-width: 700px) and (max-width: 860px) and (min-height: 500px) { .top { padding: 14px 40px 0; } }
+/* ---- A phone, either way up (small.ts) ---- */
+/* Search and Play are in the top corner, across from the name. Looking for something takes the whole row, where the keyboard can't reach, and what you found stays there. `--side` keeps it all clear of the camera when the phone's on its side. */
+.app { --side: 14px; }
+.corner { position: fixed; z-index: 4; left: var(--side); right: var(--side); top: 8px; height: 46px; display: flex; align-items: center; justify-content: flex-end; gap: 10px; pointer-events: none; transition: opacity 0.4s; font: 400 var(--f3)/1 var(--serif); -webkit-font-smoothing: auto; }
+.corner > * { flex: none; height: 46px; border-radius: 99px; pointer-events: auto; }
+.corner button:active { scale: 1; }
+.corner button.find { width: 46px; display: grid; place-items: center; transition: color 0.1s; } .corner button.find span { display: none; } .corner button.find:is(:active, .down) { color: #fff; }
+.corner .play { display: flex; align-items: center; gap: 6px; padding: 0 18px 0 13px; color: #fff; }
+.corner .set { flex: 0 1 auto; display: flex; align-items: center; min-width: 0; margin-right: auto; }
+.corner .what { min-width: 0; height: 46px; padding: 0 0 0 18px; display: flex; align-items: center; gap: 10px; } .corner .what svg { flex: none; }
+.corner .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 0; }
+.corner .set button:last-child, .corner label button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
+.corner label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 2px 0 18px; cursor: text; }
+.corner input { flex: 1; min-width: 0; height: 100%; outline: 0; } .corner input::placeholder { color: inherit; opacity: 1; }
+/* The glass takes a moment to get where it's going, and the words wait for it. From one search to the next they're already there. */
+.corner .play > *, .corner button.find > *, .small:not(.sought) .corner label > * { animation: seep 0.2s 0.12s both; }
+.quiet .corner { opacity: 0; } .quiet .corner > * { pointer-events: none; } .showing .corner { visibility: hidden; }
+/* The four words. They stand well clear of the browser's own bar, so the two never look like a pair, and the ledge shines above them and below. Their glass is under nine tenths of the width, or Safari lays its flat color there. */
+.small .dock { bottom: 38px; display: flex; width: min(400px, 88vw); }
+.small .dock .bar { flex: 1; height: 54px; padding: 0 5px; justify-content: space-between; } .small .dock .bar button { flex: auto; height: 44px; padding: 0 8px; }
+@media (max-width: 385px) { .small .dock .bar button { padding: 0 6px; } }
+/* The name, the way back, Search and Play are all on one line, and the way back ends where Play did. */
+.small .top { top: 8px; height: 46px; padding: 0 var(--side) 0 18px; } .small .way-back { height: 46px; }
+/* The way out of Play, and of a picture with the whole screen, is right where Play and the way back were. */
+.small :is(.show-out, .shut) { top: 8px; right: var(--side); width: 46px; height: 46px; }
+/* A name that's a little short to press gets the room around it. */
+.small .spine button::before { content: ''; position: absolute; inset: -5px 0; }
+/* A name with no drawing of its own is set small enough to stand beside them. */
+.small .headline { left: 18px; top: 8px; font-size: 28px; line-height: 46px; max-width: calc(100vw - 32px - 162px); } .small .headline span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 359px) { .corner .play { width: 46px; padding: 0; justify-content: center; } .corner .play span { display: none; } .small .headline { max-width: calc(100vw - 32px - 118px); } }
+/* The name steps aside for what you're looking for, and comes back with the cross or inside an album. */
+.small.home.up :is(.headline, .spine) { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
+/* Signing out is at the foot of the page you search from. */
+.small .sign-out { position: fixed; left: 50%; bottom: 12px; translate: -50% 0; margin: 0; }
+.small .sign-out button { height: 48px; margin: 0; padding: 0 18px; border-radius: 99px; background: rgb(238 243 246 / 0.92); color: var(--navy); }
+/* Around a picture and in Play, what's already on a plain wall needs nothing under it. */
+.small:not(.full, .inside) :is(.turn, .save, .player), .small :is(.pic, .show-keys) { background: none; box-shadow: none; backdrop-filter: none; }
+.small :is(.turn, .pic, .show-keys) svg { width: 24px; height: 24px; }
+@media (max-width: 559px), (max-width: 699px) and (min-height: 500px) {
+  .small.home.sought :is(.headline, .spine) { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
+  .small :is(.turn, .save, .player) { bottom: 12px; height: 48px; }
+  .small .turn { width: 56px; } .small .turn.before { left: 8px; } .small .turn.after { right: 8px; }
+  .small .player { left: 68px; right: 68px; }
+}
+/* On its side there's room for the name and what you found in one row, and the four words in another.
+   Signing out sits at the end of the search field, so the people and occasions have everything under it (seats.ts). */
+@media (min-width: 560px) and (max-height: 499px) {
+  .app { --side: max(24px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); }
+  .small .top { padding: 0 var(--side); } .small .way-back { height: 44px; }
+  .corner, .small :is(.top, .show-out, .shut) { top: 5px; } .corner .set { margin: 0; max-width: calc(100vw - 2 * var(--side) - 292px); }
+  .small .headline { left: var(--side); top: 5px; line-height: 44px; max-width: 176px; }
+  .small .dock { bottom: 8px; width: min(440px, 80vw); } .small .dock .bar { height: 48px; }
+  .small .turn.before { left: max(18px, env(safe-area-inset-left, 0px)); } .small .turn.after { right: max(18px, env(safe-area-inset-right, 0px)); }
+  .small:has(.sign-out) .corner.asking { right: calc(var(--side) + 120px); }
+  .small .sign-out { left: auto; right: var(--side); top: 6px; bottom: auto; translate: none; } .small .sign-out button { height: 44px; width: 96px; padding: 0; }
+  .marbles span { max-width: calc(2 * var(--r) + 36px); font-size: 17px; }
+}
+@media (min-width: 700px) and (max-height: 499px) { .app { --side: max(40px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); } }
+
 /* These were fixed to the whole window, or to its foot. */
 .long :is(.marbles, .show) { position: absolute; inset: 0 0 auto; height: 100dvh; }
-/* It slides past the bottom edge on its way out, so it's kept under nine tenths of the width. */
-@media (max-width: 699px) { .long .dock { max-width: min(420px, 89vw); } }
 .long .strip { position: absolute; bottom: auto; top: calc(100dvh - 64px); }
 @media (prefers-reduced-transparency: reduce) { :root { --glass: #fff; } .show-out, .pic, .show-keys { background: var(--navy); backdrop-filter: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.12s !important; }
 }
-/* Sideways there's no room above the words, so they move over while you're looking. */
-@media (min-width: 700px) and (max-width: 929px) and (max-height: 499px) { .dock { display: flex; } .dock label { width: 236px; } .dock .what { max-width: 180px; } }

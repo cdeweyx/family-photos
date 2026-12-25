@@ -28,7 +28,7 @@ const swipe = async (x0, y0, x1, y1, ms = 16) => s(async ([x0, y0, x1, y1, type,
 }, [x0, y0, x1, y1, phone ? 'touch' : 'mouse', ms])
 
 await p.goto(url + '/'); await p.waitForFunction(() => window.space?.frames.length > 5); await wait(1500)
-await p.locator('.dock .play').click()
+await p.locator(':is(.dock, .corner) .play').click()
 check('Play opens the first album on its cover', await settled(0, 0))
 await p.keyboard.press('ArrowRight'); check('on by one', await settled(0, 1))
 await p.keyboard.press('ArrowLeft'); check('back by one', await settled(0, 0))
@@ -88,7 +88,7 @@ check('then that one opens', await settled(3, 0))
 if (phone) await swipe(W / 2, H * 0.3, W / 2, H * 0.6); else await p.keyboard.press('Escape')
 check(phone ? 'a pull down leaves' : 'Escape leaves', await out()); await wait(400)
 check('back on the ledge, at the album it was playing', await s(() => { const s = window.space, b = s.books[3]; return s.z.x === 0 && !s.reel && b.x + b.w > 0 && b.x < s.W && s.alpha[s.frontAt(3)] > 0.9 }))
-await p.locator('.dock .play').click(); check('Play picks up at that album', await settled(3, 0)); await p.keyboard.press('Escape'); await out()
+await p.locator(':is(.dock, .corner) .play').click(); check('Play picks up at that album', await settled(3, 0)); await p.keyboard.press('Escape'); await out()
 
 // Left at a bad moment.
 for (const ms of [120, 500, 1300]) { await p.keyboard.press('p'); await wait(ms); await p.keyboard.press('Escape'); check(`left ${ms} ms in, it still gets home`, (await out()) && (await s(() => !window.space.reel && window.space.z.x === 0))); await wait(300) }
@@ -109,7 +109,7 @@ await s(() => window.space.go(window.space.centerItem(), 0)); await wait(2500)
 
 // By person.
 await p.locator('.dock [data-way=person]').click(); await wait(6500)
-await p.locator('.dock .play').click(); const who = await settled(0, 0); check('by person, the first person', who && who.count < 12)
+await p.locator(':is(.dock, .corner) .play').click(); const who = await settled(0, 0); check('by person, the first person', who && who.count < 12)
 await p.keyboard.press('ArrowDown'); check('then the next', await settled(1, 0)); await p.keyboard.press('Escape'); await out()
 // The last one of all.
 await p.keyboard.press('p'); await settled(1, 0); await s(() => { const r = window.space.reel; r.to(r.albums.length - 1) }); await until((r) => r && r.k === r.count - 1 && r.open > 0.97)

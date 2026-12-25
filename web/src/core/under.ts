@@ -4,21 +4,18 @@
 
 /** How much longer. The bar takes 98px, or 158 for someone who keeps their tabs in it. */
 const MORE = 200
-/** Three ways to do it, until a real iPhone has said which holds: `?seam=2` fixes a room that's too tall for Safari to color over, and `?seam=3` leaves the strip to Safari and ends the room in its color. */
-const TRY = typeof location === 'undefined' ? 1 : Number(new URLSearchParams(location.search).get('seam')) || 1
 /** Only an iPhone or iPad says yes to the first, and no iPad's screen is this narrow, whatever size its window is. From the Home Screen there's no bar. */
 export const IPHONE = typeof CSS !== 'undefined' && CSS.supports('-webkit-touch-callout', 'none') && Math.min(screen.width, screen.height) < 600 && matchMedia('(display-mode: browser)').matches
 /** Held upright, the room ends on the one color Safari knows. A keyboard can leave a window wider than it's tall, so this asks which way up the phone is. */
 export const even = () => IPHONE && innerWidth < 700 && matchMedia('(orientation: portrait)').matches
 /** How much of the room is below the window: some on an iPhone held upright, and none anywhere else. */
-export const sink = () => (even() && TRY !== 3 ? MORE : 0)
+export const sink = () => (even() ? MORE : 0)
 
 /** Before anything's drawn, since Safari holds on to the first color it finds at an edge. */
 export function lengthen() {
   if (!IPHONE) return
   const root = document.documentElement
   root.classList.add('long')
-  if (TRY === 2) root.classList.add('pinned')
   const size = () => root.style.setProperty('--sink', `${sink()}px`)
   size()
   addEventListener('resize', size)

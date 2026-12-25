@@ -37,14 +37,14 @@ check('a reload from close up in a picture keeps it, and its book', await s(() =
 await p.keyboard.press('Escape'); await still(700); await p.keyboard.press('Escape'); await still(700); await wait(700)
 await p.keyboard.press('p'); await wait(2200); await p.reload(); await p.waitForFunction(() => window.space?.frames.length > 5); await still(900)
 check('and one from Play is back at the same books', await s(() => document.querySelector('.dock [aria-pressed=true]')?.textContent === 'Person' && window.space.z.to === 0))
-await p.locator('.dock .find').first().click(); await wait(2600); await p.locator('.marbles button').first().click(); await wait(4200); await again('after looking for someone')
+await p.locator(':is(.dock, .corner) .find').first().click(); await wait(2600); await p.locator('.marbles button').first().click(); await wait(4200); await again('after looking for someone')
 await p.goto('about:blank'); await p.goto(url + '/'); await p.waitForFunction(() => window.space?.frames.length > 5); await wait(400)
 check('and a new visit starts from every year', await s(() => window.space.z.to === 0 && window.space.cam.x < 5 && document.querySelector('.dock [aria-pressed=true]').textContent === 'Year' && !document.querySelector('.find .what')))
 }
 
 // Names under the albums in Play.
 if (on('play')) for (const way of ['person', 'place', 'tradition']) {
-  await p.locator(`.dock [data-way=${way}]`).click(); await wait(2600); await p.locator('.dock .play').click(); await wait(2600); await p.mouse.move(600, 420); await p.mouse.move(640, 430); await wait(600)
+  await p.locator(`.dock [data-way=${way}]`).click(); await wait(2600); await p.locator(':is(.dock, .corner) .play').click(); await wait(2600); await p.mouse.move(600, 420); await p.mouse.move(640, 430); await wait(600)
   const row = await s(() => { const r = document.querySelector('.little'), a = r.getBoundingClientRect(); return { all: r.scrollWidth <= r.clientWidth, wide: a.width, most: innerWidth - 292, cut: [...r.querySelectorAll('span')].filter((e) => e.scrollWidth > e.clientWidth + 1).length, faded: r.classList.contains('right') || r.classList.contains('left') } })
   check(`Play by ${way}: every name is whole, or the row fills the page and fades out`, (row.all && !row.cut) || (row.wide > row.most - 2 && row.faded), JSON.stringify(row))
   await shot(`play-${way}`); await p.keyboard.press('Escape'); await wait(2600)
@@ -125,7 +125,7 @@ if (on('words') || on('play')) {
   if (on('play')) {
     await s(() => window.space.go(window.space.centerItem(), 0)); await still(900)
     await s(() => { const S = window.space; window.keep = setInterval(() => S.gpu.tex.flip.want([S.items.findIndex((x) => x.flip)], performance.now() / 1000), 50) }); await wait(900); await s(() => clearInterval(window.keep))
-    const had = await s(() => !!window.space.gpu.tex.flip.tex); await s(() => document.querySelector('.dock .play').click()); await wait(2500)
+    const had = await s(() => !!window.space.gpu.tex.flip.tex); await s(() => document.querySelector(':is(.dock, .corner) .play').click()); await wait(2500)
     check('Play lets go of the strips of film', had && (await s(() => !!window.space.reel && !window.space.gpu.tex.flip.tex && window.space.gpu.gl.getError() === 0)))
   }
 }

@@ -42,8 +42,8 @@ void main() {
   if (kind == 3) k.rgb *= 1.0 - 0.26 * exp(-at.x * 8.0);
   // Cloth round the spine: it turns away from the light.
   if (kind == 4) k.rgb *= 0.50 + 0.42 * smoothstep(-0.1, 1.0, at.x) + 0.16 * exp(-pow((at.x - 0.72) * 4.5, 2.0));
-  // The ledge.
-  if (kind == 6) { k.a *= smoothstep(0.0, 0.1, at.y); k.rgb *= mix(vec3(1.0), ${IPHONE ? 'mix(vec3(0.885, 0.905, 0.925), vec3(0.944, 0.952, 0.960), even), mix(smoothstep(0.1, 0.95, at.y), smoothstep(0.02, 0.4, at.y), even)' : 'vec3(0.885, 0.905, 0.925), smoothstep(0.1, 0.95, at.y)'}); }
+  // The ledge. Its front edge is in sight behind an iPhone's bar, so there it runs out into the wall and leaves no line.
+  if (kind == 6) { k.a *= smoothstep(0.0, 0.1, at.y)${IPHONE ? ' * (1.0 - even * smoothstep(0.35, 0.95, at.y))' : ''}; k.rgb *= mix(vec3(1.0), ${IPHONE ? 'mix(vec3(0.885, 0.905, 0.925), vec3(0.944, 0.952, 0.960), even), mix(smoothstep(0.1, 0.95, at.y), smoothstep(0.02, 0.4, at.y), even)' : 'vec3(0.885, 0.905, 0.925), smoothstep(0.1, 0.95, at.y)'}); }
   // Satin ribbon, with its end cut on the slant.
   if (kind == 7) {
     float end = at.y, cut = 1.0 - 0.55 * at.x, w = max(fwidth(end), 1e-4);

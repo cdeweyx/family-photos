@@ -69,7 +69,7 @@ export function end() {
   void listenIn(s.open >= 0 ? s.items[s.open] : null)
   s.wake()
   // Whoever came with the keyboard is back on the button they left.
-  if (document.body.classList.contains('tabbed') && s.z.to < 0.5) requestAnimationFrame(() => document.querySelector<HTMLElement>('.dock .play')?.focus({ preventScroll: true }))
+  if (document.body.classList.contains('tabbed') && s.z.to < 0.5) requestAnimationFrame(() => document.querySelector<HTMLElement>(':is(.dock, .corner) .play')?.focus({ preventScroll: true }))
 }
 export const pause = (on?: boolean) => live.space?.reel?.pause(on)
 /** One picture on or back. */

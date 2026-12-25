@@ -16,7 +16,7 @@ const key = async (k, n = 1, ms = 90) => { for (let i = 0; i < n; i++) { await p
 const at = () => p.evaluate(() => { const e = document.activeElement; return e?.getAttribute('aria-label')?.slice(0, 40) || e?.textContent?.slice(0, 30) || e?.tagName })
 const s = (f, x) => p.evaluate(f, x)
 /** Everything in the bar is one size of one typeface, and none of it is cut. */
-const alike = () => s(() => { const all = [...document.querySelectorAll('.dock .find :is(span, input), .dock [data-word], .dock .play span')].filter((e) => e.getClientRects().length), type = (e) => { const c = getComputedStyle(e); return [c.fontFamily, c.fontSize, c.fontWeight, c.letterSpacing].join() }; return all.length > 4 && all.every((e) => type(e) === type(all[0]) && e.scrollWidth <= e.clientWidth) })
+const alike = () => s(() => { const all = [...document.querySelectorAll(':is(.dock, .corner) .find :is(span, input), .dock [data-word], :is(.dock, .corner) .play span')].filter((e) => e.getClientRects().length), type = (e) => { const c = getComputedStyle(e); return [c.fontFamily, c.fontSize, c.fontWeight, c.letterSpacing].join() }; return all.length > 4 && all.every((e) => type(e) === type(all[0]) && e.scrollWidth <= e.clientWidth) })
 /** Presses Tab until the wanted control has focus. */
 const reach = async (want, most = 80) => { for (let i = 0; i < most; i++) { if (want.test((await at()) ?? '')) return true; await key('Tab', 1, 15) } return false }
 

@@ -12,6 +12,6 @@ function Spine({ onClick }: { onClick: () => void }) {
   useEffect(() => { const a = (album.current = new Album(ref.current!)); return () => a.end() }, [])
   // Home first: whatever the album does, it never makes anyone wait.
   return <h1 class="spine"><button ref={ref} aria-label={NAME.value} onClick={() => { onClick(); album.current!.open() }}>
-    <span class="album"><span class="lid" /><span class="face"><picture><source media="(max-width: 700px)" srcset="/lib/name-phone.svg" /><img src="/lib/name.svg" alt="" draggable={false} /></picture><i /></span></span>
+    <span class="album"><span class="lid" /><span class="face"><picture><source media="(max-width: 559px), (max-width: 699px) and (min-height: 500px)" srcset="/lib/name-phone.svg" /><img src="/lib/name.svg" alt="" draggable={false} /></picture><i /></span></span>
   </button></h1>
 }

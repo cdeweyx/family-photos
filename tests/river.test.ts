@@ -10,6 +10,8 @@ import { buildIndex, find, says } from '../web/src/river/find.ts'
 import { HOLD, cuts, endOf, lamp, opensAt, startOf, stopsOf } from '../web/src/river/stops.ts'
 import { bend, meant, Spring } from '../web/src/core/spring.ts'
 import { among, swell } from '../web/src/river/swell.ts'
+import { lying, narrow } from '../web/src/core/size.ts'
+import { TOP, offer, seats } from '../web/src/river/seats.ts'
 import { say, tapeName } from '../web/src/core/time.ts'
 
 const item = (n: number, d: string, extra: Partial<Item> = {}): Item => {
@@ -473,4 +475,50 @@ describe('the first visit', () => {
     expect([...cellsOf([made[2], made[0], made[1]], made)!]).toEqual([2, 0, 1])
   })
   it('is no slower on a quick line', () => { for (const n of [0, 5, 99]) expect(developed(0.16, n, true)).toBe(1) })
+})
+
+describe('looking for something on a phone on its side', () => {
+  const NAME = 45
+  it('keeps both rows and their names between the field and the bottom edge, large enough to touch', () => {
+    for (const [W, H] of [[568, 256], [667, 311], [667, 375], [740, 300], [844, 330], [932, 370], [932, 430]]) {
+      const [people, , occasions] = offer(W, H), at = seats([people, occasions, 0], W, H), rows = [at.slice(0, people), at.slice(people)]
+      expect(lying(W, H)).toBe(true); expect(at).toHaveLength(people + occasions)
+      for (const { x, y, r } of at) { expect(r).toBeGreaterThanOrEqual(22); expect(y - r).toBeGreaterThanOrEqual(TOP); expect(y + r + NAME).toBeLessThanOrEqual(H); expect(x - r).toBeGreaterThan(0); expect(x + r).toBeLessThan(W) }
+      expect(rows[1][0].y - rows[1][0].r).toBeGreaterThanOrEqual(rows[0][0].y + rows[0][0].r + NAME)
+      // The names are wider than the marbles, so there's room for those too.
+      expect(rows[0][1].x - rows[0][0].x).toBeGreaterThanOrEqual(74); expect(rows[1][1].x - rows[1][0].x).toBeGreaterThanOrEqual(2 * at[0].r + 36)
+    }
+  })
+  it('has something to say for a family with only a few names, or none', () => {
+    expect(seats([0, 0, 0], 667, 311)).toEqual([]); expect(seats([2, 0, 0], 667, 311)).toHaveLength(2); expect(seats([0, 3, 0], 667, 311)).toHaveLength(3)
+  })
+  it('leaves an upright phone, a tablet and a computer as they are', () => {
+    for (const [W, H] of [[375, 603], [440, 796], [412, 380], [820, 1100], [1280, 800]]) expect(lying(W, H)).toBe(false)
+    expect(offer(375, 603)).toEqual([8, 4, 4]); expect(offer(1280, 800)).toEqual([8, 4, 6])
+  })
+})
+
+describe('which phone it is', () => {
+  it('is always one or the other for a phone, and neither for a tablet or a computer', () => {
+    for (const [W, H] of [[320, 454], [375, 603], [430, 740], [440, 796], [412, 380], [699, 900]]) expect([narrow(W, H), lying(W, H)]).toEqual([true, false])
+    for (const [W, H] of [[568, 256], [667, 311], [844, 330], [932, 370]]) expect([narrow(W, H), lying(W, H)]).toEqual([false, true])
+    for (const [W, H] of [[700, 900], [768, 1024], [1280, 800], [1920, 1080]]) expect([narrow(W, H), lying(W, H)]).toEqual([false, false])
+  })
+  it('lays a small phone on its side out like a large one: one row, with the ledge right above the words', () => {
+    const items = Array.from({ length: 40 }, (_, n) => item(n, '1999-06-01')), groups = Array.from({ length: 10 }, (_, k) => ({ key: `g${k}`, items: [0, 1, 2, 3].map((n) => k * 4 + n), hero: k * 4, label: '', band: `${1990 + k}` })), s = { w: 667, h: 197, pad: 40, film: 62, fullW: 499, fullH: 237, top: 0, lift: 16 }
+    const [shelf, inside] = layAll(items, groups, { ...s, low: true }), large = layAll(items, groups, { ...s, w: 844, low: true })[1], floor = Math.max(...shelf.boxes!.map((b) => b.y + b.h))
+    expect(floor).toBeCloseTo(s.h / 2 - 16, 0); expect(shelf.boxes![0].y).toBeGreaterThan(-s.h / 2 + 60)
+    const tallest = (l: typeof inside) => Math.max(...items.map((_, i) => (l.alpha[i] ? l.rect[i * 4 + 3] : 0)))
+    expect(tallest(inside)).toBeCloseTo(tallest(large), 0)
+  })
+})
+
+describe('looking for something on a short phone held upright', () => {
+  it('keeps every row and its names between the field and Sign Out, large enough to touch', () => {
+    for (const [W, H] of [[320, 454], [360, 560], [375, 548], [375, 603], [430, 777], [440, 796]]) {
+      const at = seats(offer(W, H), W, H)
+      for (const { y, r } of at) { expect(r).toBeGreaterThanOrEqual(22); expect(y - r).toBeGreaterThanOrEqual(66); expect(y + r + 45).toBeLessThanOrEqual(H - 60) }
+    }
+    expect(offer(320, 454)).toEqual([8, 0, 4]); expect(offer(375, 548)).toEqual([8, 4, 4])
+  })
 })

@@ -28,8 +28,8 @@ const up = () => s(() => window.space.glass.marbles.filter((m) => m.on && m.at[2
 await s(() => window.space.throwUp()); await wait(3200)
 const many = await all()
 check('people, places and occasions are up', many > 3 && (await up()) === many, `${await up()} of ${many}`)
-const field = p.locator('.dock .find input')
-for (const [how, clear] of [['deleted', async () => { for (let i = 0; i < 6; i++) await p.keyboard.press('Backspace') }], ['cleared with Escape', () => p.keyboard.press('Escape')], ['cleared with its button', () => p.locator('.dock .find button').click()]]) {
+const field = p.locator(':is(.dock, .corner) .find input')
+for (const [how, clear] of [['deleted', async () => { for (let i = 0; i < 6; i++) await p.keyboard.press('Backspace') }], ['cleared with Escape', () => p.keyboard.press('Escape')], ['cleared with its button', () => p.locator(':is(.dock, .corner) .find button').click()]]) {
   await field.focus(); await p.keyboard.type('zzqxzz', { delay: 30 }); await wait(1500)
   check(`a word like nobody's name sends them away`, (await up()) === 0)
   await clear(); await wait(1500)
@@ -49,7 +49,7 @@ check('and it only asks again in its own time', await s(async () => { const x = 
 let on; const later = new Promise((r) => (on = r))
 await p.unroute(/micro-0\.jpg/); await p.route(/micro-\d+\.jpg/, async (r) => { await later; await r.continue().catch(() => {}) })
 await p.goto('about:blank'); await p.goto(url + '/'); await until(() => window.space?.frames.length > 5)
-await p.locator('.dock .play').click(); await wait(4000)
+await p.locator(':is(.dock, .corner) .play').click(); await wait(4000)
 check('it plays', await s(() => !!window.space.reel?.covers))
 on()
 check('and the rest keep coming behind it', await until(() => window.space.gpu.tex.sheets.slotOf.every((n) => n >= 0)) && (await s(() => !!window.space.reel)))

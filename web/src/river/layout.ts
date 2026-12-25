@@ -52,7 +52,7 @@ export interface Box {
   /** How thick the book is, and how many pictures are in it. */
   thick?: number; count?: number
 }
-export interface Stage { w: number; h: number; pad: number; /** Room kept clear over the highest column. */ head?: number }
+export interface Stage { w: number; h: number; pad: number; /** Room kept clear over the highest column. */ head?: number; /** How far the ledge stands over the foot of it. */ lift?: number; /** A phone on its side, however narrow. */ low?: boolean }
 
 /** The white border around a print: left, top, right, bottom, as shares of the picture's size. Thinner on a phone. */
 export const rim = (_?: Item): [number, number, number, number] => (slim ? [0.0154, 0.0154, 0.0154, 0.0154] : [0.028, 0.028, 0.028, 0.028])
@@ -119,23 +119,23 @@ export function bandsOf(groups: Group[]) {
 export const cover = (items: Item[], list: number[]) => best(items, list)
 
 /** How far in from the side the ledge starts when it's wider than the page, so its first book lines up with the name. */
-export const ledgeEdge = (w: number) => (w < 700 ? 10 : 32)
+export const ledgeEdge = (small: boolean) => (small ? 10 : 32)
 /** The whole life at once: a book for every year (or person, or place) along one ledge, and its pictures in the air over it. */
 export function everything(items: Item[], groups: Group[], s: Stage): Layout {
-  const bands = bandsOf(groups), small = s.w < 700
+  const bands = bandsOf(groups), small = thin(s)
   const out: Layout = { ...blank(items.length), unit: 1, width: 0, boxes: [], boards: [], words: new Float32Array(groups.length * 3), pose: new Float32Array(items.length * 4), lead: new Uint8Array(items.length) }
   // Taller than it is wide: bigger books, and pictures that rise to fill the room over them.
   const pose = out.pose!, upright = s.h > s.w * 0.9, room = s.w - s.pad * 2 - (small ? 0 : 12)
   const gaps: number[] = bands.map((b, k) => (k && b.gap?.wide === 1 ? (small ? 14 : 26) : 0)), spare = gaps.reduce((a, g) => a + g, 0)
   const least = small ? 106 : upright ? 96 : 62, even = Math.min(small ? least : Math.min(230, s.h * 0.27), Math.max(least, (room - spare) / Math.max(1, bands.length - 0.18)))
   /** How much of the book at the edge of the page shows, when each has this much room. */
-  const peek = (n: number) => { let l = ledgeEdge(s.w); for (let k = 0; k < bands.length; k++) { l += gaps[k]; if (l + n > s.w) return (s.w - l) / n; l += n } return 1 }
+  const peek = (n: number) => { let l = ledgeEdge(small); for (let k = 0; k < bands.length; k++) { l += gaps[k]; if (l + n > s.w) return (s.w - l) / n; l += n } return 1 }
   // More than fits: a book is always cut by the edge, so it's plain there's more that way.
   const sw = even * (bands.length - 0.18) + spare <= room + 1 ? even : [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map((n) => even * (1 + n * 0.02)).find((n) => peek(n) > 0.38 && peek(n) < 0.8) ?? even
   // The first book starts where the title does, and the last ends as far from the other side.
   const wide = sw * (bands.length - 0.18) + spare
   // The stage ends above the shelf of years, which isn't out yet, so the ledge can sit lower.
-  const floor = s.h / 2 - (small ? 76 : 22), w = Math.min(sw * (small ? 0.84 : 0.82), 132), h = w * 1.34
+  const floor = s.h / 2 - (s.lift ?? (small ? 76 : 22)), w = Math.min(sw * (small ? 0.84 : 0.82), 132), h = w * 1.34
   const top = -s.h / 2 + (s.head ?? 10), air = Math.max(0, floor - h - 10 - top)
   const most = Math.max(1, ...bands.map((b) => b.items.length))
   let x = small || wide > room + 1 ? 0 : (s.w - s.pad * 2 - wide) / 2 - sw * 0.09, n = 0
@@ -172,7 +172,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
       }
       // Nobody at either end is cut off by the edge of the page.
       if (big && (!k || k === bands.length - 1)) {
-        const near = 1 - (pz + 30) / 1500, edge = small || wide > room + 1 ? ledgeEdge(s.w) : s.pad, mid = s.w / 2 - edge, half = (e * a) / near / 2 + 14 - edge, there = mid + (cx + px - mid) / near
+        const near = 1 - (pz + 30) / 1500, edge = small || wide > room + 1 ? ledgeEdge(small) : s.pad, mid = s.w / 2 - edge, half = (e * a) / near / 2 + 14 - edge, there = mid + (cx + px - mid) / near
         if (!k) px = mid + (Math.max(there, half) - mid) * near - cx
         else if (!small && wide <= room + 1) px = mid + (Math.min(there, s.w - edge * 2 - half) - mid) * near - cx
       }
@@ -203,7 +203,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
  *  own spot inside its moment, so a finger on the strip lands on a picture and not only a day. */
 export function thread(items: Item[], groups: Group[], s: Stage): Layout & { slivers: { hero: number; x: number; w: number }[] } {
   const out = blank(items.length)
-  const small = s.w < 700
+  const small = thin(s)
   const room = s.w - s.pad * 2
   const gaps = groups.map((g, k) => (!k ? 0 : g.band === groups[k - 1].band ? 0 : (small ? 3 : 8) + (g.gap ? (small ? 6 : 34) * g.gap.wide : 0)))
   // Busy years are wider, but every year has room for its name. On a phone there's only just room, so they're all alike.
@@ -227,38 +227,40 @@ export function thread(items: Item[], groups: Group[], s: Stage): Layout & { sli
 }
 
 /** A phone on its side: wide, and hardly any height. One row of pictures, as tall as it can be. */
-const low = (s: Stage) => s.w >= 700 && s.h < 420
-const scale = (s: Stage) => (s.w < 700 ? 0.8 : low(s) ? 0.6 : Math.min(1.6, Math.max(0.86, s.h / 712)))
+const low = (s: Stage) => !!s.low || (s.w >= 700 && s.h < 420)
+/** A phone held upright, or a window that small. */
+const thin = (s: Stage) => s.w < 700 && !s.low
+const scale = (s: Stage) => (thin(s) ? 0.8 : low(s) ? 0.6 : Math.min(1.6, Math.max(0.86, s.h / 712)))
 /** Inside, a year starts with its cover, opened, and the pictures lie beside it. */
-const openBox = (s: Stage) => Math.round(s.w < 700 ? s.w * 0.15 : Math.min(s.w * 0.24, 218 * scale(s)))
+const openBox = (s: Stage) => Math.round(thin(s) ? s.w * 0.15 : Math.min(s.w * 0.24, 218 * scale(s)))
 function lay(items: Item[], groups: Group[], s: Stage, between: number, year: (b: ReturnType<typeof bandsOf>[0], x: number, first: number, words: Float32Array, out: Layout) => number): Layout {
   const out: Layout = { ...blank(items.length), unit: 1, width: 0, boxes: [], words: new Float32Array(groups.length * 3) }
-  const k = scale(s), top = -s.h / 2 + 4, h = s.h - (s.w < 700 ? 8 : low(s) ? 30 : 12)
+  const k = scale(s), top = -s.h / 2 + 4, h = s.h - (thin(s) ? 8 : low(s) ? 30 : 12)
   let x = 0, first = 0
   for (const b of bandsOf(groups)) {
     if (first) x += between + (b.gap ? Math.min(330, s.w * 0.42) * b.gap.wide : 0)
-    const w = openBox(s), pad = (s.w < 700 ? 12 : 22) * k, cap = (s.w < 700 ? 26 : 38) * k
+    const w = openBox(s), pad = (thin(s) ? 12 : 22) * k, cap = (thin(s) ? 26 : 38) * k
     out.boxes!.push({ id: b.band, text: yearOfBand(b.band), x, w, lid: top, y: top + cap, h: h - cap, cap, pad, num: Math.min(76 * k, (w - pad * 2) * 0.3) })
-    x = year(b, x + w + (s.w < 700 ? 16 : 30) * k, first, out.words!, out)
+    x = year(b, x + w + (thin(s) ? 16 : 30) * k, first, out.words!, out)
     first += b.groups.length
   }
   out.width = x
   return out
 }
 /** The room pictures have, top to bottom, with a line or two of words under them. */
-const tray = (s: Stage) => ({ top: -s.h / 2 + 4, tall: s.h - 8, foot: s.w < 700 ? 44 : low(s) ? 34 : 52 * Math.max(1, scale(s)) })
+const tray = (s: Stage) => ({ top: -s.h / 2 + 4, tall: s.h - 8, foot: thin(s) ? 44 : low(s) ? 34 : 52 * Math.max(1, scale(s)) })
 
 /** Inside a year: one picture for every moment. The one on the front of the box comes first and largest, then the rest in order. */
 export function years(items: Item[], groups: Group[], s: Stage): Layout {
   const { top, tall, foot } = tray(s), k = scale(s), g = 26 * k
-  const goal = (s.w < 700 ? 190 : 296) * k
+  const goal = (thin(s) ? 190 : 296) * k
   const out = lay(items, groups, s, 70 * k, (b, x, first, words, out) => {
     const front = frontOf(items, b.groups, b.items)
     const heads = b.groups.map((v) => (v.items.includes(front) ? front : v.hero))
     const at = heads.indexOf(front)
     // Long names take a second line when their picture is narrow.
     const under = (v: Group, w: number) => {
-      if (s.w >= 700) return foot + (v.label.length * (s.w >= 1800 ? 12 : 10) > w - 12 ? (s.w >= 1800 ? 30 : 25) : 0)
+      if (!thin(s)) return foot + (v.label.length * (s.w >= 1800 ? 12 : 10) > w - 12 ? (s.w >= 1800 ? 30 : 25) : 0)
       return foot + 10 + (v.label.length * 9 > w - 12 ? 22 : 0)
     }
     const place = (list: number[], w: number, most?: (n: number) => number, second = 0) => {
@@ -277,7 +279,7 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
     const rest = b.groups.map((_, n) => n).filter((n) => n !== at && !poor(n))
     // Those wait behind the year's cover, so it has to have its place first.
     const from = x, wait = () => b.groups.forEach((v, n) => { if (n !== at && poor(n)) { behind(out, v.items, front); words.set([from, top + tall, 0], (first + n) * 3) } })
-    if (s.w >= 700) {
+    if (!thin(s)) {
       // The cover comes first. Where the room is taller than it, the next ones hang underneath.
       const fit = (words: number) => Math.min((tall - words) * outer(items[front]), s.w * (s.w < 1000 ? 0.46 : 0.56)), w = fit(under(b.groups[at], fit(foot))), first = [at], fits = new Map([[at, tall]])
       let spare = tall - w / outer(items[front]) - under(b.groups[at], w)
@@ -288,7 +290,7 @@ export function years(items: Item[], groups: Group[], s: Stage): Layout {
       else place(first, w, (n) => fits.get(n)!)
       wait()
     }
-    if (s.w < 700) {
+    if (thin(s)) {
       // A phone is tall: every column is the same width, and holds as many as fit.
       // The year's cover gets a column's full width, and the rest are sized so two always fit.
       const w = s.w * 0.69
@@ -352,7 +354,7 @@ function columns(out: Layout, items: Item[], list: number[], x: number, top: num
 /** Moments: the best picture large, a few beside it, the rest tucked behind it. */
 export function moments(items: Item[], groups: Group[], s: Stage): Layout {
   const { top, tall, foot } = tray(s), k = scale(s), g = 14 * k, H = tall - foot
-  if (s.w < 700) return stacked(items, groups, s)
+  if (thin(s)) return stacked(items, groups, s)
   const out = lay(items, groups, s, 90 * k, (b, x, first, words, out) => {
     b.groups.forEach((grp, n) => {
       const x0 = x
@@ -423,7 +425,7 @@ function pick(items: Item[], g: Group, n: number): number[] {
 /** Everything in a moment, whole and large, two or three to a column. */
 export function close(items: Item[], groups: Group[], s: Stage): Layout {
   const { top, tall, foot } = tray(s), k = scale(s)
-  const goal = s.w < 700 ? s.w * 0.66 : Math.max(320, s.h * 0.62)
+  const goal = thin(s) ? s.w * 0.66 : Math.max(320, s.h * 0.62)
   const out = lay(items, groups, s, 110 * k, (b, x, first, words, out) => {
     b.groups.forEach((grp, n) => {
       const end = columns(out, items, grp.items, x, top, tall - foot, goal, 16 * k)
@@ -457,6 +459,6 @@ export function single(items: Item[], groups: Group[], s: Stage & { fullW: numbe
 
 /** All five, for one stage and one set of groups. */
 export function layAll(items: Item[], groups: Group[], s: Parameters<typeof single>[2]): Layout[] {
-  slim = s.w < 700
+  slim = thin(s)
   return [everything(items, groups, s), years(items, groups, s), moments(items, groups, s), close(items, groups, s), single(items, groups, s)]
 }

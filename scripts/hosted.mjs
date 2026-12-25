@@ -66,7 +66,7 @@ await p.waitForFunction(() => window.space.video.currentTime < 4, null, { timeou
   } }
 // Back home, then Play and the search.
 await s(() => window.space.go(window.space.centerItem(), 0)); await p.waitForTimeout(2500)
-await p.click('.dock .play')
+await p.click(':is(.dock, .corner) .play')
 await p.waitForFunction(() => window.space.reel?.open.x > 0.97, null, { timeout: 15000 }).then(() => check('Play opens an album', true), () => check('Play opens an album', false))
 await p.keyboard.press('ArrowRight'); await p.waitForFunction(() => window.space.reel?.n === 1, null, { timeout: 15000 }).then(() => check('and goes on to the next picture', true), () => check('and goes on to the next picture', false))
 await p.waitForTimeout(1500); await shot(p, 'play'); await p.keyboard.press('Escape'); await p.waitForFunction(() => !window.space.reel, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(1500)
@@ -74,8 +74,8 @@ const every = await s(() => window.space.order.length), sent = [], note = (r) =>
 p.on('request', note); p.on('framenavigated', (f) => sent.push(f.url()))
 /** Types a search and waits for its files, since the first one has eight megabytes to read. */
 const hunt = async (w) => {
-  if (await p.$('.dock .find.set')) await p.click('.dock .find.set .what'); else if (await p.$('.dock button.find')) await p.click('.dock button.find')
-  await p.waitForSelector('.dock .find input', { timeout: 15000 }); await p.waitForTimeout(3600); await p.click('.dock .find input'); await p.fill('.dock .find input', ''); await p.keyboard.type(w, { delay: 40 }); await p.waitForTimeout(has('slow') ? 45000 : 4000); await p.keyboard.press('Enter'); await p.waitForTimeout(4000)
+  if (await p.$(':is(.dock, .corner) .find.set')) await p.click(':is(.dock, .corner) .find.set .what'); else if (await p.$(':is(.dock, .corner) button.find')) await p.click(':is(.dock, .corner) button.find')
+  await p.waitForSelector(':is(.dock, .corner) .find input', { timeout: 15000 }); await p.waitForTimeout(3600); await p.click(':is(.dock, .corner) .find input'); await p.fill(':is(.dock, .corner) .find input', ''); await p.keyboard.type(w, { delay: 40 }); await p.waitForTimeout(has('slow') ? 45000 : 4000); await p.keyboard.press('Enter'); await p.waitForTimeout(4000)
   return s(() => ({ set: !!document.querySelector('.find.set'), n: window.space.order.length, starts: [...window.space.startAt] }))
 }
 { const f = await hunt(word); check('a search brings its pictures down', f.set && f.n > 0 && f.n < every, `${f.n} of ${every}`)
@@ -93,7 +93,7 @@ const hunt = async (w) => {
 }
 { const f = await hunt(none); check('what is hidden never comes up', !f.set || f.n === every, `${f.n}`); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(2500)
   // The one before is still set, since nothing was found instead of it.
-  if (await p.$('.dock .find.set')) await p.click('.dock .find.set button:last-child'); await p.waitForTimeout(3000)
+  if (await p.$(':is(.dock, .corner) .find.set')) await p.click(':is(.dock, .corner) .find.set button:last-child'); await p.waitForTimeout(3000)
   check('Show Everything Again brings them all back', await s((n) => window.space.order.length === n, every)) }
 { const typed = [word, none].filter((w) => sent.some((x) => decodeURIComponent(x).toLowerCase().includes(w.toLowerCase()))); check('nothing typed is in an address or leaves the browser', !typed.length && !(await p.evaluate((w) => location.href.includes(w), word))) }
 p.off('request', note)

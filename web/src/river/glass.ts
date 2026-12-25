@@ -1,5 +1,6 @@
 // One piece of glass that does every job. It floats over the pictures and bends the real ones behind it,
 // and it changes shape for what's needed: a bar on the ledge, a lens on a word, a field to type in, a way back.
+import { lying } from '../core/size.ts'
 import { clamp, smooth } from '../core/spring.ts'
 import { sink } from '../core/under.ts'
 import { BLANK, program, type Gpu } from './gpu.ts'
@@ -14,11 +15,11 @@ void main() { vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2
 /** The ledge is polished, so what stands on it shows in it. */
 const SHINE = `#version 300 es
 precision highp float;
-in vec2 p; uniform sampler2D room; uniform vec4 floor_, win; out vec4 o;   // floor from the top, height, how much; the piece of the room that was copied
+in vec2 p; uniform sampler2D room; uniform vec4 floor_, win; out vec4 o;   // floor from the top, height, how much, how far it goes; the piece of the room that was copied
 void main() {
   float y = (1.0 - p.y) * floor_.y, d = y - floor_.x;
   if (d < 0.0) discard;
-  float a = exp(-d / 62.0) * smoothstep(0.0, 3.0, d) * floor_.z;
+  float a = exp(-d / floor_.w) * smoothstep(0.0, 3.0, d) * floor_.z;
   vec3 c = vec3(0.0);
   for (int i = -2; i <= 2; i++) c += textureLod(room, vec2(p.x + float(i) * d * 0.000018, 1.0 - (floor_.x - d * 1.05 + float(i) * d * 0.02 - win.y) / win.w), min(0.6 + d * 0.035, 4.6)).rgb;
   o = vec4(c / 5.0 * a, a);
@@ -35,7 +36,7 @@ uniform float ink[${PIECES}];       // 0 frosted, 1 dark
 uniform vec4 lens; uniform float lensOn, wordsOn, pull;
 uniform vec4 win;                   // the piece of the room behind it: left, top, width, height
 uniform vec4 page;                  // where the words sit: left, top, width, height
-uniform float dark, busy, solid, dpr, t;
+uniform float dark, busy, solid, dpr, t, rim;   // rim: how far its edge bends what's behind it
 float box(vec2 p, vec2 b) { float r = min(b.x, b.y); r = min(r, 34.0); vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
 // Two pieces that come close run together, like drops do.
 float melt(float a, float b) { float k = 9.0, h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
@@ -73,8 +74,8 @@ void main() {
   float L = lensOn > 0.0 ? box(q - lens.xy, lens.zw) : 1e4, inn = clamp(0.5 - L * dpr, 0.0, 1.0) * lensOn;
   vec2 lg = normalize(vec2(box(q - lens.xy + vec2(0.7, 0.0), lens.zw) - box(q - lens.xy - vec2(0.7, 0.0), lens.zw), box(q - lens.xy + vec2(0.0, 0.7), lens.zw) - box(q - lens.xy - vec2(0.0, 0.7), lens.zw)) + 1e-5);
   float ls = pow(1.0 - clamp(-L / 13.0, 0.0, 1.0), 2.2) * inn;
-  // Light turns at the edge, blue more than red.
-  vec2 bend = g * steep * mix(26.0, 46.0, dark) - lg * ls * 20.0;
+  // Light turns at the edge, blue more than red. On a phone's side the pictures start just under the glass, and it doesn't reach that far.
+  vec2 bend = g * steep * mix(rim, 46.0, dark) - lg * ls * 20.0;
   float soft = mix(mix(3.6, 0.6, steep), 2.4, inn * (1.0 - ls));
   vec3 c = vec3(see(q + bend * 0.95, soft).r, see(q + bend, soft).g, see(q + bend * 1.05, soft).b);
   float gray = dot(c, vec3(0.3, 0.59, 0.11));
@@ -181,7 +182,7 @@ void main() {
 }`
 
 export type Slot = 'main' | 'find' | 'play' | 'more' | 'save'
-interface Piece { at: number[]; v: number[]; ink: number; seen: boolean }
+interface Piece { at: number[]; v: number[]; ink: number; seen: boolean; /** Whether it was last in a phone's top corner. */ corner: boolean; /** How dark a finger on it makes it. */ down: number }
 export interface Marble { el: HTMLElement | null; item: number; crop: number[]; /** Where it rests, and how large. */ x: number; y: number; r: number; at: number[]; v: number[]; wait: number; on: boolean; hot: boolean; lit: boolean; bob: number; bobbed?: number }
 const ORDER: Slot[] = ['main', 'find', 'play', 'more', 'save']
 
@@ -216,7 +217,7 @@ export class Glass {
     this.ball = program(gl, QUAD, MARBLE)
     this.none = gl.createVertexArray()!
     this.words = gl.createTexture()!
-    const piece = (ink = 0): Piece => ({ at: [0, 0, 0, 0], v: [0, 0, 0, 0], ink, seen: false })
+    const piece = (ink = 0): Piece => ({ at: [0, 0, 0, 0], v: [0, 0, 0, 0], ink, seen: false, corner: false, down: 0 })
     this.pieces = { main: piece(), find: piece(), play: piece(1), more: piece(), save: piece() }
   }
 
@@ -250,16 +251,16 @@ export class Glass {
     gl.generateMipmap(gl.TEXTURE_2D)
     return [l / k, t / k, w / k, h / k]
   }
-  /** The ledge shows the books and the pictures over them, upside down and fading. */
-  reflect(W: number, H: number, floor: number, how: number) {
+  /** The ledge shows the books and the pictures over them, upside down and fading. `far` is how quickly: on a phone it carries on past the bar and in behind Safari's. */
+  reflect(W: number, H: number, floor: number, far: number, how: number) {
     if (how < 0.01 || floor > H) return
-    const { gl, shine } = this, k = gl.drawingBufferWidth / W, deep = Math.min(H - floor, 280), win = this.copy(W, 0, floor - deep * 1.12 - 4, W, floor + 4)
+    const { gl, shine } = this, k = gl.drawingBufferWidth / W, deep = Math.min(H - floor, Math.max(280, far * 1.7)), win = this.copy(W, 0, floor - deep * 1.12 - 4, W, floor + 4)
     gl.enable(gl.SCISSOR_TEST)
     gl.scissor(0, Math.max(0, Math.floor((H - floor - deep) * k)), gl.drawingBufferWidth, Math.ceil(deep * k))
     gl.useProgram(shine.p)
     gl.bindVertexArray(this.none)
     gl.uniform1i(shine.u('room'), 5)
-    gl.uniform4f(shine.u('floor_'), floor, H, how, 0)
+    gl.uniform4f(shine.u('floor_'), floor, H, how, far)
     gl.uniform4f(shine.u('win'), ...win)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.disable(gl.SCISSOR_TEST)
@@ -299,6 +300,10 @@ export class Glass {
   private dock: HTMLElement | null = null
   setDock(el: HTMLElement | null) { this.dock = el; if (el && this.dockAt) el.style.transform = this.dockAt }
   private dockAt = ''
+  /** Search and Play in the top corner of a phone, or what you're looking for. It leaves past the top edge, the way the way back comes in. */
+  private corner: HTMLElement | null = null
+  setCorner(el: HTMLElement | null) { this.corner = el; if (el) el.style.transform = this.cornerAt }
+  private cornerAt = ''
   private tall = 0
   private formed = false
   frame(o: { W: number; H: number; z: number; dt: number; now: number; dark: number; busy: number; chrome: number; still: boolean; pointer: { x: number; y: number; inside: boolean } }): boolean {
@@ -318,18 +323,23 @@ export class Glass {
       const at = sunk ? `translate3d(0,${ride.toFixed(1)}px,0)` : ''
       if (at !== this.dockAt) this.dock.style.transform = this.dockAt = at
     }
+    const gone = -112 * sunk, off = sunk ? `translate3d(0,${gone.toFixed(1)}px,0)` : ''
+    if (this.corner && off !== this.cornerAt) this.corner.style.transform = off
+    this.cornerAt = off
     // The way back does the same past the top edge, at its full size.
     const high = (1 - back) * -112, lifted = high ? `translate3d(0,${high.toFixed(1)}px,0)` : ''
     if (held.more) { held.more.style.transform = lifted; held.more.style.opacity = '1'; held.more.style.pointerEvents = back < 0.5 ? 'none' : '' }
     let mr: DOMRect | null = null
     const shape = new Float32Array(PIECES * 4), ink = new Float32Array(PIECES)
     ORDER.forEach((s, n) => {
-      const p = pieces[s], r = held[s]?.getBoundingClientRect(), up = s === 'more' ? high : s === 'save' ? 0 : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
+      const p = pieces[s], r = held[s]?.getBoundingClientRect(), corner = (p.corner = held[s] ? !!this.corner?.contains(held[s]) : p.corner), up = s === 'more' ? high : s === 'save' ? 0 : corner ? gone : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
       if (s === 'main' && r) mr = r
-      const press = held[s]?.matches(':active') && s !== 'main' ? 0.93 : 1
+      const hit = !!held[s]?.matches(':active, .down') && s !== 'main', press = hit ? 0.93 : 1
       const to = on ? [r!.left + r!.width / 2, r!.top - up + r!.height / 2, (r!.width / 2) * press, (r!.height / 2) * press] : [p.at[0], p.at[1], 0, 0]
       // Glass never crosses the room. When it's needed somewhere else, it forms there. What's there when the page opens is already whole.
-      if (on && (!p.seen || Math.abs(to[0] - p.at[0]) > 320)) { const k = this.formed ? 0.6 : 1; p.at = [to[0], to[1], to[2] * k, to[3] * k]; p.v = [0, 0, 0, 0]; p.seen = true }
+      // In a phone's corner that goes for anywhere it isn't already touching.
+      const off = Math.abs(to[0] - p.at[0])
+      if (on && (!p.seen || off > 320 || (corner && off > to[2] + p.at[2]))) { const k = this.formed ? 0.6 : 1; p.at = [to[0], to[1], to[2] * k, to[3] * k]; p.v = [0, 0, 0, 0]; p.seen = true }
       // Its words change all at once, so the glass is never narrower than they are.
       if (s === 'more' && p.seen && on && press === 1 && to[2] > p.at[2]) { p.at[0] = to[0]; p.at[2] = to[2]; p.v[0] = p.v[2] = 0 }
       if (!p.seen) return
@@ -337,7 +347,10 @@ export class Glass {
       going = goes || going
       if (!on && !goes) p.seen = false
       shape.set([p.at[0], p.at[1] + up, Math.max(0, p.at[2]), Math.max(0, p.at[3])], n * 4)
-      ink[n] = p.ink
+      // Search is only a picture of a glass there, so it plainly goes dark under a finger.
+      const dark = corner && s === 'find' && hit ? 0.9 : 0
+      if (p.down !== dark) { p.down = still || Math.abs(dark - p.down) < 0.02 ? dark : p.down + (dark - p.down) * (1 - Math.exp(-dt * 26)); going = true }
+      ink[n] = Math.max(p.ink, p.down)
     })
     this.formed = true
     // The lens, on the word that's chosen or wherever a hand has it.
@@ -379,6 +392,7 @@ export class Glass {
       const pw = this.pen.canvas.width / gpu.dpr, ph = this.pen.canvas.height / gpu.dpr
       gl.uniform4f(body.u('page'), main.at[0] - pw / 2, main.at[1] + ride - ph / 2, pw, ph)
       gl.uniform1f(body.u('dark'), o.dark)
+      gl.uniform1f(body.u('rim'), lying(W, innerHeight) ? 6 : 26)
       gl.uniform1f(body.u('busy'), o.busy)
       gl.uniform1f(body.u('solid'), this.solid ? 1 : 0)
       gl.uniform1f(body.u('dpr'), gpu.dpr)
