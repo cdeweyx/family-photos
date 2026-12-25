@@ -1,5 +1,6 @@
 // What people say in the open scene, line by line, in step with the picture.
 import type { Item } from '../core/types.ts'
+import { version } from '../core/catalog.ts'
 import { live, said } from './store.ts'
 import { tellsAge, unfit } from './groups.ts'
 import { stem } from './find.ts'
@@ -11,7 +12,7 @@ const seen = new Map<string, Promise<Line[]>>()
 export function linesFor(it: Item): Promise<Line[]> {
   if (it.k !== 's' || !it.said) return Promise.resolve([])
   let p = seen.get(it.id)
-  if (!p) seen.set(it.id, (p = fetch(`/lib/said/${it.id}.json`).then((r) => (r.ok ? r.json() : [])).catch(() => [])))
+  if (!p) seen.set(it.id, (p = fetch(`/lib/said/${it.id}.json${version(it)}`).then((r) => (r.ok ? r.json() : [])).catch(() => [])))
   return p
 }
 /** When a film matched because of something said in it, it starts at those words. */

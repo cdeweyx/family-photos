@@ -1,0 +1,62 @@
+# The hosted copy
+
+A copy of the site for the family, at the address in `host/wrangler.jsonc`, behind one password. The Mac keeps the originals, the library and the edits. The copy can only be looked at.
+
+## How it's put together
+
+| Folder | What's in it |
+|---|---|
+| `host/shared/` | The front door: the password, sign-ins, the guess counter, sending files, the password page's logic. It knows nothing about Family Photos |
+| `host/photos/` | What's this site's own: its addresses (`files.ts`), and how the password page looks (`door/`) |
+| `host/publish/` | `./publish`. `store.ts`, `jpeg.ts`, `film.ts` and `check.ts` would work for any site. `trim.ts` and `make.ts` know this catalog |
+| `host/wrangler.jsonc` | The address, and the names of the program and its storage |
+
+A Cloudflare Worker answers every request. It checks the sign-in first, and only then reads one file from a private bucket.
+
+## The locks
+
+- **Every request is checked,** whatever it asks for and wherever it comes from. Signed out, every address gives the password page or the same refusal, whether or not a file is there. If anything is missing or breaks, it stays shut.
+- **A sign-in is a signed cookie.** Only this exact address can set it or be sent it (`__Host-`). It lasts 180 days, and visiting starts that again. The password is part of what signs it, so changing the password signs everyone out.
+- **Wrong guesses wait longer each time,** per internet address: five free, then 30 seconds, 1 minute, 5 minutes, 15 minutes. The whole site never locks, since a stranger could set that off.
+- **Stored files are locked with a key only the Worker and this Mac have** (customer-provided encryption), under scrambled names. Someone who can list or copy the storage gets neither the pictures nor a clue about them.
+- **Nothing is kept on the way.** Only the viewer's own browser may keep a file, and signing out clears it.
+- **Other sites can't use a sign-in,** the main website included: they can link here, but can't load, read or frame anything.
+
+## What goes up
+
+`trim.ts` starts from nothing and copies in only listed fields, for only what the page shows. Hidden pictures, copies and damaged ones never go up, and the sheets of tiny pictures are drawn again without them.
+
+- **Stays home:** folder and file names, reasons for dates, birth dates, guesses about people, anyone without a name, the place written on a moment (only the names of the Places books go), the edits, whole tapes, and anything a camera wrote into a picture.
+- **Birthdays keep only their year.** Titles lose the number, and sentences or spoken lines that tell an age are left out. A picture or film whose words told an age keeps only its year too.
+- **Addresses and numbers stay home.** A title, sentence or spoken line with a street address, phone number, email address, or anything like a card, account or social security number is left out.
+- **Sizes are the ones online.** The list says how big the file here is, not the original, so zooming stops where the picture runs out.
+- **Films** are cut to one file a scene, so the parts of a tape that aren't shown aren't there to find.
+- **Search** goes up when `library/search/` has its four files, and the page goes by words when it doesn't. Anything not shown is dropped from them here, and a film's seconds are counted from the start of its own scene. It stops if they're older than the library: a shown picture they don't have, or one the library no longer has.
+- **It stops** if an edit can't be read, a shown film runs into a hidden one, or a last look (`audit`) finds something that shouldn't be there.
+
+What it makes goes in `site/` beside the library (or `FAMILY_SITE`), so nothing is made twice. `./publish convert` makes the films ahead of time, one at a time. It waits while the Mac is busy or short on memory, and while a file called `pause` is in that folder. A file called `resting` is there while it waits.
+
+## Keys
+
+All in `~/.config/family-photos/`, readable only by this user, never in git and never printed.
+
+| File | What it is | If it's lost |
+|---|---|---|
+| `site-password` | The family's password | Write a new one, then `./publish password` |
+| `file-key` | Locks the stored files | `./publish setup`, then `./publish` sends everything again |
+| `storage-key.json` | Lets this Mac write to the one bucket | Make another in Cloudflare, then `./publish key` |
+
+Files that start with `made-up-` are for the made-up family.
+
+## The first time
+
+1. `./publish setup` makes the bucket and the program and gives the program its secrets.
+2. Make a storage key in Cloudflare (R2, then Manage API Tokens) with Object Read & Write on the `family-photos` bucket only, then `./publish key`.
+3. `./publish --made-up`, and look around. `./publish --dry-run` says what the real one would send.
+4. `./publish setup`, then `./publish --real`.
+
+`./publish check` runs after every publish: it tries one of every kind of file from outside, signed out, with a made-up sign-in, and right after a signed-in visit, and tries to open a stored file without its key.
+
+## Taking it down
+
+`./publish down` takes the password away from the Worker, which then answers nobody, and then the pointer to the pictures. Without this Mac: in the Cloudflare dashboard, open Workers, `family-photos`, Settings, Domains & Routes, and remove the domain.

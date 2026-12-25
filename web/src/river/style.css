@@ -78,6 +78,10 @@ ul { list-style: none; }
 .spine img { position: absolute; left: calc(-14px * var(--k)); top: calc(-14px * var(--k)); width: calc(236px * var(--k)); height: calc(75px * var(--k)); max-width: none; }
 @media (min-width: 1800px) { .spine { --k: 1.2; } }
 .showing .spine { opacity: 0; pointer-events: none; }
+/* Only online. It's small print: nobody came here to leave. */
+.sign-out { margin-left: auto; animation: seep 0.5s both; }
+.sign-out button { height: 44px; padding: 0 12px; margin-right: -12px; font-size: var(--f5); color: var(--ink-3); }
+.showing .sign-out { visibility: hidden; }
 .way-back { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 20px 0 14px; border-radius: 99px; font: 400 var(--f3)/1 var(--serif); white-space: nowrap; opacity: 0; }
 .shut { position: fixed; z-index: 5; right: 28px; top: 24px; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 99px; }
 .shut { animation: seep 0.3s 0.08s both; }

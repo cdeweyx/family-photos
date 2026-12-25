@@ -29,3 +29,9 @@ __pycache__/
 .env*
 .context/
 .DS_Store
+
+# Built for hosting, and what would go up
+/host/built/
+/site/
+.wrangler/
+.dev.vars*
