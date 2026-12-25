@@ -1,6 +1,6 @@
 // Draws every tile in one go. Each tile picks the sharpest picture that has arrived, and fades it in over the last.
 import type { Catalog } from '../core/types.ts'
-import { Textures } from '../core/textures.ts'
+import { type Held, letGo, Textures } from '../core/textures.ts'
 import type { Pixels } from '../core/decode.worker.ts'
 import { EYE } from './air.ts'
 
@@ -229,14 +229,14 @@ export class Gpu {
   cssW = 0
   cssH = 0
   dpr = 1
-  constructor(canvas: HTMLCanvasElement, cat: Catalog, small: boolean) {
+  constructor(canvas: HTMLCanvasElement, cat: Catalog, held: Held) {
     this.canvas = canvas
     this.cat = cat
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance', desynchronized: false })
     if (!gl) throw new Error("This browser can't draw the timeline (it needs WebGL 2).")
     this.gl = gl
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
-    this.tex = new Textures(gl, cat, small)
+    this.tex = new Textures(gl, cat, held)
     this.tile = program(gl, VS, FS)
     this.solo = program(gl, VS, SOLO_FS)
     this.matte = program(gl, VS, MAT_FS)
@@ -333,7 +333,7 @@ export class Gpu {
     gl.uniform1f(tile.u('grow'), 0)
     gl.uniform1f(tile.u('dpr'), this.dpr)
     gl.uniform3f(tile.u('ground'), ...this.ground)
-    ;[tex.micro, tex.mid.tex, tex.large.tex, tex.flip.tex].forEach((t, i) => {
+    ;[tex.micro, tex.mid.tex, tex.large.tex, tex.flip.tex ?? tex.micro].forEach((t, i) => {
       gl.activeTexture(gl.TEXTURE0 + i)
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, t)
     })
@@ -392,7 +392,7 @@ export class Gpu {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     const f = { src, row: 0, solo: { tex, w, h }, done }
     this.filling.push(f)
-    return () => { const at = this.filling.indexOf(f); if (at >= 0) { this.filling.splice(at, 1); gl.deleteTexture(tex) } }
+    return () => { const at = this.filling.indexOf(f); if (at >= 0) { this.filling.splice(at, 1); gl.deleteTexture(tex); letGo(src) } }
   }
   private filling: { src: Pixels; row: number; solo: Solo; done: (s: Solo) => void }[] = []
   /** The next strips of whichever big pictures are on their way. True while there's more to come. */
@@ -407,6 +407,7 @@ export class Gpu {
       if ((f.row += n) >= height) {
         gl.generateMipmap(gl.TEXTURE_2D)
         this.filling.shift()
+        letGo(f.src)
         f.done(f.solo)
       }
     }
