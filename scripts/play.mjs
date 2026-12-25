@@ -77,7 +77,7 @@ await p.keyboard.press('p'); await settled(3, 0); await p.keyboard.press('ArrowD
 await s(() => window.space.openYear(4)); await wait(2200); await p.keyboard.press('p'); check('from an open album, that album', await settled(4, 0))
 await p.keyboard.press('Escape'); await out(); check('and back to its page', await s(() => window.space.z.x === 1 && window.space.bandOfItem[window.space.centerItem()] === 4))
 const pic = await s(() => { const s = window.space, i = s.order.find((i) => s.bandOfItem[i] === 4 && s.items[i].k === 'p' && !s.items[i].pl && s.items[i].star !== -1); s.go(i, 4); return i }); await wait(2600)
-await p.keyboard.press('p'); check('from an open picture, that very one', await until((r) => r && r.i === pic && r.open > 0.97))
+await p.keyboard.press('p'); check('from an open picture, that very one', await until((r) => r && r.i === pic && r.open > 0.97)); await wait(900)
 await p.keyboard.press('Escape'); await out(); await wait(300); check('and back to its album', await s(() => window.space.z.x === 1 && window.space.open < 0))
 const film = await s(() => { const s = window.space, i = s.order.find((i) => s.items[i].k === 's' && s.items[i].pl && s.items[i].b - s.items[i].a > 30 && s.bandOfItem[i] > 8); s.go(i, 4); return i }); await wait(3500)
 const t = await s(() => window.space.video?.currentTime); await p.keyboard.press('p'); await wait(1500)

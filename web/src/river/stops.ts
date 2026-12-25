@@ -24,7 +24,7 @@ export function stopsOf(items: Item[], groups: Group[], front: number): number[]
     // Nobody has been through this one by eye: the best of each moment, and a second only when there's room for it.
     const most = Math.min(14, Math.max(10, Math.round(Math.sqrt(all.length) * 0.8)))
     const best = (n: number) => groups.map((g) => [...g.items].filter((i) => fit(items[i]) && worth(items[i]) > 0.2).sort((a, b) => worth(items[b]) - worth(items[a]))[n]).filter((i): i is number => i !== undefined)
-    const near = (i: number, l: number[]) => l.some((j) => { const a = items[i], b = items[j]; return a.k === 's' ? a.v === b.v && Math.abs(a.a! - b.a!) < 90 : a.d.includes('T') && Math.abs(a.t - b.t) * 1440 < 2 })
+    const near = (i: number, l: number[]) => l.some((j) => { const a = items[i], b = items[j]; return a.k === 's' ? a.v === b.v && Math.abs((a.at ?? a.a!) - (b.at ?? b.a!)) < 90 : a.d.includes('T') && Math.abs(a.t - b.t) * 1440 < 2 })
     list = [...chosen]
     for (const n of [0, 1, 2]) for (const i of best(n).sort((a, b) => worth(items[b]) - worth(items[a]))) if (list.length < most && !list.includes(i) && !near(i, list)) list.push(i)
   }

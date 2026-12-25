@@ -363,6 +363,15 @@ describe('Play', () => {
     expect(startOf(film(0, { pt: 57 }))).toBe(46)
     expect(startOf(film(0, { a: 10, b: 18, pt: 15 }))).toBe(10)
   })
+  it('works the same online, where each scene is a file that starts at nothing', () => {
+    const tape = film(0, { a: 600, b: 660, pt: 620 }), own = film(0, { a: 0, b: 60, pt: 20, at: 600 })
+    expect(startOf(own, true)).toBe(startOf(tape, true) - 600)
+    expect(endOf(own, 20, [[30, 35, 'a']])).toBeCloseTo(endOf(tape, 620, [[630, 635, 'a']]) - 600)
+    // Two scenes far apart on one tape both begin at 0 there, and still aren't taken for the same minute.
+    const pick = (hosted: boolean) => { const items = Array.from({ length: 8 }, (_, n) => film(n, { v: 'one', q: 0.8, d: `2008-0${n + 1}`, ...(hosted ? { a: 0, b: 60, at: n * 200 } : { a: n * 200, b: n * 200 + 60 }) })); return stopsOf(items, of(items, items.map(() => 1)), 0) }
+    expect(pick(true)).toEqual(pick(false))
+    expect(pick(true).length).toBe(8)
+  })
   it('and ends in a gap between words, never in the middle of one', () => {
     const it = film(0)
     expect(endOf(it, 0, [])).toBeCloseTo(14)

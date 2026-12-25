@@ -185,6 +185,8 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 .show :is(.show-out, .show-keys, .pic, .little) { transition: opacity 0.35s, translate 0.45s var(--out); }
 .show:not(.near) :is(.show-out, .show-keys, .pic, .little):not(:focus-within, :focus-visible) { opacity: 0; pointer-events: none; }
 .show:not(.near) .little:not(:focus-within) { translate: -50% 14px; }
+/* An arrow means a picture, so it's only there when one is. */
+.show[data-shut] .pic:not(:focus-visible) { opacity: 0; pointer-events: none; }
 .show-out, .pic, .show-keys { background: var(--dim); backdrop-filter: blur(14px) saturate(1.6); box-shadow: var(--edge); border-radius: 99px; }
 .show-out, .pic { position: absolute; z-index: 1; right: 28px; width: 54px; height: 54px; display: grid; place-items: center; }
 .show-out { top: 24px; } .pic { top: 50%; margin-top: -27px; left: 28px; } .pic.after { left: auto; }

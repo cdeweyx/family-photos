@@ -120,7 +120,7 @@ class Shot {
       // A film that hasn't started counts slowly, so a tape that won't play never stops the show.
       this.ran = el.readyState >= 2 && !el.paused ? Math.max(t, 0) : this.ran + dt * 0.5
       if (this.ran > this.long - 0.8 && this.sound && this.sound.target > 0) void this.sound.to(0, 700)
-      return this.ran >= this.long || el.currentTime > it.b! - 0.08
+      return this.ran >= this.long || el.ended || el.currentTime > it.b! - 0.08
     }
     this.ran += dt
     return this.ran >= (this.broken ? HOLD : this.long)
@@ -212,6 +212,8 @@ export class Reel {
   }
   /** Nothing of the room behind can be seen, so nobody has to draw it. */
   get covers() { return this.out.x > 0.985 && !this.leaving }
+  /** An album's in the middle, not a picture. */
+  get between() { return this.want !== this.k || this.open.x < 0.8 }
   /** How dark the room is. */
   get dark() { return clamp(this.out.x, 0, 1) }
   /** The one print and the one album that are out of their places. */
@@ -249,9 +251,10 @@ export class Reel {
     if (k === this.want) { if (k === this.k && this.n) { this.p.response = 0.7; this.step(-this.n) } return }
     this.want = k
     this.entry = end ? this.albums[k].stops.length - 1 : 0
-    this.open.response = auto ? 1.6 : 0.85
+    // Already on its way to one, it hurries.
+    this.open.response = auto ? 1.6 : this.open.x > 0.9 ? 1.05 : 0.6
     this.at.response = auto ? 0.95 : 0.42 + 0.05 * Math.min(8, Math.abs(k - this.at.x))
-    this.beat = auto ? 0.75 : 0.42
+    this.beat = auto ? 0.7 : 0.26
     this.slow = auto
     this.ajar()
     this.onChange()
@@ -426,13 +429,13 @@ export class Reel {
       const b = s.books[this.albums[k].band], e = clamp(this.out.x, 0, 1.2)
       if (b) { x = lerp(b.x, x, e); top = lerp(b.top, top, e); w = lerp(b.w, w, e); h = lerp(b.h, h, e); rise = lerp(b.rise, 0, e) }
     }
-    const u = 0.93 * clamp((o - SHUT) / (0.52 - SHUT), 0, 1), turn = u > 0 ? smooth(0.03, 0.94, u) : 0, big = 1 + 0.3 * smooth(SHUT, 1, o)
-    // Open, it's twice as wide, so the fold comes to the middle. Then the page does, and its picture lifts straight off it.
+    const u = 0.93 * clamp((o - SHUT) / (0.52 - SHUT), 0, 1), turn = u > 0 ? smooth(0.03, 0.94, u) : 0, big = 1 + 0.28 * smooth(SHUT, 0.5, o) - 0.36 * smooth(0.58, 0.94, o)
+    // Open, it's twice as wide, so the fold comes to the middle. Then the page does, its picture lifts straight off it, and the book sinks back behind.
     const cx0 = x + w / 2, cy = top + h / 2
     w *= big; h *= big; x = cx0 - w / 2 - (w * turn * (1 + smooth(0.56, 0.96, o))) / 2; top = cy - h / 2
     const f = w / box.w, far = Math.abs(k - this.at.x)
     // The others are only there while it's shut, and never as far out as the arrows.
-    const gone = mine ? Math.max(smooth(0.74, 0.94, o), 1 - this.bound.x) : Math.max(smooth(1.06, 1.4, far), smooth(SHUT, 0.4, this.open.x), 1 - smooth(0.6, 1, this.out.x))
+    const gone = mine ? Math.max(smooth(0.82, 0.97, o), 1 - this.bound.x) : Math.max(smooth(1.06, 1.4, far), smooth(SHUT, 0.4, this.open.x), 1 - smooth(0.84, 1, this.out.x))
     return { box: { ...box, thick: (box.thick ?? 14) * f }, inside: s.layouts[1].boxes![this.albums[k].band], on: 1, still: true, u, x, w, top, h, rise, gone, opening: mine && u > 0, lit, yaw: tilt(rise) * (1 - turn), turn, cx: x + w / 2 + w * turn, f }
   }
   /** The print in the window of a cover, wherever the cover is. Null once it's facing away. */

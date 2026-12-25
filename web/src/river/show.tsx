@@ -75,7 +75,7 @@ export function Show() {
     addEventListener('keydown', key)
     document.addEventListener('visibilitychange', hide)
     let raf = 0
-    const tick = () => { el.style.setProperty('--p', String(live.space?.reel?.progress ?? 0)); raf = requestAnimationFrame(tick) }
+    const tick = () => { const r = live.space?.reel; el.style.setProperty('--p', String(r?.progress ?? 0)); el.toggleAttribute('data-shut', !!r?.between); raf = requestAnimationFrame(tick) }
     tick()
 
     // One sweep of two fingers, or one drag, is one picture.
