@@ -19,7 +19,7 @@ Only code lives here. The originals stay in their own folder and are never chang
 - **It opens on every album,** with their pictures over them. Click an album to open it, and a picture to see it large.
 - **Scroll or drag** to move along. **Pinch, or hold Command and scroll,** to go closer.
 - **By year, person, place or occasion** puts the same pictures in different albums.
-- **Look for Anything** sends every picture up into the air. Type, or choose someone, somewhere or something, and only those come down.
+- **Look for anything** sends every picture up into the air. Type, or choose someone, somewhere or something, and only those come down.
 - **Play** opens an album and goes through it by itself, then the next one. The arrows at the sides are one picture back or on. The small albums along the bottom change the year.
 
 | Key | What it does |
