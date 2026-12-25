@@ -284,7 +284,7 @@ describe("where something sits never says when it was", () => {
   })
   it('keeps a picture from a known birthday home when nothing in it says so', () => {
     const raw = library(), m = raw.moments[7], list = raw.items.slice(m.from, m.to); m.title = 'A Lawn'; for (const i of list) { i.d = '1990-03-02'; i.cap = 'A lawn.'; i.name = undefined; delete i.said }
-    const go = (born?: string) => { raw.people[0].born = born; const c = trim(raw, edits(), none).cat; return list.filter((l) => c.items.some((i) => i.id === l.id)).length }
+    const go = (born = '1962-07') => { const c = trim(raw, [...edits(), { type: 'born', group: raw.people[0].id, born }], none).cat; return list.filter((l) => c.items.some((i) => i.id === l.id)).length }
     expect(go()).toBe(list.length); expect(go('1962-03-02')).toBe(0)
     m.title = "Otis's Birthday"; expect(go('1962-03-02')).toBe(list.length)
   })
