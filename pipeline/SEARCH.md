@@ -18,7 +18,7 @@ Someone types "kids flying kites" and gets the pictures that show it, films incl
 | File | What |
 |---|---|
 | `search.json` | Which picture each row is, for a film how many seconds into its scene, and the shape of the model |
-| `words.txt`, `words.bin` | The small text model: common English words from public captions, none from the archive |
+| `words.txt`, `words.bin` | The small text model: common English words and pieces of words, none from the archive. A piece that carries on a word has a 0 in front |
 | `pictures.bin` | Every picture and film moment, 256 small numbers each |
 
 ## Making them
@@ -39,7 +39,7 @@ uv run python -m fp.small teach phrases.json       # its answer for each phrase:
 uv run python -m fp.small train
 ```
 
-The full model's answers are the lesson, so nobody has to label anything. It learns to land a phrase in the same place among these pictures, not to understand English in general. A word is a learned row plus the letters in it, so a misspelled or new one still lands close. `split` and `letters` have to match in `small.py` and `shared/small.ts`.
+The full model's answers are the lesson, so nobody has to label anything. It starts from a tiny open model that already knows English, downloaded once ([where it's from](licenses/NOTICE.md)), and learns to land a phrase in the same place among these pictures. A word it doesn't know is read in the pieces it does. `split` and `pieces` have to match in `small.py` and `shared/small.ts`.
 
 ## Changing it
 

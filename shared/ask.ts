@@ -92,9 +92,12 @@ export function apart(a: string, b: string, most = 2): number {
 /** Slips allowed in a word this long. */
 const slips = (n: number) => (n < 4 ? 0 : n < 8 ? 1 : 2)
 
+/** "Snow man" is a snowman, when the archive has a word for it. */
+const joined = (w: World, toks: string[]) => toks.reduce<string[]>((out, t) => { const a = out.at(-1), one = a + t; if (a && one.length > 5 && ![a, t].some((x) => SKIP.has(x) || PLAIN.has(x)) && w.known.has(stem(one))) out[out.length - 1] = one; else out.push(t); return out }, [])
+
 /** Reads a search. `real` says whether something is a word at all, so a real one the archive never uses isn't "corrected" into one it does. */
 export function understand(w: World, typed: string, real: (word: string) => boolean = () => false): Meant {
-  const toks = words(typed), used = toks.map(() => false), must: Meant['must'] = [], sure: Set_[] = [], items = w.cat.items
+  const toks = joined(w, words(typed)), used = toks.map(() => false), must: Meant['must'] = [], sure: Set_[] = [], items = w.cat.items
   let born: number | undefined
   const take = (a: number, n: number) => { for (let k = a; k < a + n; k++) used[k] = true }
   const free = (a: number, n: number) => used.slice(a, a + n).every((u) => !u)
@@ -164,7 +167,7 @@ export function understand(w: World, typed: string, real: (word: string) => bool
 }
 
 /** How sure to be before a picture counts. Set on the searches the family's test was tuned on, never by eye. */
-export const TUNED = { there: 0.096, show: 0.081, words: 0.05, lane: 0.045, lift: 0.02, near: 0.7 }
+export const TUNED = { there: 0.096, show: 0.081, words: 0.05, lane: 0.045, lift: 0.03, near: 0.74 }
 type Tuned = typeof TUNED
 
 /** The pictures for a search, best first. With no `look` (that part is missing or still waking up) it goes by words alone. */
