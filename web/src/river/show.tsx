@@ -36,6 +36,8 @@ function Ledge({ albums, k }: { albums: Album[]; k: number }) {
   const row = useRef<HTMLDivElement>(null), first = useRef(true)
   // On a small screen there are more than fit, so the one that's playing comes to the middle.
   useEffect(() => { const r = row.current!, t = r.children[k] as HTMLElement; r.scrollTo({ left: t.offsetLeft - r.clientWidth / 2 + t.offsetWidth / 2, behavior: first.current || live.space!.reduced ? 'auto' : 'smooth' }); first.current = false }, [k])
+  // Cut short, the row fades out at that side, so nobody's name is chopped in half.
+  useEffect(() => { const r = row.current!, edge = () => { r.classList.toggle('left', r.scrollLeft > 4); r.classList.toggle('right', r.scrollLeft < r.scrollWidth - r.clientWidth - 4) }; edge(); r.addEventListener('scroll', edge, { passive: true }); addEventListener('resize', edge); return () => { r.removeEventListener('scroll', edge); removeEventListener('resize', edge) } }, [])
   const years = albums.every((a) => /^\d{4}$/.test(a.label))
   return (
     <div class={'little' + (years ? ' years' : '')} ref={row} role="group" aria-label={`Go to another ${kind()}`}>
@@ -124,7 +126,7 @@ export function Show() {
   const up = on && (near || now.paused) && !now.leaving
   useEffect(() => room(up), [up])
   if (!now) return null
-  const { albums, k, paused, film } = now
+  const { albums, k, paused, sound } = now
   return (
     <div class={'show' + (up ? ' near' : '')} ref={root} inert={now.leaving}>
       {said.value && <p class="show-said">{said.value}</p>}
@@ -133,7 +135,7 @@ export function Show() {
       <button class="pic after" aria-label="Next picture" onClick={() => step(1)}><Icon.Right /></button>
       <div class="show-keys">
         <button class="hold" aria-label={paused ? 'Keep playing' : 'Pause'} onClick={() => pause()}>{paused ? <Icon.Play /> : <Icon.Pause />}</button>
-        <button class="sound" aria-label={muted.value ? 'Turn sound on' : 'Turn sound off'} disabled={!film} onClick={toggleMute}><Icon.Sound off={muted.value} /></button>
+        <button class="sound" aria-label={muted.value ? 'Turn sound on' : 'Turn sound off'} disabled={!sound} onClick={toggleMute}><Icon.Sound off={muted.value} /></button>
       </div>
       <Ledge albums={albums} k={k} />
       <div class="sr" aria-live="polite">{albums[k].label}</div>

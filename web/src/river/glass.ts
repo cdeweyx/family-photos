@@ -2,6 +2,7 @@
 // and it changes shape for what's needed: a bar on the ledge, a lens on a word, a field to type in, a way back.
 import { clamp, smooth } from '../core/spring.ts'
 import { BLANK, program, type Gpu } from './gpu.ts'
+import { narrow } from '../core/size.ts'
 
 const FULL = `#version 300 es
 out vec2 p; void main() { p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`
@@ -371,7 +372,7 @@ export class Glass {
       gl.uniform4fv(body.u('shape'), shape)
       gl.uniform1fv(body.u('ink'), ink)
       gl.uniform4f(body.u('lens'), main.at[0] + L.at[0], main.at[1] + ride + L.at[1], L.at[2] + fast, Math.max(4, L.at[3] - fast * 0.2))
-      gl.uniform1f(body.u('pull'), W < 700 ? 1.2 : 7)
+      gl.uniform1f(body.u('pull'), narrow(W, H) ? 1.2 : 7)
       gl.uniform1f(body.u('lensOn'), main.at[3] > 14 ? smooth(0, 1, L.on) : 0)
       gl.uniform1f(body.u('wordsOn'), main.at[3] > 14 && (mr || L.on > 0) ? 1 : 0)
       const pw = this.pen.canvas.width / gpu.dpr, ph = this.pen.canvas.height / gpu.dpr

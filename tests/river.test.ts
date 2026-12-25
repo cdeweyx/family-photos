@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { developed, sheetsFirst } from '../web/src/core/textures.ts'
 import { cellsOf } from '../web/src/river/gpu.ts'
 import type { Catalog, Item, Moment } from '../web/src/core/types.ts'
+import { lying, narrow } from '../web/src/core/size.ts'
 import { close, everything, layAll, moments, restAt, single, years } from '../web/src/river/layout.ts'
 import { bound } from '../web/src/river/binding.ts'
 import { ageless, captionOf, filed, tellsAge, timeline, unfit, when } from '../web/src/river/groups.ts'
@@ -131,6 +132,14 @@ describe('layouts', () => {
     expect(x(0)).toBeLessThan(x(10))
     expect(x(10)).toBeLessThan(x(60))
     expect(x(60)).toBeLessThan(x(364))
+  })
+  it('gives every phone on its side the same page, however narrow it is', () => {
+    expect([[390, 844], [320, 568], [667, 375], [568, 320], [844, 390], [932, 430], [820, 1180], [1440, 900], [600, 700]].map(([w, h]) => (lying(w, h) ? 'side' : narrow(w, h) ? 'phone' : 'desk'))).toEqual(['phone', 'phone', 'side', 'side', 'side', 'side', 'desk', 'desk', 'phone'])
+    const s = { ...stage, w: 667, h: 261, head: 22, low: true }, home = everything(cat.items, groups, s), l = years(cat.items, groups, s), shown = cat.items.map((_, i) => i).filter((i) => l.alpha[i])
+    // The books leave room over them, and inside one it's a single row.
+    expect(home.boxes![0].lid + s.h / 2).toBeGreaterThan(s.h * 0.4)
+    const top = (i: number) => l.rect[i * 4 + 1] - l.rect[i * 4 + 3] / 2
+    for (const i of shown) expect(Math.abs(top(i) - top(shown[0]))).toBeLessThan(5)
   })
   it.each([['a desk', stage], ['a phone', { ...stage, w: 390, h: 640, pad: 16 }]])('stands every picture over its own book on %s, with only the cover below', (_, s) => {
     const l = everything(cat.items, groups, s), bands = [...new Set(groups.map((g) => g.band))]

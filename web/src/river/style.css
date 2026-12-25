@@ -46,7 +46,7 @@ ul { list-style: none; }
 @keyframes ring { 60% { opacity: 1; } to { opacity: 0; } }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .dragging .stage { cursor: grabbing; }
-.quiet .stage { cursor: none; }
+.quiet:not(.handy) .stage { cursor: none; }
 .labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .label { position: absolute; left: 0; top: 0; will-change: transform; white-space: nowrap; }
 .label b { display: block; font: 550 var(--f4)/1.16 Hanken, sans-serif; letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; }
@@ -120,7 +120,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 .dock .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 0; }
 .dock :focus-visible { outline-offset: -4px; }
 @media (hover: hover) { .dock label button:hover, .dock .set button:last-child:hover { opacity: 1; } }
-@media (min-width: 701px) and (max-width: 1279px) { .dock button.find span { display: none; } }
+@media (min-width: 701px) and (max-width: 1279px), (min-width: 480px) and (max-height: 499px) { .dock button.find span { display: none; } }
 /* A small tablet, or a laptop at 200%: what you're looking for goes over the four words, so they stay where they are. */
 @media (min-width: 701px) and (max-width: 929px) and (min-height: 500px) {
   .dock .bar { grid-column: 2; } .dock .play { grid-column: 3; } .dock label { width: 300px; }
@@ -155,6 +155,9 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 .one.on { opacity: 1; transition: opacity 0.4s 0.1s; }
 .one.on > * { pointer-events: auto; }
 .quiet .one, .quiet .one > * { opacity: 0; pointer-events: none; }
+/* With the whole screen to itself a picture still has its arrows, and a film what works it, while a hand's moving. On a phone you swipe. */
+.full.handy .one { opacity: 1; } .full.handy .one.on > .player { opacity: 1; pointer-events: auto; }
+@media (min-width: 701px), (min-width: 480px) and (max-height: 499px) { .full.handy .one.on > .turn:not(:disabled) { opacity: 1; pointer-events: auto; } }
 .showing .one { display: none; }
 .turn { top: 50%; width: 48px; height: 48px; margin-top: -24px; transition: opacity 0.4s, scale 0.12s, background-color 0.2s; }
 .turn.before { left: 32px; } .turn.after { right: 32px; }
@@ -212,9 +215,10 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 .show-keys button:disabled { display: none; }
 @media (hover: hover) { .show-keys button:hover { background: rgb(255 255 255 / 0.16); } :is(.pic, .show-out):hover { background: rgb(48 60 84 / 0.8); } }
 /* Every album again, small, on its own ledge. */
-.little { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; max-width: calc(100vw - 292px); height: 102px; display: flex; align-items: flex-end; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
+.little { --l: 0px; --r: 0px; position: absolute; left: 50%; bottom: 12px; translate: -50% 0; width: max-content; max-width: calc(100vw - 292px); height: 102px; display: flex; align-items: flex-end; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; mask-image: linear-gradient(90deg, #0000, #000 var(--l), #000 calc(100% - var(--r)), #0000); }
+.little.left { --l: 44px; } .little.right { --r: 44px; }
 .little button { position: relative; flex: none; width: 54px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px; padding-bottom: 8px; }
-.little:not(.years) button { width: auto; min-width: 86px; max-width: 168px; padding-inline: 9px; }
+.little:not(.years) button { width: auto; min-width: 86px; max-width: 240px; padding-inline: 9px; }
 .little .mini { width: 38px !important; display: block; border-radius: 1.5px; filter: brightness(0.7); transition: width 0.3s var(--out), filter 0.2s; }
 .little span { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font: 400 18px/1.05 var(--serif); color: rgb(255 255 255 / 0.88); font-variant-numeric: lining-nums; transition: color 0.2s; }
 .little .here .mini { width: 50px !important; filter: none; } .little .here span { color: #fff; }
@@ -229,7 +233,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
   .way-back { margin-left: auto; height: 40px; padding: 0 13px 0 9px; } .way-back > * { animation: seep 0.16s 0.05s both; }
   .show-said { bottom: 32px; }
 }
-@media (max-width: 700px) {
+@media (max-width: 479px), (max-width: 700px) and (min-height: 500px) {
   .top { padding: 10px 18px 0; }
   .headline { left: 18px; top: 16px; } .up .headline, .up.home .spine { opacity: 0; } .up.home .spine button { pointer-events: none; }
   .spine button { width: calc(175px * var(--k)); height: calc(40.2px * var(--k)); --deep: calc(64px * var(--k)); } .spine img { width: calc(203px * var(--k)); height: calc(68.2px * var(--k)); }
@@ -250,13 +254,13 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
   .player { left: 82px; right: 82px; width: auto; translate: none; gap: 2px; }
 }
 /* The arrows' kind of glass. On a phone it's in the middle of their row. */
-@media (max-width: 700px), (max-width: 860px) and (min-height: 500px) {
+@media (max-width: 479px), (max-width: 860px) and (min-height: 500px) {
   .save { top: auto; right: auto; left: 50%; bottom: 18px; height: 52px; translate: -50% 0; background: var(--glass); backdrop-filter: blur(9px) saturate(1.3); box-shadow: var(--glass-edge); }
   @media (hover: hover) { .save:hover { background: #fff; } }
 }
 @media (max-width: 385px) { .dock .bar button { padding: 0 6px; } .spine { --k: 0.88; } }
 /* A phone on its side. */
-@media (min-width: 700px) and (max-height: 499px) {
+@media (min-width: 480px) and (max-height: 499px) {
   .top { height: 56px; padding: 0 40px; } .spine { --k: 0.8; } .way-back { height: 40px; margin-left: 0; } .save { top: 8px; height: 40px; }
   .dock { bottom: 10px; } .dock > * { height: 46px; } .dock > button.play { width: 46px; } .dock button.find { min-width: 46px; padding: 0 12px; } .dock .bar button { height: 38px; }
   .edges { display: none; } .player { bottom: 10px; } .shut { top: 12px; }
@@ -268,4 +272,6 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.12s !important; }
 }
 /* Sideways there's no room above the words, so they move over while you're looking. */
-@media (min-width: 700px) and (max-width: 929px) and (max-height: 499px) { .dock { display: flex; } .dock label { width: 236px; } .dock .what { max-width: 180px; } }
+@media (min-width: 480px) and (max-width: 929px) and (max-height: 499px) { .dock { display: flex; } .dock label { width: 236px; } .dock .what { max-width: 180px; } .marbles span { font-size: clamp(15px, 2.6vw, 19px); } }
+/* The smallest have no room for both. The words are back once you've found something, or stopped looking. */
+@media (min-width: 480px) and (max-width: 759px) and (max-height: 499px) { .dock.asking .bar { display: none; } .dock.asking label { width: 300px; } .dock .what { max-width: 110px; } }

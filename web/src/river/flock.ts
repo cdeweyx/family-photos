@@ -5,6 +5,7 @@ import { EYE, adrift, inTheAir, rnd, turnOf, type Pose } from './air.ts'
 import { RAISE, lift as forward, tilt } from './books.ts'
 import { worth } from './layout.ts'
 import type { Space } from './space.ts'
+import { narrow } from '../core/size.ts'
 
 /** Numbers kept for each print: depth, three tilts, haze, blur. */
 export const EXTRA = 6
@@ -111,7 +112,7 @@ export class Flock {
     if (!this.handful.length || !this.handful.every((i) => s.shown[i])) this.gather(s, HAND)
     // Pressed again already: the ones still hanging there make room.
     for (const f of this.flights.values()) f.go = Math.min(f.go, Math.max(0.2, f.t))
-    const { W } = s, small = W < 700, n = this.handful.length, mid = (n - 1) / 2
+    const { W } = s, small = narrow(W, s.H), n = this.handful.length, mid = (n - 1) / 2
     const size = small ? 62 : clamp(W * 0.066, 74, 128), start = box.x + box.w + size * 0.95, step = small ? (W - size - 40) / Math.max(1, n - 1) : Math.min(size * 0.95, (W - start - size) / Math.max(1, n - 1))
     this.handful.forEach((i, k) => {
       // The first one out goes farthest.
@@ -136,7 +137,7 @@ export class Flock {
     if (on && h.on > 0.02) { h.vx = lerp(h.vx, clamp((p.x - h.x) / dt, -2600, 2600), 0.35); h.vy = lerp(h.vy, clamp((p.y - h.y) / dt, -2600, 2600), 0.35) } else h.vx = h.vy = 0
     if (on) { h.x = p.x; h.y = p.y }
     h.on += (on - h.on) * (1 - Math.exp(-dt * 7))
-    const reach = W < 700 ? 90 : 150, ex = W / 2 + eye[0], ey = H / 2 + eye[1]
+    const reach = narrow(W, H) ? 90 : 150, ex = W / 2 + eye[0], ey = H / 2 + eye[1]
     const o: Pose = [0, 0, 0, 0, 0, 0, 0], ease = 1 - Math.exp(-dt * 9)
     this.spin += this.spinV * dt
     this.spinV *= Math.exp(-dt * 1.5)
@@ -147,7 +148,7 @@ export class Flock {
     this.leave += ((this.hole ? 1 : 0) - this.leave) * (s.reduced ? 1 : give)
     const leave = this.leave * loose
     // The room for the ones that match: a ring around whatever's written in the middle. With too many to fit, they stay in the wheel and light up there.
-    const many = this.seats, ox = W * (W < 700 ? 0.46 : 0.4), oy = H * (W < 700 ? 0.3 : 0.34), ix = Math.min(ox * 0.7, R[2] + 24), iy = Math.min(oy * 0.7, R[3] + 18)
+    const many = this.seats, ox = W * (narrow(W, H) ? 0.46 : 0.4), oy = H * (narrow(W, H) ? 0.3 : 0.34), ix = Math.min(ox * 0.7, R[2] + 24), iy = Math.min(oy * 0.7, R[3] + 18)
     const side = clamp(Math.sqrt((Math.PI * (ox * oy - ix * iy)) / Math.max(1, many)) * 0.74, 22, H * 0.2), fits = 1 - smooth(220, 420, many), hollow = (ix / ox + iy / oy) / 2
     if (many) this.side = this.side ? lerp(this.side, side, give) : side
     if (!up0) { this.glow.fill(0); this.gone.fill(0); this.side = 0 }
@@ -251,7 +252,7 @@ export class Flock {
         if (!s.front[i]) { x += P[k]; y += P[k + 1]; rz += clamp(P[k + 2] * 0.0012, -0.5, 0.5); ry += clamp(P[k + 2] * 0.0016, -0.7, 0.7) }
       }
       if (bloom > 0.004 && !s.front[i]) {
-        const dx = X - h.x, dy = Y - h.y, far = Math.hypot(dx, dy) + 1, out = bloom * smooth(14, 80, far) * (W < 700 ? 18 : 34)
+        const dx = X - h.x, dy = Y - h.y, far = Math.hypot(dx, dy) + 1, out = bloom * smooth(14, 80, far) * (narrow(W, H) ? 18 : 34)
         x += (dx / far) * out; y += (dy / far) * out
         d += bloom * (lead[i] ? 60 : 130)
         rx *= 1 - bloom * 0.8; ry *= 1 - bloom * 0.8; rz *= 1 - bloom * 0.7

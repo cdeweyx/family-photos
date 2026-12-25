@@ -14,6 +14,7 @@ import { cover } from './layout.ts'
 import { end, play } from './play.ts'
 import { cue } from './said.ts'
 import * as Icon from './icons.tsx'
+import { lying, narrow } from '../core/size.ts'
 
 export const up = signal(false)
 /** Everything's in the air and waiting for a word from you. */
@@ -72,17 +73,16 @@ function wordsOf(cat: Catalog, small: boolean, low: boolean): Word[] {
 }
 /** Rows that fill the middle of the wheel: people, then what everyone does every year, then where. */
 /** A phone on its side has room for two rows: people, and what everyone does every year. */
-const isLow = () => innerWidth >= 700 && innerHeight < 500
-const shapeOf = () => `${innerWidth < 700}${isLow()}`
+const shapeOf = () => `${narrow()}${lying()}`
 /** Whether one of its words begins with what's typed: "car" is Carlos, and isn't Oscar. */
 const starts = (name: string, typed: string) => ` ${name.toLowerCase()}`.includes(` ${typed.toLowerCase()}`)
 function seats(words: Word[], W: number, H: number) {
-  const small = W < 700, kinds = [0, 1, 2].map((k) => words.filter((w) => w.kind === k).length), rows = small ? kinds.flatMap((n) => (n > 4 ? [4, n - 4] : [n])) : kinds
+  const small = narrow(W, H), kinds = [0, 1, 2].map((k) => words.filter((w) => w.kind === k).length), rows = small ? kinds.flatMap((n) => (n > 4 ? [4, n - 4] : [n])) : kinds
   const r = small ? Math.min(35, W * 0.088) : Math.min(68, Math.max(38, Math.min(W * 0.036, H * 0.06))), dx = small ? Math.min(r * 2 + 27, (W - 26) / 4) : r * 2 + (Math.max(...rows) > 6 ? 42 : 60), dy = r * 2 + (small ? Math.min(56, H * 0.082) : H < 820 ? 58 : 66), out: { x: number; y: number; r: number }[] = []
   const use = rows.filter(Boolean), half = ((use.length - 1) / 2) * dy
   // On a short phone the last names still clear the search glass.
   const mid = small ? Math.min(H * 0.41 - 4, H - 186 - r - half) : H * 0.458
-  if (isLow()) { rows.forEach((k, j) => { for (let i = 0; i < k; i++) out.push({ x: W / 2 + (i - (k - 1) / 2) * Math.min(104, (W - 40) / Math.max(...rows)), y: 88 + j * 128, r: 31 }) }); return out }
+  if (lying(W, H)) { const r = Math.min(31, H * 0.083), top = H * 0.06 + 34; rows.forEach((k, j) => { for (let i = 0; i < k; i++) out.push({ x: W / 2 + (i - (k - 1) / 2) * Math.min(104, (W - 40) / Math.max(...rows)), y: top + r + j * (H * 0.34), r }) }); return out }
   // People's names take two lines, so what's under them starts a little lower.
   const names = rows === kinds ? 1 : kinds[0] > 4 ? 2 : 1, low = small ? Math.min(12, H * 0.014) : 16
   use.forEach((k, j) => { for (let i = 0; i < k; i++) out.push({ x: W / 2 + (i - (k - 1) / 2) * dx, y: mid - half + j * dy + (j < names ? -low / 2 : low / 2), r }) })
@@ -91,7 +91,7 @@ function seats(words: Word[], W: number, H: number) {
 
 /** Reading every word takes a while, so it's done once for a catalog, and the first time while nobody's doing anything. */
 const once = <T,>(make: (cat: Catalog, key: string) => T) => { const had = new WeakMap<Catalog, Map<string, T>>(); return (cat: Catalog, key = '') => { let m = had.get(cat); if (!m) had.set(cat, (m = new Map())); let v = m.get(key); if (v === undefined) m.set(key, (v = make(cat, key))); return v } }
-const indexOf = once((cat) => buildIndex(cat)), askOf = once((cat) => asker(cat, () => indexOf(cat))), offered = once((cat, _shape) => wordsOf(cat, innerWidth < 700, isLow()))
+const indexOf = once((cat) => buildIndex(cat)), askOf = once((cat) => asker(cat, () => indexOf(cat))), offered = once((cat, _shape) => wordsOf(cat, narrow(), lying()))
 
 function Bar({ cat }: { cat: Catalog }) {
   const set = narrowed.value, asking = choosing.value, [shape, setShape] = useState(shapeOf), words = offered(cat, shape)
@@ -112,9 +112,9 @@ function Bar({ cat }: { cat: Catalog }) {
     const left = q.current.trim() ? list.filter((m) => m.on) : []
     if (q.current.trim() && k < 0) {
       // What you're typing: any names it could be in one row, and under them the way to what's been found.
-      const r = Math.min(at[0]?.r ?? 40, innerWidth / Math.max(3, left.length) / 2.9), dx = r * 2 + (innerWidth < 700 ? 22 : 56), y = innerHeight * 0.44 - 52
+      const r = Math.min(at[0]?.r ?? 40, innerWidth / Math.max(3, left.length) / 2.9), dx = r * 2 + (narrow() ? 22 : 56), y = innerHeight * 0.44 - 52
       left.forEach((m, i) => Object.assign(m, { x: innerWidth / 2 + (i - (left.length - 1) / 2) * dx, y, r }))
-      s.flock.hole = [innerWidth / 2, innerHeight * 0.44 + 6, Math.max(innerWidth < 700 ? 118 : 160, (left.length * dx) / 2), left.length ? r + 84 : 40]
+      s.flock.hole = [innerWidth / 2, innerHeight * 0.44 + 6, Math.max(narrow() ? 118 : 160, (left.length * dx) / 2), left.length ? r + 84 : 40]
       return document.documentElement.style.setProperty('--also', `${(left.length ? y + r + 62 : innerHeight * 0.44 - 24).toFixed(0)}px`)
     }
     list.forEach((m, i) => { Object.assign(m, at[i]); if (i === k) { m.x = innerWidth / 2; m.y = innerHeight * 0.43; m.r = at[i].r * 1.9 } })

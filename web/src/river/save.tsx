@@ -8,7 +8,7 @@ import * as Icon from './icons.tsx'
 
 const ready = new Ready()
 /** On a phone it's between the two arrows, so it's their kind of glass. Anywhere else it's across from the way back, in the glass that's drawn. The same line is in style.css. */
-const LOW = matchMedia('(max-width: 700px), (max-width: 860px) and (min-height: 500px)')
+const LOW = matchMedia('(max-width: 479px), (max-width: 860px) and (min-height: 500px)')
 /** All about as long as each other, so the control hardly changes size. A share sheet doesn't say what was done with the photo, so after one it's only "All Done". */
 type Says = 'Save Photo' | 'One Moment' | 'Tap to Save' | 'Photo Saved' | 'All Done' | "Didn't Save" | 'Try Again'
 

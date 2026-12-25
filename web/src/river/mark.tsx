@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks'
 import { ART, NAME, level } from './store.ts'
 import { Album } from './album.ts'
+import { NARROW } from '../core/size.ts'
 
 /** The family's name at the top left, and the way home. With their own drawing it's a small album lying on its side, spine out (album.ts), the same at every depth. In type, it's large on the ledge (dock.tsx) and small everywhere else. */
 export function Name({ onClick }: { onClick: () => void }) {
@@ -12,6 +13,6 @@ function Spine({ onClick }: { onClick: () => void }) {
   useEffect(() => { const a = (album.current = new Album(ref.current!)); return () => a.end() }, [])
   // Home first: whatever the album does, it never makes anyone wait.
   return <h1 class="spine"><button ref={ref} aria-label={NAME.value} onClick={() => { onClick(); album.current!.open() }}>
-    <span class="album"><span class="lid" /><span class="face"><picture><source media="(max-width: 700px)" srcset="/lib/name-phone.svg" /><img src="/lib/name.svg" alt="" draggable={false} /></picture><i /></span></span>
+    <span class="album"><span class="lid" /><span class="face"><picture><source media={NARROW} srcset="/lib/name-phone.svg" /><img src="/lib/name.svg" alt="" draggable={false} /></picture><i /></span></span>
   </button></h1>
 }

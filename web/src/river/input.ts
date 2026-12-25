@@ -153,9 +153,11 @@ export function listen(el: HTMLElement, space: Space, keys: { onKey: (e: Keyboar
       // From inside a picture, one click is the way back to all of it.
       if (z > PHOTO + 0.1) return void space.back()
       if (i >= 0 && i !== space.open) return space.travel(i)
-      const mouse = e.pointerType === 'mouse' && i >= 0 && space.items[i].k === 'p'
+      const mouse = e.pointerType === 'mouse' && i >= 0 && space.items[i].k === 'p', film = i >= 0 && space.items[i].k === 's', twice = now - lastTap < 320
+      // Twice on a film gives it the whole screen, or comes a little closer under a finger. Either way it carries on as it was.
+      if (film && twice) { space.onTapTwice(e.pointerType === 'mouse'); if (e.pointerType === 'mouse') { lastTap = 0; return } }
       if (mouse && !space.wide) { lastTap = now; return space.onTapOpen() }
-      if (mouse || now - lastTap < 320) {
+      if (mouse || twice) {
         lastTap = 0
         space.pinchStart(e.clientX, e.clientY)
         space.pinching = false

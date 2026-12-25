@@ -11,15 +11,16 @@ import { Name } from './mark.tsx'
 import { Strip, type StripHandle } from './strip.tsx'
 import { wake } from './sound.ts'
 import { One, toggleMute, togglePlay } from './one.tsx'
-import { WAYS, books, current, everythingBack, widen } from './views.ts'
+import { WAYS, books, current, everythingBack, unshelve, widen } from './views.ts'
 import { Dock, choosing, seek, up, useGlass } from './dock.tsx'
 import { Show } from './show.tsx'
 import { end, leave, pause, play, show, step, turn } from './play.ts'
 import { listenIn } from './said.ts'
 import { asked as stillIn } from '../core/shut.ts'
-import { address, follow, listenBack } from './back.ts'
+import { address, follow, kept, listenBack } from './back.ts'
 import { base, by, cat as shown, center, chrome, full, HOSTED, level, live, muted, narrowed, open, playing, ready, tell, toast } from './store.ts'
 import * as Icon from './icons.tsx'
+import { narrow } from '../core/size.ts'
 
 const failed = signal(false)
 export function App() {
@@ -64,8 +65,8 @@ export function App() {
         // Not while it's telling you about a photo you're saving, or needs another tap.
         if (document.querySelector('.save.telling')) return void (idle = window.setTimeout(still, 1300))
         // Once your hands are still, there's only the picture.
-        if (open.value >= 0 && (innerWidth >= 700 || level.value > 4.2) && !show.value && !document.activeElement?.closest('.one, .top') && !(HOVERS && document.querySelector('.one :hover, .top > :hover'))) chrome.value = false
-      }, level.value > 4.2 ? 1300 : 5200)
+        if (open.value >= 0 && (!narrow() || level.value > 4.2) && !show.value && !document.querySelector('.one :focus-visible, .top :focus-visible') && !(HOVERS && document.querySelector('.one :hover, .top > :hover'))) chrome.value = false
+      }, level.value > 4.2 ? 1300 : full.value ? 2600 : 5200)
     }
     space.onAir = (on, ask) => { up.value = on; choosing.value = on && ask }
     space.onLayout = () => strip.current?.layout()
@@ -105,6 +106,8 @@ export function App() {
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { capture: true, passive: true })
     space.onSilenced = () => (muted.value = true)
     space.onTapOpen = () => { if (space.video) togglePlay(); else full.value = !full.value }
+    // The first of the two already paused it, so the second puts that right.
+    space.onTapTwice = (mouse) => { togglePlay(); if (mouse) full.value = !full.value }
     words.current = lab
     space.onInput = () => {
       rest(false)
@@ -117,11 +120,16 @@ export function App() {
     addEventListener('pointerdown', () => document.body.classList.remove('tabbed'), true)
     addEventListener('resize', size)
     size()
-    // Every album at once, or the one picture a link asked for.
-    const asked = cat.items.findIndex((it) => it.id === location.hash.slice(1))
-    space.show(books(cat, 'year'), { z: 0, instant: true })
+    // Every album at once, or the one picture a link asked for. After a reload, wherever you were.
+    const find = (id: string) => cat.items.findIndex((it) => it.id === id), asked = find(location.hash.slice(1)), was = kept(), spot = was ? find(was.id) : -1
+    let same = was && unshelve(cat, was)
+    if (same && asked >= 0 && !same.some((g) => g.items.includes(asked))) { same = null; unshelve(cat, { way: 'year' }) }
+    space.show(same ?? books(cat, 'year'), { z: 0, instant: true })
     if (space.groupOf[asked] >= 0) space.cut(asked)
-    else if (location.hash) address(-1)
+    else {
+      if (location.hash) address(-1)
+      if (same && space.groupOf[spot] >= 0) space.stay(spot, was!.z, was!.x)
+    }
     listenBack(stepOut, (id) => { const i = space.items.findIndex((it) => it.id === id); if (i < 0 || space.groupOf[i] < 0) return false; end(); space.cut(i); return true })
     listen(stage.current!, space, { onKey: keys })
     const stop = effect(() => { space.chrome.to = chrome.value && !full.value ? 1 : 0; space.glass.alone = full.value; space.wake() })
@@ -148,7 +156,7 @@ export function App() {
   const quiet = !chrome.value || full.value
   if (failed.value) return <p class="broken">This browser can't draw the pictures. Try the latest Safari or Chrome.</p>
   return (
-    <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full'].filter(Boolean).join(' ')}>
+    <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full', full.value && chrome.value && 'handy'].filter(Boolean).join(' ')}>
       <div class="stage" ref={stage} inert={!!show.value} role="application" tabIndex={0} aria-label="The timeline. Arrow keys move through time, up and down move closer and farther, Escape goes back out.">
         <canvas ref={canvas} style={{ visibility: 'hidden' }} />
         <div class="labels" ref={labels} aria-hidden="true" />

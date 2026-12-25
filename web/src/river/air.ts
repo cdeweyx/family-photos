@@ -1,5 +1,6 @@
 // Pictures off the page. Every one is a loose print with a depth and a tilt: over its book, or in the air with all the others.
 // The plane at depth 0 is the page itself, pixel for pixel, so a print that lands is exactly where the page wants it.
+import { narrow } from '../core/size.ts'
 import { clamp, lerp, smooth } from '../core/spring.ts'
 
 /** How far the eye is from the page, in pixels. */
@@ -12,7 +13,7 @@ export type Pose = [number, number, number, number, number, number, number]
 
 /** Everyone in the air at once: a slow wheel of pictures in time order, near ones passing close by. */
 export function inTheAir(o: Pose, i: number, rank: number, t: number, W: number, H: number, spin = 0) {
-  const small = W < 700, stray = rnd(i, 5) > 0.955
+  const small = narrow(W, H), stray = rnd(i, 5) > 0.955
   const a = rank * Math.PI * 2 + spin + t * 0.045 + wide(i, 1) * 0.09
   const swell = 1 + 0.24 * Math.sin(a * 3 - t * 0.21) + 0.12 * Math.sin(a * 5 + t * 0.13)
   const tube = (small ? 70 : 104) * swell * (stray ? 1.9 : 1)
@@ -34,7 +35,7 @@ export function adrift(o: Pose, i: number, W: number, H: number) {
   o[0] = (rnd(i, 51) - 0.5) * W * 2.3
   o[1] = -H * (1.35 + 0.4 * rnd(i, 52))
   o[2] = -1500
-  o[3] = (W < 700 ? 29 : 38) * (0.72 + rnd(i, 6) * 0.75)
+  o[3] = (narrow(W, H) ? 29 : 38) * (0.72 + rnd(i, 6) * 0.75)
   o[4] = 0; o[5] = (rnd(i, 53) - 0.5) * 0.8; o[6] = (rnd(i, 54) - 0.5) * 0.5
   return o
 }

@@ -5,6 +5,7 @@ import { clothOf, rgb } from '../core/look.ts'
 import { program } from './gpu.ts'
 import { EYE } from './air.ts'
 import type { Box } from './layout.ts'
+import { narrow } from '../core/size.ts'
 
 const FLOATS = 12
 const EYEWARD = `
@@ -327,7 +328,7 @@ export class Books {
     this.flat = []
     this.view = view
     this.eye = eye
-    if (this.phone !== view[0] < 700) { this.phone = view[0] < 700; this.stamps.clear() }
+    if (this.phone !== narrow(...view)) { this.phone = narrow(...view); this.stamps.clear() }
     const seen = list.filter((s) => s.on > 0.01 && s.gone < 0.99 && s.x < view[0] + (s.u < 1 ? 300 : 40) && s.x + s.w > (s.u < 1 ? -300 : -40))
     const ledge = list.length ? clamp(1 - Math.max(...list.map((s) => s.u)) * 2.4, 0, 1) * (1 - air) : 0
     // One polished surface that comes all the way to you. It starts softly out of the wall and is brightest where the books stand.
