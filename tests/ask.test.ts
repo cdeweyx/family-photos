@@ -85,7 +85,7 @@ describe('answering', () => {
   it('finds a name written on a picture where no face was matched', async () => {
     const c = cat(); c.items.find((it) => it.id === 'p2')!.name = "Wren's cake"
     const of = async (q: string) => (await search(worldOf(c), q, null)).hits.map((i) => c.items[i].id)
-    expect(await of('wren')).toEqual(['p2', 'p3'])
+    expect(await of('wren')).toEqual(['p3', 'p2'])
     expect(await of('wren marlow')).toEqual(['p3'])
   })
   it('gives nothing for nothing', async () => { for (const q of ['', '   ', 'the', '???']) expect(await ask(q, seeing({}))).toEqual([]) })

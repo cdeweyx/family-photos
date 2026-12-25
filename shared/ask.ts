@@ -8,7 +8,7 @@ import { MONTHS, SKIP, buildIndex, find, stem, words, type Index } from '../web/
 /** Which pictures look like some words: a likeness for each picture, by item number. Null when that part isn't there. */
 export type Look = (text: string) => Promise<Float32Array | null>
 type Set_ = Set<number>
-interface Name { words: string[]; items: Set_; kind: 'who' | 'where'; /** The year they were born, only for telling when they were small. It never leaves here. */ born?: number }
+interface Name { words: string[]; items: Set_; /** Where it's only written, with no face matched: these come after. */ written?: Set_; kind: 'who' | 'where'; /** The year they were born, only for telling when they were small. It never leaves here. */ born?: number }
 export interface World {
   cat: Catalog
   ix: Index
@@ -22,6 +22,8 @@ export interface World {
 export interface Meant {
   /** Has to be true of a picture: who's in it, when and where it is, and whether it's a film. */
   must: ((i: number) => boolean)[]
+  /** The surest pictures of each person or place named, which come first. */
+  sure: Set_[]
   /** What to look for in the picture, in plain words. */
   what: string
   /** The same, as words that count. */
@@ -68,7 +70,7 @@ export function worldOf(cat: Catalog, family: Record<string, string[]> = {}, ix:
   for (const l of cat.traditions ?? []) for (const w of words(l.label)) if (!SKIP.has(w)) lanes.set(stem(w), seen(l.items))
   const known = new Map<string, number>()
   // A name counts wherever it's written, a title or a note on a picture, not only where a face was matched.
-  for (const n of names) for (const i of written(ix, n.words)) if (showable(cat.items[i])) n.items.add(i)
+  for (const n of names) n.written = new Set(written(ix, n.words).filter((i) => showable(cat.items[i]) && !n.items.has(i)))
   for (const [w, s] of ix.text) known.set(w, s.size)
   return { cat, ix, shown: cat.items.flatMap((it, i) => (showable(it) ? [i] : [])), names, lanes, known }
 }
@@ -92,7 +94,7 @@ const slips = (n: number) => (n < 4 ? 0 : n < 8 ? 1 : 2)
 
 /** Reads a search. `real` says whether something is a word at all, so a real one the archive never uses isn't "corrected" into one it does. */
 export function understand(w: World, typed: string, real: (word: string) => boolean = () => false): Meant {
-  const toks = words(typed), used = toks.map(() => false), must: Meant['must'] = [], items = w.cat.items
+  const toks = words(typed), used = toks.map(() => false), must: Meant['must'] = [], sure: Set_[] = [], items = w.cat.items
   let born: number | undefined
   const take = (a: number, n: number) => { for (let k = a; k < a + n; k++) used[k] = true }
   const free = (a: number, n: number) => used.slice(a, a + n).every((u) => !u)
@@ -105,8 +107,8 @@ export function understand(w: World, typed: string, real: (word: string) => bool
     const found = exact.length ? exact : w.names.filter((x) => x.words.length === n && text.length > 7 && n > 1 && x.words.every((v, k) => v[0] === span[k][0]) && apart(text, x.words.join(' '), 1) <= 1)
     if (!found.length) continue
     // Someone's name beats a town's.
-    const kind = found.some((x) => x.kind === 'who') ? 'who' : 'where', all = new Set(found.filter((x) => x.kind === kind).flatMap((x) => [...x.items]))
-    must.push((i) => all.has(i))
+    const kind = found.some((x) => x.kind === 'who') ? 'who' : 'where', of = found.filter((x) => x.kind === kind), own = new Set(of.flatMap((x) => [...x.items])), all = new Set([...own, ...of.flatMap((x) => [...x.written ?? []])])
+    must.push((i) => all.has(i)); sure.push(own)
     if (kind === 'who') born = found.length === 1 ? found[0].born : undefined
     take(a, n)
   }
@@ -120,8 +122,8 @@ export function understand(w: World, typed: string, real: (word: string) => bool
     if (!hit.length && t.length > 4 && !w.known.has(stem(t))) hit = by((v) => near(t, v))
     if (!hit.length && t.length > 4 && !w.known.has(stem(t))) hit = w.names.filter((x) => x.kind === 'where' && x.words.length === 1 && near(t, x.words[0]))
     if (!hit.length) return
-    const all = new Set([...hit.flatMap((x) => [...x.items]), ...written(w.ix, [t])])
-    must.push((i) => all.has(i))
+    const own = new Set(hit.flatMap((x) => [...x.items])), all = new Set([...own, ...hit.flatMap((x) => [...x.written ?? []]), ...written(w.ix, [t])])
+    must.push((i) => all.has(i)); sure.push(own)
     if (hit[0].kind === 'who' && hit.length === 1) born = hit[0].born
     used[a] = true
   })
@@ -158,7 +160,7 @@ export function understand(w: World, typed: string, real: (word: string) => bool
   left = left.replace(/\s+/g, ' ').trim()
   left = left.replace(TALK, '').replace(/^(?:the |a |an |at |in |on |by |with |of |and |from )+/, '').replace(/(?: (?:the|a|an|at|in|on|by|with|of|and|from|his|her|their))+$/, '').trim()
   const rest = words(left).filter((t) => !SKIP.has(t))
-  return { must, what: rest.length ? left : '', rest, text: toks.join(' ') }
+  return { must, sure, what: rest.length ? left : '', rest, text: toks.join(' ') }
 }
 
 /** How sure to be before a picture counts. Set on the searches the family's test was tuned on, never by eye. */
@@ -168,7 +170,7 @@ type Tuned = typeof TUNED
 /** The pictures for a search, best first. With no `look` (that part is missing or still waking up) it goes by words alone. */
 export async function answer(w: World, typed: string, look: Look | null, real?: (word: string) => boolean, k: Tuned = TUNED): Promise<number[]> {
   const m = understand(w, typed, real), pool = m.must.length ? w.shown.filter((i) => m.must.every((f) => f(i))) : w.shown
-  if (!m.rest.length) return m.must.length ? pool : []
+  if (!m.rest.length) { const n = (i: number) => m.sure.reduce((a, s) => a + Number(s.has(i)), 0); return m.must.length ? pool.sort((a, b) => n(b) - n(a) || a - b) : [] }
   // Pictures whose own words say it, with a half-typed last word allowed to become what it could.
   const last = m.rest.length - 1, unfinished = !w.known.has(stem(m.rest[last])) && !real?.(m.rest[last])
   const says = m.rest.map((t, n) => { const s = new Set(w.ix.text.get(stem(t))); if (n === last && unfinished && t.length > 1) for (const [v, of] of w.ix.text) if (v.startsWith(t)) of.forEach((i) => s.add(i)); return s })

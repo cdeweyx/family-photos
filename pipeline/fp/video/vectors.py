@@ -24,11 +24,11 @@ BATCH = 4  # small on purpose: this runs while someone's using the Mac
 SAME = 0.94  # stills more alike than this are one look at the same thing
 
 
-def stills(path, spans, dst):
+def stills(path, spans, dst, every):
     """Key frames inside the scenes, a few seconds apart, as <ms>.jpg."""
     reel = family(path) == "reel"
     inside = "+".join(f"between(t,{a + 0.2:.2f},{b - 0.2:.2f})" for a, b in spans)
-    vf = f"select='({inside})*(isnan(prev_selected_t)+gte(t-prev_selected_t,{1.9 if reel else 3.4}))',"
+    vf = f"select='({inside})*(isnan(prev_selected_t)+gte(t-prev_selected_t,{1.9 if reel else every - 0.6}))',"
     vf += "" if reel else f"estdif=mode=frame:deint=all,{CROP},scale=640:480:flags=bicubic,"
     cmd = ["nice", "-n", "15", "ffmpeg", "-nostdin", "-hide_banner", "-v", "info", "-threads", "1", *([] if reel else ["-skip_frame", "nokey"]),
            "-i", str(path), "-an", "-vf", vf + "showinfo=checksum=0", "-fps_mode", "passthrough", "-q:v", "4", f"{dst}/%06d.jpg"]
@@ -49,7 +49,7 @@ def thin(v):
     return keep
 
 
-def run(pick="", keep=None):
+def run(pick="", keep=None, every=4.0):
     cat, files = read_json(LIBRARY / "catalog.json"), read_json(LIBRARY / "files.json")
     films = {}
     for it in cat["items"]:
@@ -70,7 +70,7 @@ def run(pick="", keep=None):
             if not (keep and (tmp / "done").exists()):
                 shutil.rmtree(tmp, ignore_errors=True)
                 tmp.mkdir(parents=True)
-                stills(ORIGINALS / files[v], sorted((s["a"], s["b"]) for s in scenes), tmp)
+                stills(ORIGINALS / files[v], sorted((s["a"], s["b"]) for s in scenes), tmp, every)
                 (tmp / "done").touch()
             shots = [(int(f.stem) / 1000, f) for f in sorted(tmp.glob("????????.jpg"))]
             of = [(next((s["id"] for s in scenes if s["a"] <= t < s["b"]), None), t, f) for t, f in shots]
@@ -96,5 +96,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("pick", nargs="?", default="")
     ap.add_argument("--keep")
+    ap.add_argument("--every", type=float, default=4, help="seconds between looks at a film")
     a = ap.parse_args()
-    run(a.pick, a.keep)
+    run(a.pick, a.keep, a.every)
