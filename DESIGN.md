@@ -135,4 +135,4 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 
 ## Checking it
 
-`scripts/motion.mjs` replays a hand and logs every frame. `scripts/perf.mjs` holds loading, late frames, memory and rest to limits, on a laptop or a phone. `scripts/sound.mjs` records what's really played. `scripts/walk.mjs` goes through everything by keyboard. `scripts/play.mjs` does everything Play does, by mouse, trackpad, finger and keys. `scripts/webkit.mjs` runs the main paths in Safari's engine.
+`scripts/motion.mjs` replays a hand and logs every frame. `scripts/perf.mjs` holds loading, late frames, memory and rest to limits, on a laptop or a phone. `scripts/sound.mjs` records what's really played. `scripts/walk.mjs` goes through everything by keyboard. `scripts/play.mjs` does everything Play does, by mouse, trackpad, finger and keys. `scripts/blocked.mjs` checks films when the browser won't allow sound before a click. `scripts/webkit.mjs` runs the main paths in Safari's engine.
