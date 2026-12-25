@@ -9,7 +9,7 @@
 #   ./publish --ahead       send the pictures and films before a switch. Nobody can see them until the next ./publish
 #   ./publish check         try the locks from outside
 #   ./publish setup, deploy, key    the first time, and when the program changes
-# Add --made-up to any of these to use a made-up family instead of the real one.
+# Add --made-up to use a made-up family instead. Once the real site is up that only works with --dry-run: node host/local.ts shows the made-up one on this Mac.
 set -eu
 cd "$(dirname "$0")"
 [ -d node_modules/vite ] || { echo "Run pnpm install first." >&2; exit 1; }

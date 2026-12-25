@@ -105,15 +105,15 @@ export function readEdits(file: string): Edit[] {
   })
 }
 
-/** `spoken` is what's said in a scene, `written` the writing a picture has in it, `open` the films Conor said can show the date that's burned into them, and `others` the names of people outside the family. */
-export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[], written: (id: string) => string = () => '', open: ReadonlySet<string> = new Set(), others: readonly string[] = []): Trimmed {
+/** `spoken` is what's said in a scene, `written` the writing a picture has in it, `open` the films Conor said can show the date that's burned into them, `others` the names of people outside the family, and `unsaid` the few names that go from the spoken words too. */
+export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[], written: (id: string) => string = () => '', open: ReadonlySet<string> = new Set(), others: readonly string[] = [], unsaid: readonly string[] = []): Trimmed {
   const cat = applyEdits(raw, edits), byId = new Map(cat.items.map((it) => [it.id, it])), notes: string[] = []
   const hidden = new Set(cat.items.filter((it) => it.hidden).map((it) => it.id))
   const count: Record<string, number> = {}, tally = (what: string) => { count[what] = (count[what] ?? 0) + 1 }
   for (const e of edits) if (e.type === 'hide' && e.hidden && !byId.has(e.item)) throw new Error("A hidden picture isn't in the catalog any more. Look at it before publishing.")
 
   // ---- Words. Nobody's age, and nobody's date of birth.
-  const nameless = (s: string) => { const t = without(others, s); if (t !== s) tally('titles, captions and notes with a name from outside the family taken out'); return t ?? '' }
+  const nameless = (s: string) => { const t = without([...others, ...unsaid], s); if (t !== s) tally('titles, captions and notes with a name from outside the family taken out'); return t ?? '' }
   const title = (s?: string, cut = false) => { const t = plain(ageless(nameless(s ?? ''))).replace(TAIL, '').replace(/\s+/g, ' ').trim(); if (tellsAge(t)) { tally('titles that told an age'); return undefined } if (reaches(t)) { tally('titles with an address or a number'); return undefined } if (ails(t)) { tally("titles and sentences about someone's health"); return undefined } if (cut && SEASON.test(t)) { tally('titles that told the time of year where a date was cut'); return undefined } return t || undefined }
   const prose = (s?: string, cut = false) => (s && plain(s))?.replace(TAIL, '').split(/(?<=[.!?])(\s+)/).reduce<string[]>((out, bit, i, all) => { if (i % 2) return out; if (tellsAge(bit) || unfit(bit)) tally('sentences left out'); else if (cut && SEASON.test(bit)) tally('sentences that told the time of year where a date was cut'); else if (reaches(bit)) tally('sentences with an address or a number'); else if (ails(bit)) tally("titles and sentences about someone's health"); else { const t = nameless(bit); if (t) out.push(t, all[i + 1] ?? '') } return out }, []).join('').trim() || undefined
   const clean = (list: Line[], party: boolean) => {
@@ -121,7 +121,7 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
     bad.forEach((b) => b && tally('spoken lines left out'))
     ailing(list).forEach((b, i) => { if (b && !bad[i]) { bad[i] = true; tally("spoken lines about someone's health") } })
     list.forEach((l, i) => { if (!bad[i] && (reaches(l[2]) || (i && !bad[i - 1] && reaches(`${list[i - 1][2]} ${l[2]}`)))) { for (const n of reaches(l[2]) ? [i] : [i - 1, i]) { bad[n] = true; tally('spoken lines with an address or a number') } } })
-    return list.filter((_, i) => !bad[i])
+    return list.filter((_, i) => !bad[i]).flatMap((l): Line[] => { const t = without(unsaid, l[2]); if (t === l[2]) return [l]; tally('spoken lines with a name taken out'); return t ? [[l[0], l[1], t]] : [] })
   }
 
   // ---- Birthdays keep only their year, as they do on the page.
@@ -235,7 +235,8 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
 
 const KEYS = new Set([...ITEM, 'made', 'micro', 'stamp', 'pages', 'cell', 'page', 'items', 'moments', 'videos', 'people', 'gaps', 'traditions', 'places', 'ev', 'src', 'name', 'cap', 'story', 'tags', 'notes', 'said', 'a', 'b', 'at', 'pt', 'z', 'from', 'to', 'hero', 'title', 'faces', 'front', 'item', 'box', 'eyes', 'key', 'label'])
 /** A last look at exactly what's about to go up, by someone who didn't write it. It says what's wrong, never what the words were. */
-export function audit(made: string, raw: Catalog, hidden: string[], others: readonly string[] = []): string[] {
+export function audit(made: string, raw: Catalog, hidden: string[], others: readonly string[] = [], unsaid: readonly string[] = []): string[] {
+  const never = unsaid.length ? new RegExp(`(?<![\\p{L}])${anyOf(unsaid)}`, 'iu') : null
   const outside = others.length ? new RegExp(`(?<![\\p{L}])${anyOf(others)}`, 'iu') : null
   const wrong = new Set<string>(), names = new Set(raw.people.filter((p) => !p.name).flatMap((p) => [p.label, p.bornGuess, p.bornWhy].filter((s): s is string => !!s && s.length > 3)))
   for (const h of hidden) if (made.includes(h)) wrong.add('a hidden picture is still in it')
@@ -245,6 +246,7 @@ export function audit(made: string, raw: Catalog, hidden: string[], others: read
       if (k !== 'id' && tellsAge(k === 'key' ? v.replace(/[-_]/g, ' ') : v)) wrong.add(`something in "${k}" tells an age`)
       if (['name', 'cap', 'story', 'tags', 'notes', 'said', 'title', 'label'].includes(k) && reaches(v)) wrong.add(`an address or a number is in "${k}"`)
       if (['name', 'cap', 'story', 'tags', 'notes', 'title', 'label'].includes(k) ? ails(v) : k === 'said' && ails(v)) wrong.add(`someone's health is in "${k}"`)
+      if (k !== 'id' && never?.test(v)) wrong.add(`a name that shouldn't be said anywhere is in "${k}"`)
       if (outside && ['name', 'cap', 'story', 'tags', 'notes', 'title', 'label'].includes(k) && outside.test(v)) wrong.add(`the name of someone outside the family is in "${k}"`)
       if (/\.(jpe?g|mp4|mov|png)\b|\/Users\//i.test(v)) wrong.add(`a file's name is in "${k}"`)
       if (k === 'src' && v) wrong.add("where a picture is kept is in it")

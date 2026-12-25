@@ -345,6 +345,11 @@ describe("where something sits never says when it was", () => {
     const c = trim(raw, edits(), none).cat, got = c.items.find((i) => i.id === it.id)!; expect([got.name, got.cap]).toEqual([undefined, 'A porch swing.']); expect(audit(JSON.stringify(c), raw, [])).toEqual([])
     expect(audit(JSON.stringify({ said: ['He was in the hospital.'] }), raw, []).join()).toMatch(/health/)
   })
+  it('takes a name out of the spoken words too when it should never be said, and leaves other names there', () => {
+    const raw = library(), film = raw.items.find((i) => i.k === 's' && i.said)!, words = (unsaid: string[]) => { const t = trim(raw, edits(), (id) => (id === film.id ? ["Here we are at Grandma Fennimore's on vacation.", 'Fennimore.', 'Wave to Rex.'].map((s, i): Line => [film.a! + i, film.a! + i + 1, s]) : []), undefined, undefined, ['Rex'], unsaid); return { said: t.lines.get(film.id)!.map((l) => l[2]), list: JSON.stringify(t.cat) } }
+    expect(words(['Fennimore']).said).toEqual(["Here we are at Grandma's on vacation.", 'Wave to Rex.']); expect(words([]).said).toHaveLength(3)
+    expect(audit(words(['Fennimore']).list, raw, [], [], ['Fennimore'])).toEqual([]); expect(audit(words([]).list, raw, [], [], ['Fennimore']).join()).toMatch(/shouldn't be said/)
+  })
   it('leaves out an airplane number', () => {
     const raw = library(); raw.items[0].name = 'The Yellow Plane N12345'; raw.items[0].cap = 'A yellow plane, N12345, on the grass. Green hills.'
     const i = trim(raw, edits(), none).cat.items.find((x) => x.id === raw.items[0].id)!
