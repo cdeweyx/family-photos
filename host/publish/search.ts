@@ -9,7 +9,7 @@ const old = (why: string) => new Error(`The search files don't fit the library a
 const numbers = (list: unknown): list is number[] => Array.isArray(list) && list.every((n) => typeof n === 'number' && Number.isFinite(n))
 
 /** `known` is everything in the library, `shown` is what goes up, and `films` is where each one was cut from its tape. No folder means no search files yet, and the page goes by words. */
-export function search(library: string, known: Set<string>, shown: string[], films: Map<string, { from: number; to: number }>): [string, Buffer][] {
+export function search(library: string, known: Set<string>, shown: string[], films: Map<string, { from: number; to: number }>, as = (id: string) => id): [string, Buffer][] {
   const dir = join(library, 'search'), there = NAMES.filter((f) => existsSync(join(dir, f)))
   if (!there.length) return []
   if (there.length < NAMES.length) throw old('some of the four are missing')
@@ -23,11 +23,11 @@ export function search(library: string, known: Set<string>, shown: string[], fil
   const has = new Set(pack.items), missing = shown.filter((id) => !has.has(id)).length
   if (missing) throw old(`${missing} shown pictures or films aren't in them`)
 
-  const up = new Set(shown), to = new Map<number, number>(), items: string[] = [], usual: number[] = [], rows: number[] = [], times: (number | null)[] = [], kept: Buffer[] = []
-  pack.items.forEach((id, i) => { if (up.has(id)) { to.set(i, items.length); items.push(id); usual.push(pack.usual[i]) } })
-  pack.rows.forEach((r, n) => {
-    const at = to.get(r), t = pack.times[n]
-    if (at === undefined) return
+  // In the order of the list that goes up. The library packs them by where they're kept, which would say what was taken next to what.
+  const from = new Map(pack.items.map((id, i) => [id, i])), to = new Map(shown.map((id, i) => [from.get(id)!, i])), items = shown.map(as), usual = shown.map((id) => pack.usual[from.get(id)!]), rows: number[] = [], times: (number | null)[] = [], kept: Buffer[] = []
+  const wanted = pack.rows.flatMap((r, n) => (to.has(r) ? [{ r, n, at: to.get(r)! }] : [])).sort((a, b) => a.at - b.at || (pack.times[a.n] ?? 0) - (pack.times[b.n] ?? 0))
+  wanted.forEach(({ r, n, at }) => {
+    const t = pack.times[n]
     const film = films.get(pack.items[r]), long = film ? film.to - film.from : 0
     // A second counts from the start of its own scene, which is where the file online starts too. They're rounded to a tenth.
     if (t !== null && (typeof t !== 'number' || !film || t < 0 || t > long + 0.1)) throw old("a film's moment isn't inside the film")

@@ -3,6 +3,7 @@ import type { Catalog, Item, Moment, Person } from '../../web/src/core/types.ts'
 import { ageless, showable, tellsAge as tells, unfit } from '../../web/src/river/groups.ts'
 import { applyEdits, spanOf } from '../../shared/apply.ts'
 import { cleanEdit, type Edit } from '../../shared/edits.ts'
+import { createHash } from 'node:crypto'
 
 export type Line = [start: number, end: number, text: string]
 /** A scene to cut from a tape. */
@@ -10,14 +11,34 @@ export interface Cut { item: string; tape: string; from: number; to: number; com
 export interface Trimmed { cat: Catalog; lines: Map<string, Line[]>; cuts: Cut[]; hidden: string[]; notes: string[] }
 
 const ITEM = ['id', 'k', 'w', 'h', 'd', 't', 't2', 'conf', 'q', 'c', 'r', 'rot', 'face', 'fx', 'fy', 'ns', 'star', 'pl', 'dmg', 'quiet', 'db', 'mono', 'trim', 'flip', 'fs', 'loved', 'v'] as const
-const FEW = '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?)', NTH = '(?:\\d{1,2}(?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)', SOON = '(?:only |about |almost |nearly |already |just |now )?'
+const FEW = '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?)', NTH = '(?:\\d{1,2}(?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|(?:thir|four|fif|six|seven|eigh|nine)teenth|(?:twen|thir)tieth|(?:twenty|thirty)[ -](?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth))', SOON = '(?:only |about |almost |nearly |already |just |now )?'
 /** The page's own rule, and the ways of saying it that only matter in a file someone could read through: "53 days old", "I'm three". */
-const MORE = new RegExp(`\\b${FEW}(?:[ -]and[ -]a[ -]half)?[ -]?(?:years?|yrs?|months?|weeks?|days?)[ -]?olds?\\b|\\bi(?:['’]?m| am) ${SOON}${FEW}\\b(?! (?:of|or|and|hundred|thousand|minutes?|hours?|miles?|feet))|\\b(?:he|she|who)(?:['’]s| is| was) ${SOON}${FEW}(?: now| today| already| and a half| and three quarters| going on \\w+)?(?=[.,!?]|$)|\\bwas ${SOON}${FEW}(?=[.,!?]|$)|\\b${FEW} (?:going on ${FEW}|years? young)\\b|\\ba (?:year|month|week|day)[ -]old\\b|\\b${FEW} years? (?:older|younger)\\b|\\b(?:girl|boy|kid|man|woman|lady) of ${FEW}\\b|\\b${NTH}[ -]grade(?:rs?)?\\b|\\bgrade ${FEW}\\b|\\b(?:bar|bat|bas) mitzvah|quincea[nñ]era|\\b(?:a|become|becomes|became) teenager\\b|\\bdouble digits\\b|\\b(?:big|the) (?:five|four|three)[ -]oh?\\b|\\bover the hill\\b|\\bclass of (?:19|20|['’])\\d\\d|\\bgraduat\\w+ in (?:19|20)\\d\\d|\\bis (?:almost|nearly|already|now) ${FEW}\\b(?! (?:o['’]?clock|of|feet|miles|hours|minutes))|sweet sixteen|\\bage (?:of )?\\d`, 'i')
+const MORE = new RegExp(`\\b${FEW}(?:[ -]and[ -]a[ -]half)?[ -]?(?:years?|yrs?|months?|weeks?|days?)[ -]?olds?\\b|\\bi(?:['’]?m| am) ${SOON}${FEW}\\b(?! (?:of|or|and|hundred|thousand|minutes?|hours?|miles?|feet))|\\b(?:he|she|who)(?:['’]s| is| was) ${SOON}${FEW}(?: now| today| already| and a half| and three quarters| going on \\w+)?(?=[.,!?]|$)|\\bwas ${SOON}${FEW}(?=[.,!?]|$)|\\b${FEW} (?:going on ${FEW}|years? young)\\b|\\ba (?:year|month|week|day)[ -]old\\b|\\b${FEW} years? (?:older|younger)\\b|\\b(?:girl|boy|kid|man|woman|lady) of ${FEW}\\b|\\b${NTH}[ -]grade(?:rs?)?\\b|\\bgrade ${FEW}\\b|\\b(?:bar|bat|bas) mitzvah|quincea[nñ]era|\\b(?:a|become|becomes|became) teenager\\b|\\bdouble digits\\b|\\b(?:big|the) (?:five|four|three)[ -]oh?\\b|\\bover the hill\\b|\\bclass of (?:19|20|['’])\\d\\d|\\bgraduat\\w+ in (?:19|20)\\d\\d|\\bis (?:almost|nearly|already|now) ${FEW}\\b(?! (?:o['’]?clock|of|feet|miles|hours|minutes))|sweet sixteen|\\bage (?:of )?(?:\\d|${FEW}\\b)|\\b(?:birthday|b-?day) (?:number |no\\.? ?|#) ?${FEW}\\b|\\b(?:will|['’]ll|gonna|going to|about to|to) (?:be|turn) ${SOON}${FEW}\\b(?! (?:o['’]?clock|of|or|and|feet|foot|miles|hours?|minutes?|days?|weeks?|months?|hundred|thousand|more|times))|\\b${FEW} candles?\\b|\\b(?!one\\b)${FEW} today\\b`, 'i')
 /** "Fourth grade graduation" is still a school graduation. */
 const GRADE = new RegExp(`\\b${NTH}[ -]grade\\b`, 'gi')
 export const tellsAge = (words: string) => tells(words) || MORE.test(words)
+/** A question whose answer is an age or a birthday, however it's given. */
+const ASKS = /\bhow (?:old|many (?:years|candles))\b|\bwh?at age\b|\bwhen(?:['’]s| is| was| were) (?:\S+ ){0,3}(?:birthday|b-?day|born)\b|\bwhat day (?:\S+ ){0,4}born\b/i, OLDER = /\b(?:birthday|b-?day|candles?|years? old)\b/i
+/** Any number at all. "One" is mostly a word for a thing, so it only counts when it stands nearly alone. */
+const COUNT = new RegExp(`\\d|\\b(?!one\\b)${FEW}\\b|\\b(?!first\\b|second\\b)${NTH}\\b|^\\W*(?:[\\w'’]+\\W+){0,2}one\\W*$|(?:\\b(?:is|am|are|was|be|turn\\w*)|['’](?:s|m|re)) one\\b(?! of)`, 'i')
+/** What tells the time of year: with "Birthday" over the picture, that's most of a birth date. */
+const SEASON = /\b(?:january|february|april|june|july|august|september|october|november|december|christmas\w*|xmas|easter|thanksgiving|halloween|valentine\w*|hanukkah|kwanzaa|summer\w*|winter\w*|autumn|springtime)\b|\b(?:March|May)\b(?= \d|,| the\b|$)|\b(?:in|of|last|this|next|early|late) (?:March|May|spring|fall|the spring|the fall)\b|\bnew year|\b(?:fourth|4th) of july|\b(?:memorial|labor|mother['’]?s|father['’]?s|independence|patrick['’]?s|groundhog|veterans|columbus|presidents['’]?) day\b|\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/i
+/** Said out loud, a grade is nearly an age. */
+const SCHOOL = /\b(?:kindergart\w*|pre-?school\w*|(?:what|which) grade|in (?:the )?\w+ grade)\b/i
+/** Which lines of a scene tell an age or a birthday, read as one conversation: the answer to "How old are you?" can come several lines later, as a number and nothing else.
+ *  Once a birthday or an age comes up anywhere, no line with a number or a time of year in it stays. */
+export function telling(lines: Line[], party = false): boolean[] {
+  const bad = lines.map((l) => tellsAge(l[2]) || ASKS.test(l[2]))
+  // One sentence can be spread over two or three lines.
+  for (const n of [2, 3]) for (let i = 0; i + n <= lines.length; i++) { const some = bad.slice(i, i + n); if (some.includes(true)) continue; const whole = lines.slice(i, i + n).map((l) => l[2]).join(' '); if (tellsAge(whole) || ASKS.test(whole)) bad.fill(true, i, i + n) }
+  if (party || bad.includes(true) || lines.some((l) => OLDER.test(l[2]))) lines.forEach((l, i) => { if (COUNT.test(l[2]) || SEASON.test(l[2])) bad[i] = true })
+  return bad
+}
 const DIGIT = '(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|double)', TENS = '(?:Ten|Eleven|Twelve|[A-Z][a-z]+teen|Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety|One|Two|Three|Four|Five|Six|Seven|Eight|Nine)'
+/** The number on an airplane's tail, which leads to its owner's name and address. Only the number goes. */
+const TAIL = /,? ?\bN[1-9]\d{2,4}[A-Z]{0,2}\b/g
 const NUMBERS = [
+  new RegExp(TAIL.source),
   // A street address: "12 Elm Street", "Fourteen North Maple Drive", "we live at 12".
   new RegExp(`\\b(?:\\d{1,5}|${TENS}(?:[ -][A-Za-z]+)?),? (?:(?:North|South|East|West|[NSEW]\\.?) )?(?:[A-Z][\\w'’.]+ ){1,3}(?:[Ss]t(?:reet)?|[Aa]ve(?:nue)?|[Rr](?:oa)?d|[Dd]r(?:ive)?|[Ll](?:ane|n)|[Cc](?:our)?t|[Bb](?:oulevard|lvd)|[Ww]ay|[Cc]ircle|[Pp]lace|[Tt]errace|[Pp]arkway|[Pp]ike)\\b`),
   new RegExp(`\\b(?:address is|lives? (?:at|on)) (?:number )?(?:\\d|${TENS}\\b)|\\bp\\.? ?o\\.? box\\b|\\b(?:apartment|apt\\.?|suite|unit) (?:number )?#?\\d|\\b[A-Z]{2},? \\d{5}\\b`, 'i'),
@@ -36,6 +57,8 @@ const said = (it: Item) => [it.name, it.cap, it.story, it.said, ...(it.tags ?? [
 /** A picture whose own words tell an age. The words go, and so does the day, since the two together are a birth date. */
 const dates = (it: Item) => said(it).some(tellsAge)
 const pick = <T extends object>(from: T, keys: readonly (keyof T)[]) => Object.fromEntries(keys.filter((k) => from[k] !== undefined && from[k] !== null).map((k) => [k, from[k]])) as Partial<T>
+/** A date that's only a year, or a stretch of them. */
+const YEAR = /^\d{4}(?:\/\d{4})?$/
 const round = (n: number) => Math.round(n * 1000) / 1000
 
 /** Every line has to be one this code understands. A hidden picture whose line can't be read would go up. */
@@ -55,12 +78,10 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
   for (const e of edits) if (e.type === 'hide' && e.hidden && !byId.has(e.item)) throw new Error("A hidden picture isn't in the catalog any more. Look at it before publishing.")
 
   // ---- Words. Nobody's age, and nobody's date of birth.
-  const title = (s?: string) => { const t = ageless(s ?? '').replace(GRADE, (_, at: number) => (at ? 'school' : 'School')).replace(/\s+/g, ' ').trim(); if (tellsAge(t)) { tally('titles that told an age'); return undefined } if (reaches(t)) { tally('titles with an address or a number'); return undefined } return t || undefined }
-  const prose = (s?: string) => s?.split(/(?<=[.!?])(\s+)/).reduce<string[]>((out, bit, i, all) => { if (i % 2) return out; if (tellsAge(bit) || unfit(bit)) tally('sentences left out'); else if (reaches(bit)) tally('sentences with an address or a number'); else out.push(bit, all[i + 1] ?? ''); return out }, []).join('').trim() || undefined
-  const clean = (list: Line[]) => {
-    const bad = list.map((l) => tellsAge(l[2]) || unfit(l[2]))
-    // "He's three" and "years old" can be two lines.
-    for (let i = 1; i < list.length; i++) if (!bad[i] && !bad[i - 1] && tellsAge(`${list[i - 1][2]} ${list[i][2]}`)) bad[i] = bad[i - 1] = true
+  const title = (s?: string, party = false) => { const t = ageless(s ?? '').replace(GRADE, (_, at: number) => (at ? 'school' : 'School')).replace(TAIL, '').replace(/\s+/g, ' ').trim(); if (tellsAge(t)) { tally('titles that told an age'); return undefined } if (reaches(t)) { tally('titles with an address or a number'); return undefined } if (party && SEASON.test(t)) { tally("birthday titles that told the time of year"); return /(?:[\p{L}]+['’]s )?birthday/iu.exec(t)?.[0].replace(/^./, (c) => c.toUpperCase()) } return t || undefined }
+  const prose = (s?: string, party = false) => s?.replace(TAIL, '').split(/(?<=[.!?])(\s+)/).reduce<string[]>((out, bit, i, all) => { if (i % 2) return out; if (tellsAge(bit) || unfit(bit)) tally('sentences left out'); else if (party && SEASON.test(bit)) tally('birthday sentences that told the time of year'); else if (reaches(bit)) tally('sentences with an address or a number'); else out.push(bit, all[i + 1] ?? ''); return out }, []).join('').trim() || undefined
+  const clean = (list: Line[], party: boolean) => {
+    const bad = telling(list, party).map((b, i) => b || unfit(list[i][2]) || SCHOOL.test(list[i][2]))
     bad.forEach((b) => b && tally('spoken lines left out'))
     list.forEach((l, i) => { if (!bad[i] && (reaches(l[2]) || (i && !bad[i - 1] && reaches(`${list[i - 1][2]} ${l[2]}`)))) { for (const n of reaches(l[2]) ? [i] : [i - 1, i]) { bad[n] = true; tally('spoken lines with an address or a number') } } })
     return list.filter((_, i) => !bad[i])
@@ -75,49 +96,71 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
   for (const m of cat.moments) if (partyMoment.has(m.id)) for (const it of cat.items.slice(m.from, m.to)) if (day(it.d)) days.add(day(it.d))
   const yearOnly = (d: string) => { const [a, b = a] = d.split('/'), [x, y] = [a.slice(0, 4), b.slice(0, 4)]; return x === y ? x : `${x}/${y}` }
 
-  const items: Item[] = [], moments: Moment[] = [], lines = new Map<string, Line[]>(), cuts: Cut[] = []
+  // One picture without its day beside others with theirs says the day anyway, so a moment keeps every date or none. So does a moment of that year with a birthday's own title.
+  const told = (it: Item) => dates(it) || (it.k === 's' && telling(spoken(it.id)).includes(true)), on = (it: Item) => days.has(day(it.d)) || births.has(day(it.d).slice(5))
+  const party = new Set(cat.moments.filter((m) => partyMoment.has(m.id) || cat.items.slice(m.from, m.to).filter(showable).some(on)).map((m) => m.id)), names = new Set<string>()
+  const named = (m: Moment, it: Item, s?: string) => `${it.d.slice(0, 4)} ${ageless(s ?? '').toLowerCase().trim()}`, titles = (m: Moment) => cat.items.slice(m.from, m.to).filter(showable).flatMap((it) => [m.title, it.name].filter(Boolean).map((s) => named(m, it, s)))
+  for (const m of cat.moments) if (party.has(m.id)) for (const n of titles(m)) names.add(n)
+  const blind = new Set(cat.moments.filter((m) => party.has(m.id) || cat.items.slice(m.from, m.to).filter(showable).some(told) || titles(m).some((n) => names.has(n))).map((m) => m.id))
+
+  const parts: { list: Item[]; m: Omit<Moment, 'id' | 'from' | 'to'>; party: boolean }[] = [], lines = new Map<string, Line[]>(), cuts: Cut[] = []
   for (const m of cat.moments) {
-    const list = cat.items.slice(m.from, m.to).filter(showable), from = items.length
+    const list = cat.items.slice(m.from, m.to).filter(showable), mine: Item[] = [], isBirthday = party.has(m.id), tapes = new Map<string, { v: string; from: number }>()
     if (!list.length) continue
     let touched = false
     for (const it of list) {
       const out = { ...pick(it, ITEM), ev: [], src: '' } as Item
-      out.name = title(it.name)
-      out.cap = prose(it.cap)
-      out.story = prose(it.story)
-      out.tags = it.tags?.filter((t) => !tellsAge(t) && !reaches(t))
-      out.notes = it.notes?.map(prose).filter((n): n is string => !!n)
-      if (it.d.length > 4 && (partyMoment.has(m.id) || days.has(day(it.d)) || births.has(day(it.d).slice(5)) || dates(it) || (it.k === 's' && spoken(it.id).some((l) => tellsAge(l[2]))))) { out.d = yearOnly(it.d); [out.t, out.t2] = spanOf(out.d); touched = true; tally('dates cut to the year, for birthdays and ages') }
+      out.name = title(it.name, isBirthday)
+      out.cap = prose(it.cap, isBirthday)
+      out.story = prose(it.story, isBirthday)
+      out.tags = it.tags?.filter((t) => !tellsAge(t) && !reaches(t) && !(isBirthday && SEASON.test(t)))
+      out.notes = it.notes?.map((n) => prose(n, isBirthday)).filter((n): n is string => !!n)
+      if (it.d.length > 4 && blind.has(m.id)) { out.d = yearOnly(it.d); [out.t, out.t2] = spanOf(out.d); touched = true; tally('dates cut to the year, for birthdays and ages') }
       if (it.k === 's') {
-        // The film is its own file, so its clock starts at nothing. `at` is only for telling two scenes of one minute apart.
-        const at = it.a!
-        Object.assign(out, { a: 0, b: round(it.b! - at), at: Math.round(at), ...(it.pt !== undefined && { pt: round(it.pt - at) }) })
+        // The film is its own file, so its clock starts at nothing. Which tape it's from and how far along stays home: the scenes on either side would say when it was.
+        // `v` and `at` are only for telling two scenes of one minute apart, so they count from the first scene of the moment.
+        const at = it.a!, tape = tapes.get(it.v!) ?? { v: `m${tapes.size + 1}`, from: at }
+        tapes.set(it.v!, tape)
+        Object.assign(out, { v: tape.v, a: 0, b: round(it.b! - at), at: Math.round(at - tape.from), ...(it.pt !== undefined && { pt: round(it.pt - at) }) })
         cuts.push({ item: it.id, tape: it.v!, from: at, to: it.b!, combed: !!it.comb })
-        const heard = clean(spoken(it.id)).map(([a, b, s]): Line => [round(Math.max(0, a - at)), round(b - at), s])
+        const heard = clean(spoken(it.id), isBirthday).map(([a, b, s]): Line => [round(Math.max(0, a - at)), round(b - at), s])
         if (heard.length) { lines.set(it.id, heard); out.said = heard.map((l) => l[2]).join(' ') }
       }
       for (const k of ['tags', 'notes'] as const) if (!out[k]?.length) delete out[k]
-      items.push(out)
+      mine.push(out)
     }
-    const hero = byId.get(m.hero), mine = items.slice(from)
+    const hero = byId.get(m.hero)
     // A moment's title was written for its best picture. If that one's hidden, the words about it go too.
-    const words = hidden.has(m.hero) ? undefined : title(m.title)
+    const words = hidden.has(m.hero) ? undefined : title(m.title, isBirthday)
     if (hidden.has(m.hero) && m.title) tally('titles written for a hidden picture')
-    moments.push({ ...pick(m, ['t', 't2', 'conf']), ...(touched && { t: Math.min(...mine.map((i) => i.t)), t2: Math.max(...mine.map((i) => i.t2)) }), id: `m${moments.length + 1}`, from, to: items.length, hero: hero && showable(hero) ? m.hero : '', ...(words && { title: words }) } as Moment)
+    parts.push({ list: mine, party: isBirthday, m: { ...pick(m, ['t', 't2', 'conf']), ...(touched && { t: Math.min(...mine.map((i) => i.t)), t2: Math.max(...mine.map((i) => i.t2)) }), hero: hero && showable(hero) ? m.hero : '', ...(words && { title: words }) } as Omit<Moment, 'id' | 'from' | 'to'> })
   }
+
+  // ---- Order. The library keeps a year-only picture in the middle of its year. A cut one goes there too, and among those the order is a shuffle that always comes out the same,
+  // so where it sits says the year and nothing else.
+  const mid = (p: { m: { t: number; t2: number } }) => (p.m.t + p.m.t2) / 2, vague = (p: (typeof parts)[0]) => p.list.every((i) => YEAR.test(i.d)), key = (p: (typeof parts)[0]) => createHash('sha256').update(`order ${p.list.map((i) => i.id).sort()[0]}`).digest('hex')
+  const order = parts.filter((p) => !vague(p)), loose = parts.filter(vague).sort((a, b) => mid(a) - mid(b) || (key(a) < key(b) ? -1 : 1))
+  for (const p of loose.reverse()) { const at = order.findIndex((o) => vague(o) ? mid(o) >= mid(p) : mid(o) > mid(p)); order.splice(at < 0 ? order.length : at, 0, p) }
+  const items: Item[] = [], moments: Moment[] = [], atParty = new Set<string>()
+  for (const p of order) { const from = items.length; items.push(...p.list); if (p.party) for (const i of p.list) atParty.add(i.id); moments.push({ ...p.m, id: `m${moments.length + 1}`, from, to: items.length } as Moment) }
+  const place = new Map(items.map((it, i) => [it.id, i])), listed = new Map(items.map((it) => [it.id, it]))
 
   // ---- A scene that runs into a hidden one would show some of it.
   for (const c of cuts) for (const h of hidden) { const it = byId.get(h)!; if (it.k === 's' && it.v === c.tape && it.a! < c.to - 0.05 && it.b! > c.from + 0.05) throw new Error('A film runs into a hidden one. Nothing was published.') }
 
   const shown = new Set(items.map((it) => it.id)), start = new Map(cuts.map((c) => [c.item, c.from]))
   const people = cat.people.filter((p) => p.name).map((p): Person => {
-    const faces = p.faces.filter((f) => shown.has(f.item)).map((f) => ({ ...pick(f, ['id', 'item', 'box', 'eyes', 'q']), ...(f.t !== undefined && start.has(f.item) && { t: round(f.t - start.get(f.item)!) }) }) as Person['faces'][0])
-    return { id: p.id, name: p.name, faces, hero: faces.some((f) => f.id === p.hero) ? p.hero : '', ...(p.front && shown.has(p.front) && { front: p.front }) } as Person
+    // The library names a face after its picture, and after its second on a tape. Here they're only numbered, in the order of the list.
+    const mine = p.faces.filter((f) => shown.has(f.item)).sort((a, b) => place.get(a.item)! - place.get(b.item)! || a.box[0] - b.box[0] || (a.t ?? 0) - (b.t ?? 0)), num = new Map(mine.map((f, i) => [f.id, `f${i + 1}`]))
+    const faces = mine.map((f) => ({ ...pick(f, ['item', 'box', 'eyes', 'q']), id: num.get(f.id)!, ...(f.t !== undefined && start.has(f.item) && { t: round(f.t - start.get(f.item)!) }) }) as Person['faces'][0])
+    return { id: p.id, name: p.name, faces, hero: num.get(p.hero) ?? '', ...(p.front && shown.has(p.front) && { front: p.front }) } as Person
   }).filter((p) => p.faces.length)
   // A book whose name can't be said without an age has no name left to go by, so it stays home.
+  // A book of one trip or one holiday would say when a birthday was, so it isn't in any with a holiday's name, or with dated pictures from the same year.
   const lanes = (all?: NonNullable<Catalog['places']>) => all?.flatMap((l) => {
-    const label = title(l.label), items = l.items.filter((i) => shown.has(i))
-    return label && items.length && !tellsAge(l.key.replace(/[-_]/g, ' ')) ? [{ key: l.key, label, items, ...(l.front && shown.has(l.front) && { front: l.front }) }] : []
+    const label = title(l.label), own = SUNG.test(l.label) || SUNG.test(l.key), year = (i: string) => listed.get(i)!.d.slice(0, 4), dated = new Set(l.items.filter((i) => shown.has(i) && !YEAR.test(listed.get(i)!.d)).map(year)), holiday = SEASON.test(l.label) || SEASON.test(l.key)
+    const items = l.items.filter((i) => shown.has(i) && (own || !atParty.has(i) || (!holiday && !dated.has(year(i))))).sort((a, b) => place.get(a)! - place.get(b)!)
+    return label && items.length && !tellsAge(l.key.replace(/[-_]/g, ' ')) ? [{ key: l.key, label, items, ...(l.front && items.includes(l.front) && { front: l.front }) }] : []
   })
   notes.push(`${items.length} shown, ${hidden.size} hidden, ${cat.items.length - items.length - [...hidden].filter((h) => !byId.get(h)!.dup && !byId.get(h)!.bad).length} copies and damaged ones left out`)
   for (const [what, n] of Object.entries(count)) notes.push(`${n} ${what}`)

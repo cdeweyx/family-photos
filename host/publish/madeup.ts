@@ -21,7 +21,7 @@ ${face ? '<circle cx="150" cy="105" r="30" fill="#f2cda8"/><circle cx="140" cy="
 <text x="14" y="${(300 * h) / w - 16}" font-family="Helvetica" font-size="15" fill="#fff">Made up, ${words} ${n}</text></svg>`)
 
 export async function madeUp(root: string, o: { each?: number; films?: number } = {}): Promise<Places> {
-  const p = { library: join(root, 'library'), originals: join(root, 'originals'), out: join(root, 'site') }, done = join(p.library, 'catalog.json')
+  const p = { library: join(root, 'library'), originals: join(root, 'originals'), out: join(root, 'site'), key: 'ab'.repeat(32) }, done = join(p.library, 'catalog.json')
   if (existsSync(done)) return p
   rmSync(root, { recursive: true, force: true })
   for (const d of ['media/s', 'media/m', 'media/r/s', 'media/r/m', 'media/r/l', 'media/flip', 'said']) mkdirSync(join(p.library, d), { recursive: true })
