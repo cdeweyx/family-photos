@@ -63,7 +63,8 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 
 ## Lining up
 
-- The spine is the same thing in the same place at every depth, 47px tall on a laptop and 40 on a phone, level with the way back. It's an object, not a button: it does nothing under the mouse, and has a plain ring for the keyboard. It leaves with the other controls when a picture fills the screen, and in Play. On a phone it also steps aside while everything's in the air.
+- The spine is the same thing in the same place at every depth, 47px tall on a laptop and 40 on a phone, level with the way back. It leaves with the other controls when a picture fills the screen, and in Play. On a phone it also steps aside while everything's in the air.
+- **The spine is a small album lying on its side,** and acts like one (`web/src/river/album.ts`). Put the pointer on it, or reach it with Tab, and it tips toward you as if a finger had hooked it, so its cover shows, and a light follows your hand across the gold. Press it and the cover lifts, seven real prints slide out into a fan like a hand of cards, hang there long enough to be seen, and each drifts back to its own book. Going home starts at once and never waits for it. It does this on the ledge too, so it's never a dead press. The prints it deals are bright ones that were out of sight, off the side of the page or right behind a larger one, so none is ever seen to go. The words on it stay readable, and nothing around it moves. With reduced motion, only the light changes.
 - The spine and the first book share a left edge. The bar is centered on the page.
 - The arrows sit just over the two ends of the tabs, never on a picture or the book. Around an open picture they sit in the space beside it, or under it on a phone.
 - On a phone the second picture hangs right under the first. Columns that come out nearly the same height line up.

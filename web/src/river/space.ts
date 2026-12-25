@@ -11,6 +11,7 @@ import { ROOM as TONE, rgb } from '../core/look.ts'
 import { Books, type Standing } from './books.ts'
 import { EXTRA, Flock } from './flock.ts'
 import { showable } from './groups.ts'
+import { rnd } from './air.ts'
 
 export const PHOTO = 4
 // One room, the same pale wall however close you are. It goes a shade deeper behind an open picture. Only Play turns the lights off.
@@ -394,6 +395,8 @@ export class Space {
     }
     if (this.air.to < 0.5) this.throwUp()
     else this.onAir(true, false)
+    // Tossed a little higher than it needs to go, so it turns over at the top and never hangs there.
+    if (!this.reduced) this.air.to = 1.14
     this.wake()
   }
   /** Same screen, new catalog. When nothing moved, nothing on screen moves either, and a film keeps playing. */
@@ -1206,7 +1209,8 @@ export class Space {
     this.dim.to = this.touring ? 1 : 0
     moving = this.dim.step(dt) || moving
     moving = this.air.step(dt) || moving
-    if (this.next && this.air.x > 0.965) { const f = this.next; this.next = null; f() }
+    // The last one's up, so it turns over right there. Past the top nothing moves, and it would only hang.
+    if (this.next && this.air.x > 0.99) { const f = this.next; this.next = null; this.air.set(1); f() }
     // Once a page is open there's nobody left in the air to come back to.
     if (this.air.x > 0 && this.z.x > 0.97 && !this.next && this.z.to >= 1 && this.z.to < PHOTO) { this.air.set(0); this.onAir(false, false) }
 
@@ -1238,7 +1242,7 @@ export class Space {
     const more = this.near - this.deep
     this.deep = Math.abs(more) < 0.002 ? this.near : this.deep + more * (1 - Math.exp(-dt * 12))
     if (this.deep !== this.near) this.fading = true
-    gpu.begin((this.ground = this.shade()))
+    this.ground = this.shade()
     const home = z < 1
     this.look(dt, home)
 
@@ -1254,8 +1258,13 @@ export class Space {
       if (this.books[k]) this.books[k].rise = this.rise[k]
       if (this.rise[k] !== goal) { this.rise[k] = this.reduced ? goal : lerp(this.rise[k], goal, 1 - Math.exp(-dt * 16)); if (Math.abs(goal - this.rise[k]) < 0.004) this.rise[k] = goal; this.fading = true }
     }
-    if (home) { this.flock.step(this, dt); this.drawBooks() }
-    else this.shelf.wall(this.ground, 1 - this.dim.x, W / H)
+    // Books are drawn first, on their own, so the screen itself is only ever gone over once.
+    const floor = (this.floorY = this.midY + this.offY.x * (1 - clamp(z, 0, 1)) + (this.layouts[0].floor ?? 0) * (1 + clamp(z, 0, 1) * 2))
+    if (this.shelf.prepare(this.books, [W, H], this.eye, floor, smooth(0.25, 0.7, this.air.x))) this.fading = true
+    gpu.begin(this.ground)
+    this.shelf.wall(this.ground, 1 - this.dim.x, W / H)
+    this.shelf.draw()
+    if (home) { this.settledOnce = true; this.flock.step(this, dt) }
     let hover = -1, hoverD = Infinity
     const { extra, seen } = this.flock
     const pts = this.vis
@@ -1329,10 +1338,13 @@ export class Space {
         if (j !== undefined && !large.includes(j)) large.push(j)
       }
     }
+    mid.unshift(...this.flock.handful)
     if (this.glass.marbles.length) mid.unshift(...this.glass.marbles.map((m) => m.item))
+    tex.can.fresh()
     let loading = tex.mid.want(mid, now)
     loading = tex.large.want(large, now) || loading
     loading = tex.flip.want(flip, now) || loading
+    loading = gpu.fill() || loading
 
     const open = z > PHOTO - 0.5 && this.order.length ? this.centerItem() : -1
     const nowOpen = z > PHOTO - 0.03 && this.z.to >= PHOTO ? open : -1
@@ -1365,8 +1377,8 @@ export class Space {
         for (const v of set) {
           // A moment with more in it lies on a small stack.
           const i = pts[v * 6], n = pile > 0.01 && this.layouts[1].alpha[i] > 0.5 ? this.groups[this.groupOf[i]]?.items.length ?? 0 : 0
-          if (n > 6) this.mat(v * 6, held * pile, 9, 0.95)
-          if (n > 2) this.mat(v * 6, held * pile, 4.5, 0.975, n > 6)
+          if (n > 6) this.mat(v * 6, held * pile, 5.5, 0.955)
+          if (n > 2) this.mat(v * 6, held * pile, 2.6, 0.978, n > 6)
           this.mat(v * 6, held, 0, 1, n > 2)
         }
         gpu.mats(m, gpu.count)
@@ -1377,8 +1389,10 @@ export class Space {
     }
     if (open >= 0) this.drawOpen(open, now, pts, vn)
     if (home) this.glass.reflect(W, H, this.floorY, (W < 981 ? 0.24 : 0.42) * (1 - smooth(0, 0.4, z)) * (1 - smooth(0.1, 0.6, this.air.x)))
-    if (this.glass.frame({ W, H, dt, now, dark: this.dim.x, busy: this.air.x, chrome: this.chrome.to, still: this.reduced, pointer: this.pointer })) this.fading = true
+    if (this.glass.frame({ W, H, z, dt, now, dark: this.dim.x, busy: this.air.x, chrome: this.chrome.to, still: this.reduced, pointer: this.pointer })) this.fading = true
 
+    // The open covers' stamps, one at a time, once everything's still and before anyone opens a book.
+    if (home && this.settledOnce && z < 0.001 && this.air.x < 0.001 && now - this.cutAt > 0.12) { this.cutAt = now; this.shelf.ahead(this.books); gpu.gl.activeTexture(gpu.gl.TEXTURE0) }
     if (loading || this.fading || flip.length) this.dirty = Math.max(this.dirty, 2)
     // Something didn't come. Ask again when it's time, even with nothing moving.
     if (!this.asking) { const due = Math.min(...[tex.mid, tex.large, tex.flip].map((p) => p.due || Infinity)); if (due < Infinity) this.asking = window.setTimeout(() => { this.asking = 0; this.wake() }, Math.max(250, due - performance.now())) }
@@ -1392,8 +1406,14 @@ export class Space {
     this.eye[1] += ((on ? (p.y - this.H / 2) * -0.06 * on : 0) - this.eye[1]) * e
     if (!home) this.eye[0] = this.eye[1] = 0
     this.gpu.eye = this.eye
-    if (!home) return
-    const v = this.lineView(), gone = smooth(0.25, 0.7, this.air.x) * (1 - smooth(0.2, 0.9, clamp(this.z.x, 0, 1))), which = this.bandOfItem[this.pin.i]
+    const v = this.lineView(), inside = this.layouts[1].boxes!
+    if (!home) {
+      // Once one picture is open its cover is out of the way.
+      const on = v.on * (1 - smooth(3.05, 3.7, this.z.x)) * (1 - this.dim.x)
+      this.books = on < 0.01 ? [] : v.boxes.map(({ a, b }, k) => { const top = v.y(a.lid, b.lid); return { box: a, inside: inside[k], u: 1, x: v.x(a.x, b.x), w: v.size(a.w, b.w), top, h: v.y(a.y, b.y) + v.size(a.h, b.h) - top, rise: 0, gone: 0, opening: false, on } })
+      return
+    }
+    const gone = smooth(0.25, 0.7, this.air.x) * (1 - smooth(0.2, 0.9, clamp(this.z.x, 0, 1))), which = this.bandOfItem[this.pin.i]
     if (this.stand.size !== v.boxes.length || v.boxes.some((b) => !this.stand.has(b.a.id))) for (const k of [...this.stand.keys()]) if (!v.boxes.some((b) => b.a.id === k)) this.stand.delete(k)
     this.books = v.boxes.map(({ a, b, rise }, k) => {
       const lid = v.y(a.lid, b.lid), h = v.y(a.y + a.h, b.y + b.h) - lid, x = v.x(a.x, b.x), w = v.size(a.w, b.w)
@@ -1403,22 +1423,13 @@ export class Space {
       at.x += (x - at.x) * e; at.w += (w - at.w) * e; at.h += (h - at.h) * e; at.top += (lid - at.top) * e; at.gone += -at.gone * e
       if (Math.abs(x - at.x) + at.gone > 0.02) this.fading = true
       const off = Math.max(gone, at.gone)
-      return { box: a, to: b, u: v.u, x: at.x, w: at.w, top: at.top + off * 90, h: at.h, rise, gone: off, opening: k === which && v.u > 0 }
+      return { box: a, inside: inside[k], u: v.u, x: at.x, w: at.w, top: at.top + off * 90, h: at.h, rise, gone: off, opening: k === which && v.u > 0, on: 1 - this.dim.x }
     })
   }
   private settledOnce = false
+  private cutAt = 0
   private asking = 0
   private floorY = 0
-  private drawBooks() {
-    this.settledOnce = true
-    const { layouts: l, gpu, W, H } = this, u = clamp(this.z.x, 0, 1)
-    const floor = (this.floorY = this.midY + this.offY.x * (1 - u) + (l[0].floor ?? 0) * (1 + u * 2))
-    this.shelf.begin()
-    this.shelf.wall(this.ground, 1 - this.dim.x, W / H)
-    this.shelf.draw(this.books, [W, H], this.eye, floor, smooth(0.25, 0.7, this.air.x))
-    this.shelf.end()
-    gpu.gl.activeTexture(gpu.gl.TEXTURE0)
-  }
   /** The color of the room. */
   ground: [number, number, number] = WALL
   /** How far one picture is off the wall and in front of you. */
@@ -1435,7 +1446,12 @@ export class Space {
     const x = v[p + 1] + off, y = v[p + 2] + off * 0.9, w = v[p + 3], h = v[p + 4]
     const g = Math.sqrt(w * h), n = this.near, thin = lerp(1, 0.5, n) * (this.W < 700 ? 1 - this.fill.x : 1), [l, t, r, b] = rim(it).map((q) => q * g * thin)
     gpu.mat(x + (r - l) / 2, y + (b - t) / 2, w + l + r, h + t + b, [x - (x + (r - l) / 2), y - (y + (b - t) / 2), off ? 0 : w, off ? 0 : h],
-      g, v[p + 5] * held * (1 - this.dim.x), dim, lies, n)
+      g, v[p + 5] * held * (1 - this.dim.x), dim, lies, n, off ? this.askew(i, off, g) : 0)
+  }
+  /** Nobody squares a stack up perfectly. The lower ones fan out while things are moving, and settle. */
+  private askew(i: number, off: number, g: number) {
+    const low = off > 4, way = rnd(i, low ? 61 : 62) > 0.5 ? 1 : -1, z = this.z.x, loose = this.reduced ? 0 : 1 - smooth(0, 1, clamp(1 - Math.abs(z - Math.round(z)) * 9, 0, 1))
+    return way * (low ? 1 : -1) * (low ? 5.2 : 3.4) / Math.max(120, g) * (0.7 + 0.6 * rnd(i, 63)) * (1 + 2.4 * loose)
   }
   /** The picture on the front of a book. */
   frontAt(band: number): number | undefined { const b = this.bandStart[band]; return b && this.coverOf(b) }
@@ -1531,11 +1547,11 @@ export class Space {
         const mine = this.full
         mine.job = gpu.tex.dec.get({ url: mediaUrl(it, 'l'), w: 0, h: 0, mips: 1, rot: it.rot ?? 0, fit: 'none' }, (b) => {
           mine.job = 0
-          if (b && this.full === mine) {
-            mine.now = gpu.picture(b[0])
+          if (b && this.full === mine) gpu.picture(b[0], (s) => {
+            if (this.full !== mine) return gpu.drop(s)
+            mine.now = s
             mine.since = performance.now() / 1000
-          }
-          b?.forEach((x) => x.close())
+          })
           // Until the full one comes, the smaller one stays up.
           if (!b && this.full === mine) setTimeout(() => { if (this.full === mine) { this.full = { ...mine, i: -1 }; this.wake() } }, 4000)
           this.wake()
@@ -1568,6 +1584,8 @@ export class Space {
     el.src = `${videoUrl(it)}#t=${from}`
     this.video = el
     this.videoFor = i
+    // Nothing left over from the film before. Asked for a frame that hasn't come yet, Safari stops the whole page for up to a second.
+    this.videoFresh = false
     const tick = () => {
       if (this.video !== el) return
       this.videoFresh = true
@@ -1614,8 +1632,14 @@ export class Space {
     full.asked = true
     gpu.tex.dec.get({ url: mediaUrl(it, 'm', false), w: 0, h: 0, mips: 1, rot: it.rot ?? 0, fit: 'none' }, (b) => {
       // It fades in from wherever the hand already is.
-      if (b && this.full === full) { full.before = gpu.picture(b[0]); const to = this.bare.to; this.bare.set(0); this.bare.to = to } else full.asked = false
-      b?.forEach((x) => x.close())
+      if (b && this.full === full) gpu.picture(b[0], (s) => {
+        if (this.full !== full) return gpu.drop(s)
+        full.before = s
+        const to = this.bare.to
+        this.bare.set(0)
+        this.bare.to = to
+      })
+      else full.asked = false
       this.wake()
     })
   }
