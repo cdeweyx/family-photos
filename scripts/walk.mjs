@@ -77,7 +77,7 @@ check('everything can come back', await reach(/^Show everything again$/)); await
 check('and does', await s(() => !document.querySelector('.find.set')) && (await s(() => window.space.order.length)) > lit)
 // By what a picture shows, not by its words. The numbers it needs may not be there in a scratch library.
 if (await s(() => fetch('/lib/search/search.json').then((r) => r.ok))) {
-  await key('/', 1, 2600); await p.keyboard.type('children playing outside', { delay: 20 }); await wait(1500)
+  await key('/', 1, 2600); await p.keyboard.type('meadow', { delay: 20 }); await wait(1500)
   check('pictures are found by what they show', await s(() => parseInt(document.querySelector('.also .bring')?.textContent?.replace(/\D/g, '') || '0', 10)) > 0)
   await key('Escape', 2, 1500)
 }

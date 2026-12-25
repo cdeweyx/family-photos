@@ -99,6 +99,13 @@ export function restAt({ rect, alpha }: Layout, moment: number[], i: number, W: 
   const most = x1 - x0 <= W - 96 ? Infinity : Math.max(0, Math.min(W * 0.2, W / 2 - rect[i * 4 + 2] / 2 - 48))
   return W / 2 + Math.max(-most, Math.min(most, off))
 }
+/** The pictures that are out, in the order you'd read them: down one column, then the next. The cover comes first, whenever it was taken. */
+export function asRead({ rect, alpha }: Pick<Layout, 'rect' | 'alpha'>, list: number[]): number[] {
+  const left = (i: number) => rect[i * 4] - rect[i * 4 + 2] / 2, all = list.filter((i) => alpha[i] > 0.5).sort((a, b) => left(a) - left(b)), out: number[] = []
+  // Borders are thicker on a larger print, so the edges of one column are only nearly in line.
+  for (let n = 0; n < all.length;) { const from = left(all[n]), col = []; while (n < all.length && left(all[n]) - from < 40) col.push(all[n++]); out.push(...col.sort((a, b) => rect[a * 4 + 1] - rect[b * 4 + 1])) }
+  return out
+}
 const yearOfBand = (band: string) => band.split('|').pop()!
 export function bandsOf(groups: Group[]) {
   const out: { band: string; groups: Group[]; items: number[]; gap?: Group['gap'] }[] = []
