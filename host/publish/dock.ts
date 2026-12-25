@@ -23,7 +23,7 @@ export default { async fetch(req, env) {
 
 export interface Dock extends Files { close(): void }
 export async function dock(o: { root: string; account: string; bucket: string; fileKey: string }): Promise<Dock> {
-  const dir = mkdtempSync(join(tmpdir(), 'dock-')), word = randomBytes(32).toString('hex'), name = `${o.bucket}-dock`, config = join(dir, 'wrangler.json')
+  const dir = mkdtempSync(join(tmpdir(), 'dock-')), word = randomBytes(32).toString('hex'), name = `${o.bucket}-dock-${randomBytes(3).toString('hex')}`, config = join(dir, 'wrangler.json')
   const run = (args: string[], input = '') => spawnSync(join(o.root, 'node_modules/.bin/wrangler'), [...args, '--config', config], { cwd: dir, input, encoding: 'utf8', env: { ...process.env, WRANGLER_HIDE_BANNER: 'true', CI: '1' } })
   writeFileSync(join(dir, 'dock.js'), CODE)
   // It stops working by itself after twelve hours, even if this Mac dies before it can be taken down.
