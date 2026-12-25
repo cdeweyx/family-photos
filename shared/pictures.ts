@@ -30,9 +30,9 @@ export class Pictures {
     const typical = p.usual.reduce((a, b) => a + b, 0) / p.usual.length
     p.usual.forEach((u, k) => { if (item[k] >= 0) this.usual[item[k]] = u - typical })
   }
-  /** A film is as like as its best moment. -1 for one it has never seen. `known` is each word's row in the model, 0 for a new one. */
-  look(words: string[], known: number[]): Seen | null {
-    const t = this.small.place(words, known)
+  /** A film is as like as its best moment. -1 for one it has never seen. `ids` are the rows of the words' pieces. */
+  look(ids: number[]): Seen | null {
+    const t = this.small.place(ids)
     if (!t) return null
     const like = new Float32Array(this.n).fill(-1), at = new Float32Array(this.n).fill(NaN), { v, row, space, scale } = this
     for (let r = 0, o = 0; r < row.length; r++, o += space) {

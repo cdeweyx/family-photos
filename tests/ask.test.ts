@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { search, type Eyes } from '../shared/finder.ts'
 import { answer, apart, understand, worldOf, type Look } from '../shared/ask.ts'
-import { letters, split } from '../shared/small.ts'
+import { pieces, split } from '../shared/small.ts'
 import type { Catalog, Item } from '../web/src/core/types.ts'
 import { spanOf } from '../shared/apply.ts'
 
@@ -109,6 +109,9 @@ describe('in the page', () => {
 describe('the small text model', () => {
   it('splits words the way it was taught', () => {
     expect(split("Dad's birthday-cake!")).toEqual(['dad', 'birthday', 'cake'])
-    expect(letters('birthday', 20000).slice(0, 6)).toEqual([437, 496, 2338, 3106, 4532, 4873])
+    // A word it doesn't know, in the pieces it does. One that carries on a word has a 0 in front.
+    const rows = new Map(['bird', '0house', '0s', 'a'].map((t, i) => [t, i + 1]))
+    expect(pieces(['birdhouses', 'a', '?'], rows, 24)).toEqual([1, 2, 3, 4])
+    expect(pieces(['a', 'a', 'a', 'a'], rows, 4)).toEqual([4, 4])
   })
 })

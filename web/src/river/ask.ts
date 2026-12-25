@@ -2,7 +2,7 @@
 import type { Catalog } from '../core/types.ts'
 import { worldOf, type World } from '../../../shared/ask.ts'
 import { search, type Eyes, type Seen } from '../../../shared/finder.ts'
-import { split } from '../../../shared/small.ts'
+import { pieces, split } from '../../../shared/small.ts'
 import { find, type Index } from './find.ts'
 import { showable } from './groups.ts'
 import { live } from './store.ts'
@@ -19,13 +19,14 @@ export function byWords(cat: Catalog, ix: Index, q: string): Set<number> {
 /** Reads the files into a worker. Null if they're missing or broken, and it's words from then on. */
 const open = (ids: string[]) => new Promise<Eyes | null>((done) => {
   const w = new Worker(new URL('./find.worker.ts', import.meta.url), { type: 'module' }), waiting = new Map<number, (s: Seen | null) => void>()
-  let rows: Map<string, number>, n = 0
+  let rows: Map<string, number>, long = 0, n = 0
   w.onerror = () => { done(null); for (const f of waiting.values()) f(null); waiting.clear() }
-  w.onmessage = ({ data }: MessageEvent<{ words: string | null } | { n: number; seen: Seen | null }>) => {
+  w.onmessage = ({ data }: MessageEvent<{ words: string | null; long: number } | { n: number; seen: Seen | null }>) => {
     if ('n' in data) { waiting.get(data.n)?.(data.seen); waiting.delete(data.n); return }
     if (data.words === null) return done(null)
+    long = data.long
     rows = new Map(data.words.split('\n').map((t, i) => [t, i + 1]))
-    done({ knows: (t) => rows.has(t), look: (text) => new Promise((f) => { const words = split(text); waiting.set(++n, f); w.postMessage({ n, words, known: words.map((t) => rows.get(t) ?? 0) }) }) })
+    done({ knows: (t) => rows.has(t), look: (text) => new Promise((f) => { waiting.set(++n, f); w.postMessage({ n, look: pieces(split(text), rows, long) }) }) })
   }
   w.postMessage({ ids })
 })
