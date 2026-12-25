@@ -28,6 +28,7 @@ A Cloudflare Worker answers every request. It checks the sign-in first, and only
 
 - **Stays home:** folder and file names, reasons for dates, birth dates, guesses about people, anyone without a name, the place written on a moment (only the names of the Places books go), the edits, whole tapes, and anything a camera wrote into a picture.
 - **Birthdays keep only their year.** Titles lose the number, and sentences or spoken lines that tell an age are left out. A picture or film whose words told an age keeps only its year too.
+- **Addresses and numbers stay home.** A title, sentence or spoken line with a street address, phone number, email address, or anything like a card, account or social security number is left out.
 - **Sizes are the ones online.** The list says how big the file here is, not the original, so zooming stops where the picture runs out.
 - **Films** are cut to one file a scene, so the parts of a tape that aren't shown aren't there to find.
 - **It stops** if an edit can't be read, a shown film runs into a hidden one, or a last look (`audit`) finds something that shouldn't be there.

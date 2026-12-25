@@ -10,7 +10,7 @@ import { bare, parts } from '../host/publish/jpeg.ts'
 import { madeUp } from '../host/publish/madeup.ts'
 import { make, type Places, type Site } from '../host/publish/make.ts'
 import { Store } from '../host/publish/store.ts'
-import { audit, readEdits, tellsAge, trim } from '../host/publish/trim.ts'
+import { audit, reaches, readEdits, tellsAge, trim } from '../host/publish/trim.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'made-up-')), dist = join(root, 'dist')
 let p: Places, site: Site, cat: Catalog, before = '', secret = ''
@@ -119,6 +119,16 @@ describe('what goes up', () => {
   it('knows the many ways to say an age', () => {
     for (const s of ['a 53-day-old', 'He is 53 days old.', "I'm three", 'I am almost four!', 'She is four.', "He's two now", 'two and a half years old', 'at age 7', 'turning six', 'Born in May']) expect(tellsAge(s), s).toBe(true)
     for (const s of ["I'm one of them", 'Two dogs on a lawn', 'The old barn', "He's one of the best", 'Three days at the lake', "I'm ten feet up", 'She is up on the hill']) expect(tellsAge(s), s).toBe(false)
+  })
+  it('knows an address, a phone number, an email address and a number off a card', () => {
+    for (const s of ['12 Elm Street', 'We are at 1408 North Maple Dr.', 'Fourteen Maple Drive', 'We live at 12 now', 'PO Box 9', 'Call 555-0142', '(212) 555-0142', '212 555 0142', 'five five five, oh one four two', '078-05-1120', '4111 1111 1111 1111', 'otis@example.com', 'otis at example dot com', 'The account number is 88']) expect(reaches(s), s).toBe(true)
+    for (const s of ['Two people by the road', 'One, two, three, four', 'It cost $1,234,567.00', 'The summer of 1986', '1986-1987', 'Going to get your phone number', 'Drive down the street', '10, 20, 30', 'Three Otters Playing']) expect(reaches(s), s).toBe(false)
+    const raw = JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog, film = raw.items.find((i) => i.k === 's')!, at = film.a!
+    raw.items[0].cap = 'A porch. The house at 12 Elm Street. Green hills.'
+    const t = trim(raw, [{ type: 'hide', item: secret, hidden: true }], (id) => (id === film.id ? [[at, at + 1, 'Hello.'], [at + 1, at + 2, 'Call five five five'], [at + 2, at + 3, 'oh one four two.'], [at + 3, at + 4, 'Goodbye.']] : []))
+    expect(t.cat.items.find((i) => i.id === raw.items[0].id)!.cap).toBe('A porch. Green hills.')
+    expect(t.lines.get(film.id)!.map((l) => l[2])).toEqual(['Hello.', 'Goodbye.'])
+    expect(audit(JSON.stringify({ items: [{ cap: 'Call 555-0142' }] }), raw, [])).toHaveLength(1)
   })
   it('names files so the program can find each one, and changes the name when the file changes', () => {
     expect(new Set(site.files.map((f) => f.what)).size).toBe(site.files.length)

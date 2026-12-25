@@ -14,6 +14,19 @@ const FEW = '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven
 /** The page's own rule, and the ways of saying it that only matter in a file someone could read through: "53 days old", "I'm three". */
 const MORE = new RegExp(`\\b${FEW}(?:[ -]and[ -]a[ -]half)?[ -]?(?:years?|yrs?|months?|weeks?|days?)[ -]?olds?\\b|\\bi(?:['’]?m| am) (?:only |almost |now )?${FEW}\\b(?! (?:of|or|and|hundred|thousand|minutes?|hours?|miles?|feet))|\\b(?:he|she)(?:['’]s| is) ${FEW}(?: now| today)?[.!?]?$|sweet sixteen|\\bage (?:of )?\\d`, 'i')
 export const tellsAge = (words: string) => tells(words) || MORE.test(words)
+const DIGIT = '(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|double)', TENS = '(?:Ten|Eleven|Twelve|[A-Z][a-z]+teen|Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety|One|Two|Three|Four|Five|Six|Seven|Eight|Nine)'
+const NUMBERS = [
+  // A street address: "12 Elm Street", "Fourteen North Maple Drive", "we live at 12".
+  new RegExp(`\\b(?:\\d{1,5}|${TENS}(?:[ -][A-Za-z]+)?),? (?:(?:North|South|East|West|[NSEW]\\.?) )?(?:[A-Z][\\w'’.]+ ){1,3}(?:[Ss]t(?:reet)?|[Aa]ve(?:nue)?|[Rr](?:oa)?d|[Dd]r(?:ive)?|[Ll](?:ane|n)|[Cc](?:our)?t|[Bb](?:oulevard|lvd)|[Ww]ay|[Cc]ircle|[Pp]lace|[Tt]errace|[Pp]arkway|[Pp]ike)\\b`),
+  new RegExp(`\\b(?:address is|lives? (?:at|on)) (?:number )?(?:\\d|${TENS}\\b)|\\bp\\.? ?o\\.? box\\b|\\b(?:apartment|apt\\.?|suite|unit) (?:number )?#?\\d|\\b[A-Z]{2},? \\d{5}\\b`, 'i'),
+  // Phone, card, account and social security numbers, in figures or said one digit at a time.
+  /(?:\(\d{3}\)|\b\d{3})[-. ]*\d{3}[-. ]+\d{4}\b|\b\d{3}[-. ]\d{4}\b|\b\d{2,4}-\d{2}-\d{2,4}\b|(?<![$\d,.])(?!(?:19|20)\d\d[ -](?:19|20)\d\d(?!\d))\d(?:[ -]?\d){5,}/,
+  new RegExp(`(?:\\b(?:${DIGIT}|\\d)\\b[ ,.-]*){7,}`, 'i'),
+  /[\w.+-]+@[\w-]+\.\w+|\bat \w+ dot (?:com|net|org|edu)\b/i,
+  /\b(?:social security|(?:account|card|pin|routing|policy|phone|telephone) number|password|passcode|(?:alarm|security) code)\b.{0,40}\d/i,
+]
+/** An address, a phone number, an email address, or a number from a card or an account. Someone may have read one out on a tape. */
+export const reaches = (words: string) => NUMBERS.some((r) => r.test(words))
 const PARTY = /\b(birthday|bday|cake|candles)\b/i, SUNG = /\b(birthday|bday|candles)\b/i
 /** Words that put a picture on or near someone's birthday without saying so. Everything taken around then loses its day too. */
 const TURNED = new RegExp(`\\bturn(?:s|ed|ing)? ${FEW}\\b|\\b(?:new|just|was|were) ?-?born\\b|\\b(?:hours?|days?)[ -]old\\b`, 'i')
@@ -40,13 +53,14 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
   for (const e of edits) if (e.type === 'hide' && e.hidden && !byId.has(e.item)) throw new Error("A hidden picture isn't in the catalog any more. Look at it before publishing.")
 
   // ---- Words. Nobody's age, and nobody's date of birth.
-  const title = (s?: string) => { const t = ageless(s ?? '').replace(/\s+/g, ' ').trim(); if (tellsAge(t)) { tally('titles that told an age'); return undefined } return t || undefined }
-  const prose = (s?: string) => s?.split(/(?<=[.!?])(\s+)/).reduce<string[]>((out, bit, i, all) => { if (i % 2) return out; if (tellsAge(bit) || unfit(bit)) tally('sentences left out'); else out.push(bit, all[i + 1] ?? ''); return out }, []).join('').trim() || undefined
+  const title = (s?: string) => { const t = ageless(s ?? '').replace(/\s+/g, ' ').trim(); if (tellsAge(t)) { tally('titles that told an age'); return undefined } if (reaches(t)) { tally('titles with an address or a number'); return undefined } return t || undefined }
+  const prose = (s?: string) => s?.split(/(?<=[.!?])(\s+)/).reduce<string[]>((out, bit, i, all) => { if (i % 2) return out; if (tellsAge(bit) || unfit(bit)) tally('sentences left out'); else if (reaches(bit)) tally('sentences with an address or a number'); else out.push(bit, all[i + 1] ?? ''); return out }, []).join('').trim() || undefined
   const clean = (list: Line[]) => {
     const bad = list.map((l) => tellsAge(l[2]) || unfit(l[2]))
     // "He's three" and "years old" can be two lines.
     for (let i = 1; i < list.length; i++) if (!bad[i] && !bad[i - 1] && tellsAge(`${list[i - 1][2]} ${list[i][2]}`)) bad[i] = bad[i - 1] = true
     bad.forEach((b) => b && tally('spoken lines left out'))
+    list.forEach((l, i) => { if (!bad[i] && (reaches(l[2]) || (i && !bad[i - 1] && reaches(`${list[i - 1][2]} ${l[2]}`)))) { for (const n of reaches(l[2]) ? [i] : [i - 1, i]) { bad[n] = true; tally('spoken lines with an address or a number') } } })
     return list.filter((_, i) => !bad[i])
   }
 
@@ -69,7 +83,7 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
       out.name = title(it.name)
       out.cap = prose(it.cap)
       out.story = prose(it.story)
-      out.tags = it.tags?.filter((t) => !tellsAge(t))
+      out.tags = it.tags?.filter((t) => !tellsAge(t) && !reaches(t))
       out.notes = it.notes?.map(prose).filter((n): n is string => !!n)
       if (it.d.length > 4 && (partyMoment.has(m.id) || days.has(day(it.d)) || births.has(day(it.d).slice(5)) || dates(it) || (it.k === 's' && spoken(it.id).some((l) => tellsAge(l[2]))))) { out.d = yearOnly(it.d); [out.t, out.t2] = spanOf(out.d); touched = true; tally('dates cut to the year, for birthdays and ages') }
       if (it.k === 's') {
@@ -120,6 +134,7 @@ export function audit(made: string, raw: Catalog, hidden: string[]): string[] {
   const walk = (v: unknown, k = ''): void => {
     if (typeof v === 'string') {
       if (k !== 'id' && tellsAge(k === 'key' ? v.replace(/[-_]/g, ' ') : v)) wrong.add(`something in "${k}" tells an age`)
+      if (['name', 'cap', 'story', 'tags', 'notes', 'said', 'title', 'label'].includes(k) && reaches(v)) wrong.add(`an address or a number is in "${k}"`)
       if (/\.(jpe?g|mp4|mov|png)\b|\/Users\//i.test(v)) wrong.add(`a file's name is in "${k}"`)
       if (k === 'src' && v) wrong.add("where a picture is kept is in it")
     } else if (Array.isArray(v)) v.forEach((x) => walk(x, k))
