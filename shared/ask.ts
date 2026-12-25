@@ -263,7 +263,7 @@ export async function answer(w: World, typed: string, look: Look | null, real?: 
   const last = rest.length - 1, t = rest[last], none = !w.known.has(stem(t)), rare = t.length > 3 && (w.known.get(stem(t)) ?? 0) < 5, unfinished = none && !real?.(t), called = new Set([...ix.names].map(stem)), start = (v: string) => t.length > 1 && v.startsWith(t) && ((none && unfinished) || (rare && called.has(v)))
   const party = rest.some((t) => stem(t) === 'birthday') ? w.lanes.get('birthday') : undefined
   const has = (map: Map<string, Set_>) => rest.map((t, n) => { const s = new Set(get(map, t)); if (n === last && none) for (const [v, of] of map) if (start(v)) of.forEach((i) => s.add(i)); return s })
-  const own = has(ix.text), title = has(ix.title), near = has(ix.near), lanes = rest.map((t) => w.lanes.get(stem(t))), begun = own[last].size > get(ix.text, t).size
+  const own = has(ix.text), title = has(ix.title), near = has(ix.near), lanes = rest.map((t) => w.lanes.get(stem(t))), begun = unfinished && own[last].size > get(ix.text, t).size
   const every = (i: number, ...of: (Set_ | undefined)[][]) => rest.every((_, n) => of.some((s) => s[n]?.has(i)))
   const about = lanes.every((l) => l), spoken = rest.length > 1 ? together(w, rest) : new Set<number>()
   let like = m.own || begun ? null : (await look?.(what)) ?? null

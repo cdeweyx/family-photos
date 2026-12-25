@@ -222,6 +222,10 @@ describe('the awkward ones', () => {
     const two = small([...c.items, item('o', '2001', { name: 'Harper and Lunch with Harper', ns: 'looking' })])
     expect(await over(two, { h: 0.2, l: 0.19 })('harp')).toEqual(['h', 'l', 'n', 'o'])
     // A plain match shows, whoever's name it starts.
+    const barn = small([item('n', '2001', { name: 'Lunch with Barnes', ns: 'looking' }), item('a', '2001'), item('b', '2001')])
+    expect(await over(barn, { a: 0.2, b: 0.19 })('barn')).toEqual(['a', 'b', 'n'])
+    expect(await over(barn, { a: 0.05, b: 0.04 })('barn')).toEqual(['n'])
+    expect(await over(barn, { a: 0.2, b: 0.19 }, () => false)('bar')).toEqual(['n'])
     expect(await over(c, { h: 0.03, l: 0.2 })('harp')).toEqual(['l', 'n'])
     expect(await over(c, { h: 0.03, l: 0.1 })('harp')).toEqual(['n'])
     expect(await over(small([item('w', '2001', { name: 'Supper with Whiskers', ns: 'looking' }), item('x', '2001', { cap: 'A whisk in a bowl' })]), null)('whisk')).toEqual(['x', 'w'])
