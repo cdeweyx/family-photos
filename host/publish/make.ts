@@ -161,8 +161,8 @@ async function calm(out: string, say: (s: string) => void) {
     if (bavail * bsize < 25e9) throw new Error('Less than 25 GB is free on this Mac, so it stopped. Run it again when there is room, and it carries on.')
     const paused = existsSync(join(out, 'pause')), short = Number(execFileSync('sysctl', ['-n', 'kern.memorystatus_vm_pressure_level'], { encoding: 'utf8' })) > 1, busy = loadavg()[0] / cpus().length > 1.5
     if (paused) since = Date.now()
-    // When one turn ends, the next in line has a minute to take theirs.
-    const next = Date.now() - since < 60_000
+    // When one turn ends, the next in line has a moment to take theirs. Most films take seconds, so not a long one.
+    const next = Date.now() - since < 15_000
     if (!next && !short && !busy) {
       rmSync(resting, { force: true })
       // Someone may have taken the turn in that very moment, and they'd be waiting to see "resting".
