@@ -51,6 +51,13 @@ for step in photos video.all vision embed tags similar restore faces people capt
 done
 ```
 
+Search needs two more, and again when pictures are added. From nothing it also needs its small text model (`pipeline/SEARCH.md`):
+
+```sh
+uv run python -m fp.video.vectors          # what's in the films
+uv run python -m fp.small pack             # what the site loads
+```
+
 What was chosen or written by hand (names, dates, titles, covers) isn't remade. `docs/library.md` marks which files those are.
 
 ## Putting it online
