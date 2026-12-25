@@ -5,7 +5,7 @@ import type { Catalog, Item } from '../core/types.ts'
 import { mediaUrl, videoUrl } from '../core/catalog.ts'
 import { Spring, Zoom, clamp, lerp, rubber, smooth } from '../core/spring.ts'
 import { Gpu, type Solo } from './gpu.ts'
-import { frontOf, layAll, ledgeEdge, rim, thread, type Box, type Group, type Layout } from './layout.ts'
+import { frontOf, layAll, ledgeEdge, restAt, rim, thread, type Box, type Group, type Layout } from './layout.ts'
 import { Glass } from './glass.ts'
 import { ROOM as TONE, rgb } from '../core/look.ts'
 import { Books, type Standing } from './books.ts'
@@ -1026,17 +1026,7 @@ export class Space {
     this.wake()
   }
   /** Where a picture comes to rest. On its own it takes the middle. Among others, the whole moment does, if it fits. */
-  private standAt(i: number, z: number): number {
-    const { W } = this
-    if (z >= PHOTO || z < 1) return W / 2
-    const { rect, alpha } = this.layouts[Math.round(z)]
-    let x0 = Infinity, x1 = -Infinity
-    for (const j of this.groups[this.groupOf[i]].items) if (alpha[j] > 0) { x0 = Math.min(x0, rect[j * 4] - rect[j * 4 + 2] / 2); x1 = Math.max(x1, rect[j * 4] + rect[j * 4 + 2] / 2) }
-    const off = rect[i * 4] - (x0 + x1) / 2
-    // Too wide to fit: lean toward the rest of it, with this picture still well inside.
-    const most = x1 - x0 <= W - 96 ? Infinity : Math.max(0, Math.min(W * 0.2, W / 2 - rect[i * 4 + 2] / 2 - 48))
-    return W / 2 + clamp(off, -most, most)
-  }
+  private standAt(i: number, z: number): number { return z >= PHOTO || z < 1 ? this.W / 2 : restAt(this.layouts[Math.round(z)], this.groups[this.groupOf[i]].items, i, this.W) }
   /** How close going back would leave you: where you came from, or the album a picture's in. */
   backTo(): number {
     if (this.z.to > PHOTO + 0.02) return PHOTO
