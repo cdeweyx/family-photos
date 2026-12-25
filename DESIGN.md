@@ -111,7 +111,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
   - *When it doesn't,* it says "Didn't save" in the same place, then "Try again". No box comes up.
   - *The file* is the largest this copy of the site has, as it's shown, with nothing in it but the picture. It's named for what the site already says: the year ("About 1969" when it's a guess) and the title, or only the year for a birthday.
 - **A film begins at its still,** so the picture you touched simply starts to move. When only 8 seconds or less are left there, or a search opened it at certain words, it begins at another shot. Then the picture goes dark first and the film comes up out of it, over 0.6 s. Two shots are never mixed. Play does the same.
-- **Back is one step out,** the same for Escape, the browser's Back button and the glass: a picture goes back to its album, an album to the ledge, and only then does Back leave the site.
+- **Back is one step out,** the same for Escape, the browser's Back button and the glass: a picture goes back to its album, an album to the ledge, and only then does Back leave the site. **Opening the page again** finds the same books, the same album and the same picture. That's kept in the browser's own history for that tab, so a new visit always starts from the ledge.
 - **The way back** is one piece of glass beside the name (at the top right on a phone), and says where it goes: "All Years", "Back to Christmas". On a phone it's just the album's name.
 
 ## Motion
@@ -121,7 +121,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **They leave in a stream, not all at once** (`turnOf`), and take a second or two each way. The first two times it's a show, and after that it's quicker.
 - **The hand moves air.** Prints near the pointer open out and face you, and a quick move carries them a little.
 - **One swipe turns one picture,** however hard it was.
-- **Opening a picture:** a spring of 0.46 to 1.1 s, depending on how much bigger it gets. Escape goes back to the same place.
+- **Opening a picture:** a spring of 0.46 to 1.1 s, depending on how much bigger it gets. Escape goes back to the same place. The words under a picture open it too.
 - **Play is an album, played** (`web/src/river/reel.ts`). The one in the middle comes off the ledge, the lights go down behind it, it opens, and its first picture comes up off the page to fill the screen. It goes through that album in order, photos and films together, then shuts, and the next one slides in and opens. What's in it is 4 to 20 pictures: the ones chosen by eye, or the best of what's there (`stops.ts`). A picture marked weak never stops here.
   - *Two moves, two kinds of control.* An arrow at either side is one picture. The small ledge along the bottom is every album, with its name under it, and the one that's playing stands taller with a line that fills. Never put an arrow on a year or a year on an arrow. While an album is in the middle, the arrows go: there's no picture for them to mean.
   - *Nothing covers the picture.* When the controls come, it steps back to make room for them. They come when the mouse moves or on a tap, leave after 2.6 s, and stay while it's paused.
@@ -139,6 +139,13 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - Nothing starts or stops with a click. Sound comes up over 0.6 s, leaves over 0.25 s, and dips for a jump.
 - A tape with sound on one side plays in both ears.
 
+## By keyboard, and by ear
+
+- **A navy ring is around what Enter opens:** a book on the ledge, a picture in an album. The arrows go one at a time, down each column and then the next. It's there once the keys are in use, and gone as soon as a hand moves.
+- **It's said out loud too:** what the ring is on, the picture that's open, and the one Play has got to. A picture is its title, its date and which one of its album it is, so two in a row never sound the same.
+- **The whole screen:** a picture keeps its arrows, and a film what works it, while a hand's moving. Twice on a film gives it the whole screen and it plays on.
+- **A silent film never has a sound button.**
+
 ## Checking it
 
-`scripts/motion.mjs` replays a hand and logs every frame. `scripts/perf.mjs` holds loading, late frames, memory and rest to limits, on a laptop or a phone. `scripts/sound.mjs` records what's really played. `scripts/walk.mjs` goes through everything by keyboard. `scripts/first.mjs` opens the page with every picture held back, and clears a search three ways, in Chromium or Safari's engine. `scripts/play.mjs` does everything Play does, by mouse, trackpad, finger and keys. `scripts/blocked.mjs` checks films when the browser won't allow sound before a click. `scripts/webkit.mjs` runs the main paths in Safari's engine. `scripts/save.mjs` saves photos from either copy of the site and reads what's in the files.
+`scripts/motion.mjs` replays a hand and logs every frame. `scripts/perf.mjs` holds loading, late frames, memory and rest to limits, on a laptop or a phone. `scripts/sound.mjs` records what's really played. `scripts/walk.mjs` goes through everything by keyboard. `scripts/first.mjs` opens the page with every picture held back, and clears a search three ways, in Chromium or Safari's engine. `scripts/again.mjs` covers a reload, names in Play, silent films, the whole screen, the ring and the words under a picture, all at once or a part at a time. `scripts/play.mjs` does everything Play does, by mouse, trackpad, finger and keys. `scripts/blocked.mjs` checks films when the browser won't allow sound before a click. `scripts/webkit.mjs` runs the main paths in Safari's engine. `scripts/save.mjs` saves photos from either copy of the site and reads what's in the files.

@@ -147,8 +147,8 @@ export class Flock {
     this.leave += ((this.hole ? 1 : 0) - this.leave) * (s.reduced ? 1 : give)
     const leave = this.leave * loose
     // The room for the ones that match: a ring around whatever's written in the middle. With too many to fit, they stay in the wheel and light up there.
-    const many = this.seats, ox = W * (W < 700 ? 0.46 : 0.4), oy = H * (W < 700 ? 0.3 : 0.34), ix = Math.min(ox * 0.7, R[2] + 24), iy = Math.min(oy * 0.7, R[3] + 18)
-    const side = clamp(Math.sqrt((Math.PI * (ox * oy - ix * iy)) / Math.max(1, many)) * 0.74, 22, H * 0.2), fits = 1 - smooth(220, 420, many), hollow = (ix / ox + iy / oy) / 2
+    const many = this.seats, ox = W * (W < 700 ? 0.46 : 0.4), oy = s.R * (W < 700 ? 0.3 : 0.34), ix = Math.min(ox * 0.7, R[2] + 24), iy = Math.min(oy * 0.7, R[3] + 18)
+    const side = clamp(Math.sqrt((Math.PI * (ox * oy - ix * iy)) / Math.max(1, many)) * 0.74, 22, s.R * 0.2), fits = 1 - smooth(220, 420, many), hollow = (ix / ox + iy / oy) / 2
     if (many) this.side = this.side ? lerp(this.side, side, give) : side
     if (!up0) { this.glow.fill(0); this.gone.fill(0); this.side = 0 }
     this.n = 0

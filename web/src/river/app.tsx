@@ -11,13 +11,13 @@ import { Name } from './mark.tsx'
 import { Strip, type StripHandle } from './strip.tsx'
 import { wake } from './sound.ts'
 import { One, toggleMute, togglePlay } from './one.tsx'
-import { WAYS, books, current, everythingBack, widen } from './views.ts'
+import { WAYS, books, current, everythingBack, unshelve, widen } from './views.ts'
 import { Dock, choosing, seek, up, useGlass } from './dock.tsx'
 import { Show } from './show.tsx'
 import { end, leave, pause, play, show, step, turn } from './play.ts'
 import { listenIn } from './said.ts'
 import { asked as stillIn } from '../core/shut.ts'
-import { address, follow, listenBack } from './back.ts'
+import { address, follow, kept, listenBack } from './back.ts'
 import { base, by, cat as shown, center, chrome, full, HOSTED, level, live, muted, narrowed, open, playing, ready, tell, toast } from './store.ts'
 import { sink } from '../core/under.ts'
 import * as Icon from './icons.tsx'
@@ -30,6 +30,7 @@ export function App() {
   const strip = useRef<StripHandle | null>(null)
   const words = useRef<Labels | null>(null)
   const edges = useRef<HTMLDivElement>(null)
+  const ring = useRef<HTMLDivElement>(null)
   const cat = shown.value!
 
   useEffect(() => {
@@ -65,8 +66,8 @@ export function App() {
         // Not while it's telling you about a photo you're saving, or needs another tap.
         if (document.querySelector('.save.telling')) return void (idle = window.setTimeout(still, 1300))
         // Once your hands are still, there's only the picture.
-        if (open.value >= 0 && (innerWidth >= 700 || level.value > 4.2) && !show.value && !document.activeElement?.closest('.one, .top') && !(HOVERS && document.querySelector('.one :hover, .top > :hover'))) chrome.value = false
-      }, level.value > 4.2 ? 1300 : 5200)
+        if (open.value >= 0 && (innerWidth >= 700 || level.value > 4.2 || full.value) && !show.value && !document.querySelector('.one :focus-visible, .top :focus-visible') && !(HOVERS && document.querySelector('.one :hover, .top > :hover'))) chrome.value = false
+      }, level.value > 4.2 ? 1300 : full.value ? 2600 : 5200)
     }
     space.onAir = (on, ask) => { up.value = on; choosing.value = on && ask }
     space.onLayout = () => strip.current?.layout()
@@ -80,6 +81,7 @@ export function App() {
       shelf.place(f, space)
       lab.draw(f, space)
       strip.current?.draw(f)
+      halo(ring.current!, space)
       // What's written over the room goes dark with it.
       const lit = space.reel ? String(1 - Math.min(1, space.reel.dark * 1.6)) : ''
       if (labels.current!.style.opacity !== lit) labels.current!.style.opacity = lit
@@ -105,24 +107,41 @@ export function App() {
     space.onPlaying = (on) => (playing.value = on)
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { capture: true, passive: true })
     space.onSilenced = () => (muted.value = true)
-    space.onTapOpen = () => { if (space.video) togglePlay(); else full.value = !full.value }
+    space.onTapOpen = () => { if (space.items[space.open]?.k === 's') togglePlay(); else full.value = !full.value }
+    // The first of the two already paused it, so the second puts that right.
+    space.onTapTwice = (mouse) => { togglePlay(); if (mouse) full.value = !full.value }
     words.current = lab
+    space.onWords = (x, y) => lab.at(x, y)
     space.onInput = () => {
       rest(false)
     }
     addEventListener('pointerdown', () => { if (chrome.value) rest(true) }, { capture: true, passive: true })
     addEventListener('pointermove', (e: PointerEvent) => { if (!e.buttons && (e.movementX || e.movementY)) rest(true) }, { passive: true })
     addEventListener('keydown', () => rest(true))
+    // The keys have a ring that shows what Enter opens. It goes as soon as a hand does something.
+    let pressed = 0
+    addEventListener('keydown', () => { pressed = performance.now() }, true)
+    addEventListener('pointerdown', () => space.letGoOfKeys(), { capture: true, passive: true })
+    // What's left of a sweep keeps coming for a moment after the fingers have gone.
+    addEventListener('wheel', () => { if (performance.now() - pressed > 700) space.letGoOfKeys() }, { capture: true, passive: true })
+    addEventListener('pointermove', (e: PointerEvent) => { if (e.movementX || e.movementY) space.letGoOfKeys() }, { passive: true })
+    stage.current!.addEventListener('focus', () => { if (document.body.classList.contains('tabbed')) { space.keyed = true; space.wake() } })
+    stage.current!.addEventListener('blur', () => space.wake())
     // The ring around the whole room is for finding your place with Tab, not for every key.
     addEventListener('keydown', (e: KeyboardEvent) => { if (e.key === 'Tab') document.body.classList.add('tabbed') }, true)
     addEventListener('pointerdown', () => document.body.classList.remove('tabbed'), true)
     addEventListener('resize', size)
     size()
-    // Every album at once, or the one picture a link asked for.
-    const asked = cat.items.findIndex((it) => it.id === location.hash.slice(1))
-    space.show(books(cat, 'year'), { z: 0, instant: true })
+    // Every album at once, or the one picture a link asked for. After a reload, wherever you were.
+    const find = (id: string) => cat.items.findIndex((it) => it.id === id), asked = find(location.hash.slice(1)), was = kept(), spot = was ? find(was.id) : -1
+    let same = was && unshelve(cat, was)
+    if (same && asked >= 0 && !same.some((g) => g.items.includes(asked))) { same = null; unshelve(cat, { way: 'year' }) }
+    space.show(same ?? books(cat, 'year'), { z: 0, instant: true })
     if (space.groupOf[asked] >= 0) space.cut(asked)
-    else if (location.hash) address(-1)
+    else {
+      if (location.hash) address(-1)
+      if (same && space.groupOf[spot] >= 0) space.stay(spot, was!.z, was!.x)
+    }
     listenBack(stepOut, (id) => { const i = space.items.findIndex((it) => it.id === id); if (i < 0 || space.groupOf[i] < 0) return false; end(); space.cut(i); return true })
     listen(stage.current!, space, { onKey: keys })
     const stop = effect(() => { space.chrome.to = chrome.value && !full.value ? 1 : 0; space.glass.alone = full.value; space.wake() })
@@ -149,10 +168,11 @@ export function App() {
   const quiet = !chrome.value || full.value
   if (failed.value) return <p class="broken">This browser can't draw the pictures. Try the latest Safari or Chrome.</p>
   return (
-    <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full'].filter(Boolean).join(' ')}>
-      <div class="stage" ref={stage} inert={!!show.value} role="application" tabIndex={0} aria-label="The timeline. Arrow keys move through time, up and down move closer and farther, Escape goes back out.">
+    <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full', full.value && chrome.value && 'handy'].filter(Boolean).join(' ')}>
+      <div class="stage" ref={stage} inert={!!show.value} role="application" tabIndex={0} aria-label="The timeline. Left and right arrow keys move through time, Enter opens what you're on, up and down move closer and farther, Escape goes back out.">
         <canvas ref={canvas} style={{ visibility: 'hidden' }} />
         <div class="labels" ref={labels} aria-hidden="true" />
+        <div class="ring" ref={ring} aria-hidden="true" />
       </div>
       <div class="top" inert={!!show.value}>
         <Name onClick={() => goHome(cat)} />
@@ -169,9 +189,28 @@ export function App() {
       <Strip cat={cat} handle={strip} />
       <Show />
       {toast.value && <div class="toast" role="status">{toast.value}</div>}
-      <div class="sr" aria-live="polite">{i ? [titleOf(cat, i, o), when(titleOf(cat, i, o), i.d, i.conf)].filter(Boolean).join(', ') : ''}</div>
+      <div class="sr" aria-live="polite">{i ? spoken(cat, o) : on.value}</div>
     </main>
   )
+}
+
+/** A picture in words, for someone who can't see it: what it's called, when it was, and which one of its album. */
+function spoken(cat: Catalog, i: number): string {
+  const s = live.space!, it = cat.items[i], title = titleOf(cat, it, i), [n, of] = s.placeOf(i)
+  return [title, when(title, it.d, it.conf), `${it.k === 's' ? 'film' : 'photo'} ${n} of ${of}`, s.bookOf(i)].filter(Boolean).join(', ')
+}
+/** What the keys are on, in words. */
+const on = signal('')
+let onto = ''
+/** Around what Enter opens. */
+function halo(el: HTMLElement, s: Space) {
+  const r = document.activeElement?.closest('button, input, .strip, .one') ? null : s.ring(), m = r && s.mark()
+  el.classList.toggle('on', !!r)
+  if (r) { const p = 5; el.style.transform = `translate3d(${(r[0] - p).toFixed(1)}px,${(r[1] - p).toFixed(1)}px,0)`; el.style.width = `${(r[2] + p * 2).toFixed(1)}px`; el.style.height = `${(r[3] + p * 2).toFixed(1)}px` }
+  const now = m ? `${m.i} ${s.z.to}` : ''
+  if (now === onto) return
+  onto = now
+  on.value = !m ? '' : s.z.to < 0.5 ? `${s.bookOf(m.i)}, album, ${s.placeOf(m.i)[1]} pictures` : spoken(s.cat, m.i)
 }
 
 /** The way out of a picture that has the whole screen. It's always there. */
