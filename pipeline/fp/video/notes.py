@@ -4,9 +4,9 @@ A person (or Claude, looking at contact sheets on this Mac) writes plain text fi
 one scene per line, so nothing about the family sits in the repo:
 
   *.txt    video start | title | description [| sheet or junk]     "sheet" when the title is the spreadsheet's own wording,
-                                                                "junk" for a camera left running on nothing
+                                                                "junk" for footage of nothing at all
   *.notes  video | words from the note | starts, comma separated, or none | sure, likely or maybe | evidence
-           (a start on another tape is written "05000 641")
+           (a start on another tape is written "77000 123")
   *.twins  numbered video | titled video | evidence       same footage, for when the titled file isn't here to compare
   *.posters  video start | second | why                         read by the posters step
   *.splits  video start | second | why                          read by the scenes step, which cuts that scene in two there.

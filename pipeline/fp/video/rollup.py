@@ -2,7 +2,7 @@
 
 Scene dates, best evidence first: the burned-in stamp ("exact"), a spreadsheet note that names the day or event and the
 tape's date range ("month"), the tape's range alone ("month", or "low" when the tape holds dates outside its range),
-a neighbor's stamp on the same tape ("medium"). Spans are written the way fp.dates reads them: 2002-06/2002-07.
+a neighbor's stamp on the same tape ("medium"). Spans are written the way fp.dates reads them: 1987-05/1987-06.
 Usage: python -m fp.video.rollup [--clean]   (--clean also deletes the working stills)
 """
 import re, shutil, sys
@@ -29,7 +29,7 @@ MONTHS = "January February March April May June July August September October No
 
 
 def spoken(title):
-    """A tape's name the way you'd say it: "Sept/Oct/Dec2002.mp4" is "September, October and December 2002"."""
+    """A tape's name the way you'd say it: "Jan/May/Sept1987.mp4" is "January, May and September 1987"."""
     title, said = title.replace(".mp4", ""), []
     for part in title.split("/"):
         m = re.fullmatch(r"(\d{4})?\s*([A-Za-z]{3,9})\s*(\d{4})?", part.strip())
