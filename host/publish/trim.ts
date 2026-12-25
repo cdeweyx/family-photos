@@ -1,6 +1,6 @@
 // What the hosted site gets to know. It starts from nothing and copies in only what the page uses, for only what the page shows, so something new in the catalog stays home until it's added here.
 import type { Catalog, Item, Moment, Person } from '../../web/src/core/types.ts'
-import { ageless, showable, tellsAge, unfit } from '../../web/src/river/groups.ts'
+import { ageless, showable, tellsAge as tells, unfit } from '../../web/src/river/groups.ts'
 import { applyEdits, spanOf } from '../../shared/apply.ts'
 import { cleanEdit, type Edit } from '../../shared/edits.ts'
 
@@ -10,6 +10,10 @@ export interface Cut { item: string; tape: string; from: number; to: number; com
 export interface Trimmed { cat: Catalog; lines: Map<string, Line[]>; cuts: Cut[]; hidden: string[]; notes: string[] }
 
 const ITEM = ['id', 'k', 'w', 'h', 'd', 't', 't2', 'conf', 'q', 'c', 'r', 'rot', 'face', 'fx', 'fy', 'ns', 'star', 'pl', 'dmg', 'quiet', 'db', 'mono', 'trim', 'flip', 'fs', 'loved', 'v'] as const
+const FEW = '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)'
+/** The page's own rule, and the ways of saying it that only matter in a file someone could read through: "53 days old", "I'm three". */
+const MORE = new RegExp(`\\b${FEW}(?:[ -]and[ -]a[ -]half)?[ -]?(?:years?|yrs?|months?|weeks?|days?)[ -]?olds?\\b|\\bi(?:['’]?m| am) (?:only |almost |now )?${FEW}\\b(?! (?:of|or|and|hundred|thousand|minutes?|hours?|miles?|feet))|\\b(?:he|she)(?:['’]s| is) ${FEW}(?: now| today)?[.!?]?$|sweet sixteen|\\bage (?:of )?\\d`, 'i')
+export const tellsAge = (words: string) => tells(words) || MORE.test(words)
 const PARTY = /\b(birthday|bday|cake|candles)\b/i, SUNG = /\b(birthday|bday|candles)\b/i
 const pick = <T extends object>(from: T, keys: readonly (keyof T)[]) => Object.fromEntries(keys.filter((k) => from[k] !== undefined && from[k] !== null).map((k) => [k, from[k]])) as Partial<T>
 const round = (n: number) => Math.round(n * 1000) / 1000
@@ -45,6 +49,8 @@ export function trim(raw: Catalog, edits: Edit[], said: (id: string) => Line[]):
   const parties = new Set((cat.traditions ?? []).filter((l) => SUNG.test(l.label) || SUNG.test(l.key)).flatMap((l) => l.items)), day = (d: string) => (/^\d{4}-\d\d-\d\d(?:T|$)/.test(d) ? d.slice(0, 10) : '')
   const isParty = (it: Item) => PARTY.test(it.name ?? '') || parties.has(it.id) || SUNG.test([it.cap, it.story, it.said, ...(it.tags ?? []), ...(it.notes ?? [])].join(' '))
   const partyMoment = new Set(cat.moments.filter((m) => PARTY.test(m.title ?? '') || cat.items.slice(m.from, m.to).some(isParty)).map((m) => m.id)), days = new Set<string>()
+  // Nor does a picture taken on a birthday we know of, whatever it's of.
+  const births = new Set(cat.people.flatMap((p) => [p.born, p.bornGuess]).filter((b): b is string => b?.length === 10).map((b) => b.slice(5)))
   for (const m of cat.moments) if (partyMoment.has(m.id)) for (const it of cat.items.slice(m.from, m.to)) if (day(it.d)) days.add(day(it.d))
   const yearOnly = (d: string) => { const [a, b = a] = d.split('/'), [x, y] = [a.slice(0, 4), b.slice(0, 4)]; return x === y ? x : `${x}/${y}` }
 
@@ -60,7 +66,7 @@ export function trim(raw: Catalog, edits: Edit[], said: (id: string) => Line[]):
       out.story = prose(it.story)
       out.tags = it.tags?.filter((t) => !tellsAge(t))
       out.notes = it.notes?.map(prose).filter((n): n is string => !!n)
-      if (it.d.length > 4 && (partyMoment.has(m.id) || days.has(day(it.d)))) { out.d = yearOnly(it.d); [out.t, out.t2] = spanOf(out.d); touched = true; tally('dates cut to the year, for birthdays') }
+      if (it.d.length > 4 && (partyMoment.has(m.id) || days.has(day(it.d)) || births.has(day(it.d).slice(5)))) { out.d = yearOnly(it.d); [out.t, out.t2] = spanOf(out.d); touched = true; tally('dates cut to the year, for birthdays') }
       if (it.k === 's') {
         // The film is its own file, so its clock starts at nothing. `at` is only for telling two scenes of one minute apart.
         const at = it.a!

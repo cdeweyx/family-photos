@@ -31,7 +31,7 @@ A Cloudflare Worker answers every request. It checks the sign-in first, and only
 - **Films** are cut to one file a scene, so the parts of a tape that aren't shown aren't there to find.
 - **It stops** if an edit can't be read, a shown film runs into a hidden one, or a last look (`audit`) finds something that shouldn't be there.
 
-What it makes goes in `site/` beside the library (or `FAMILY_SITE`), so nothing is made twice.
+What it makes goes in `site/` beside the library (or `FAMILY_SITE`), so nothing is made twice. `./publish convert` makes the films ahead of time, one at a time. It waits while the Mac is busy or short on memory, and while a file called `pause` is in that folder. A file called `resting` is there while it waits.
 
 ## Keys
 

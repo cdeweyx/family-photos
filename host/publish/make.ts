@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { cpus, loadavg } from 'node:os'
 import { join, relative, resolve, sep } from 'node:path'
 import sharp from 'sharp'
 import { build } from 'vite'
@@ -30,7 +31,8 @@ class Notebook {
   constructor(file: string) { this.file = file; try { this.was = JSON.parse(readFileSync(file, 'utf8')) } catch { /* the first time */ } }
   known(what: string, from: string) { const w = this.was[what]; if (w?.from !== from) return null; this.now[what] = w; return w }
   note(what: string, from: string, body: Buffer) { return (this.now[what] = { from, sha: sha(body), size: body.length }) }
-  save() { write(this.file, JSON.stringify(this.now)) }
+  /** Partway through, it keeps what it knew about the rest. Only a whole run forgets what's gone. */
+  save(whole = false) { write(this.file, JSON.stringify(whole ? this.now : { ...this.was, ...this.now })) }
 }
 /** Written beside itself and renamed, so a stop halfway never leaves half a file. */
 function write(file: string, body: Buffer | string) { mkdirSync(resolve(file, '..'), { recursive: true }); writeFileSync(file + '.part', body); renameSync(file + '.part', file) }
@@ -83,13 +85,16 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
       const was = book.known(at, from)
       if (was && (existsSync(kept) || o.dry)) return void mine.push({ address: at, kind: 'Large pictures', sum: was.sha, size: was.size, bytes: () => readFile(kept) })
       if (o.dry) return void mine.push({ address: at, kind: 'Large pictures', sum: from, size: Math.min(statSync(source).size, 1_300_000), guess: true, bytes: async () => { throw new Error('dry') } })
-      const file = await readFile(source), s = sharp(file), about = await s.metadata()
-      const fits = Math.max(about.width, about.height) <= LARGE && about.format === 'jpeg' && (about.orientation ?? 1) === 1
-      const b = bare(fits ? file : await s.rotate().resize(LARGE, LARGE, { fit: 'inside', withoutEnlargement: true }).keepIccProfile().jpeg({ quality: 88, mozjpeg: true }).toBuffer())
-      checkBare(b)
-      write(kept, b)
-      const n = book.note(at, from, b)
-      mine.push({ address: at, kind: 'Large pictures', sum: n.sha, size: n.size, bytes: () => readFile(kept) })
+      await one(async () => {
+        await calm(out, say)
+        const file = await readFile(source), s = sharp(file), about = await s.metadata()
+        const fits = Math.max(about.width, about.height) <= LARGE && about.format === 'jpeg' && (about.orientation ?? 1) === 1
+        const b = bare(fits ? file : await s.rotate().resize(LARGE, LARGE, { fit: 'inside', withoutEnlargement: true }).keepIccProfile().jpeg({ quality: 88, mozjpeg: true }).toBuffer())
+        checkBare(b)
+        write(kept, b)
+        const n = book.note(at, from, b)
+        mine.push({ address: at, kind: 'Large pictures', sum: n.sha, size: n.size, bytes: () => readFile(kept) })
+      })
     }
     async function film(it: Item, c: Cut) {
       const source = original(c.tape), at = `original/${it.id}`, from = `${print(source)} ${c.from} ${c.to} ${c.combed} ${RECIPE}`, kept = join(out, 'films', `${it.id}.mp4`), secs = c.to - c.from
@@ -130,23 +135,26 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
   for (const [f, b] of await built(o.dist)) page.set(f, b)
   const release = sha([...page].map(([f, b]) => f + sha(b)).sort().join()).slice(0, 12)
   for (const [f, b] of page) files.push({ what: find(f === 'index.html' ? '' : f, new URLSearchParams(), release)?.name ?? named(f, ''), address: f === 'index.html' ? '' : f, kind: f.includes('micro-') ? 'Tiny-picture sheets' : 'The page and its list', size: b.length, bytes: async () => b })
-  if (!o.dry) book.save()
+  if (!o.dry) book.save(true)
   return { release, files, notes: t.notes, films }
 }
 
-/** Waits while the Mac is short on memory, or while a file called "pause" sits in the folder. Stops for good when the disk is nearly full: what's made is kept. */
+/** Waits its turn before each film or large picture: while a file called "pause" sits in the folder, while the Mac is short on memory, or while it's busy. Other work makes that file, waits for the film in progress, and deletes it after.
+ *  "resting" is there whenever it's waiting, so they can tell. It stops for good when the disk is nearly full: what's made is kept. */
 async function calm(out: string, say: (s: string) => void) {
-  for (let told = false; ; told = true) {
+  const resting = join(out, 'resting')
+  for (let told = ''; ;) {
     const { bavail, bsize } = statfsSync(out)
     if (bavail * bsize < 25e9) throw new Error('Less than 25 GB is free on this Mac, so it stopped. Run it again when there is room, and it carries on.')
-    const short = Number(execFileSync('sysctl', ['-n', 'kern.memorystatus_vm_pressure_level'], { encoding: 'utf8' })) > 1
-    if (!short && !existsSync(join(out, 'pause'))) return
-    if (!told) say(short ? 'Made a film, now waiting for the Mac to have memory to spare' : 'Made a film, now paused')
-    await new Promise((r) => setTimeout(r, 15_000))
+    const paused = existsSync(join(out, 'pause')), short = Number(execFileSync('sysctl', ['-n', 'kern.memorystatus_vm_pressure_level'], { encoding: 'utf8' })) > 1, busy = loadavg()[0] / cpus().length > 1.5
+    if (!paused && !short && !busy) { rmSync(resting, { force: true }); return }
+    const why = paused ? 'paused' : short ? 'the Mac is short on memory' : 'the Mac is busy'
+    if (why !== told) { writeFileSync(resting, why); say(`Waiting: ${why} (${new Date().toLocaleTimeString()})`); told = why }
+    await new Promise((r) => setTimeout(r, paused ? 10_000 : 300_000))
   }
 }
 let turn: Promise<unknown> = Promise.resolve()
-/** Films are made one at a time, whatever else is going on. */
+/** Films and large pictures are made one at a time, whatever else is going on. */
 const one = <T,>(job: () => Promise<T>): Promise<T> => { const p = turn.then(job); turn = p.catch(() => {}); return p }
 
 function checkBare(b: Buffer) { if (parts(b).some((k) => (k >= 0xe1 && k <= 0xef && k !== 0xe2 && k !== 0xee) || k === 0xfe || k === 0xe0)) throw new Error('A picture still has something hidden in it.') }

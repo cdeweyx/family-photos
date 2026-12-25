@@ -54,7 +54,7 @@ export async function madeUp(root: string, o: { each?: number; films?: number } 
         const still = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(pt), '-i', join(p.originals, tape), '-frames:v', '1', '-f', 'image2', '-c:v', 'png', '-'], { maxBuffer: 1 << 26 })
         const flip = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(pt), '-t', '3', '-i', join(p.originals, tape), '-vf', 'fps=8,scale=192:144,tile=6x4', '-frames:v', '1', '-f', 'image2', '-c:v', 'png', '-'], { maxBuffer: 1 << 26 })
         await size(still, 320, `s/${key}.jpg`); await size(still, 1280, `m/${key}.jpg`); await size(flip, 1152, `flip/${key}.jpg`)
-        const heard = [[a + 1, a + 3, 'Look at the pond, everybody.'], [a + 4, a + 6, 'She is four'], [a + 6, a + 8, 'years old today.'], [a + 8.5, a + 9.5, 'Wave to the camera!']]
+        const heard = [[a + 1, a + 3, 'Look at the pond, everybody.'], [a + 4, a + 6, 'Our girl here is four'], [a + 6, a + 8, 'years old today.'], [a + 8.5, a + 9.5, 'Wave to the camera!']]
         put(`said/${key}.json`, heard)
         items.push({ id: key, k: 's', w: 720, h: 480, d: DAYS[k], t, t2, conf: 3, ev: ['Made up.'], q: 0.6, c: '7788aa', src: tape, v, a, b, pt, flip: 1, fs: 0, name: `${title} on Tape`, ns: 'looking', cap: 'Colored bars move across the screen.', said: heard.map((l) => l[2]).join(' '), notes: ['A made-up note.'], trim: [0, 0, 0, 0] })
       }

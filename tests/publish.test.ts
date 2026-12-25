@@ -10,7 +10,7 @@ import { bare, parts } from '../host/publish/jpeg.ts'
 import { madeUp } from '../host/publish/madeup.ts'
 import { make, type Places, type Site } from '../host/publish/make.ts'
 import { Store } from '../host/publish/store.ts'
-import { audit, readEdits, trim } from '../host/publish/trim.ts'
+import { audit, readEdits, tellsAge, trim } from '../host/publish/trim.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'made-up-')), dist = join(root, 'dist')
 let p: Places, site: Site, cat: Catalog, before = '', secret = ''
@@ -83,6 +83,10 @@ describe('what goes up', () => {
     expect(m.title).toBe("Juniper's Birthday")
     expect(cat.items.slice(m.from, m.to).every((i) => i.d === '1990')).toBe(true)
     expect(cat.moments.every((m) => /^m\d+$/.test(m.id))).toBe(true)
+  })
+  it('knows the many ways to say an age', () => {
+    for (const s of ['a 53-day-old', 'He is 53 days old.', "I'm three", 'I am almost four!', 'She is four.', "He's two now", 'two and a half years old', 'at age 7', 'turning six', 'Born in May']) expect(tellsAge(s), s).toBe(true)
+    for (const s of ["I'm one of them", 'Two dogs on a lawn', 'The old barn', "He's one of the best", 'Three days at the lake', "I'm ten feet up", 'She is up on the hill']) expect(tellsAge(s), s).toBe(false)
   })
   it('names files so the program can find each one, and changes the name when the file changes', () => {
     expect(new Set(site.files.map((f) => f.what)).size).toBe(site.files.length)
