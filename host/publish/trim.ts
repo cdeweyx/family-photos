@@ -72,6 +72,10 @@ export function without(names: readonly string[], s: string): string | undefined
     .replace(new RegExp(`(?<![\\p{L}])(?:the )?${n}['’]s? +(?=\\p{L})`, 'giu'), 'a ').trim()
   return !t || has.test(t) ? undefined : t.replace(/^./u, (c) => c.toUpperCase())
 }
+/** Things to say another way online (`swaps`: a school's name becomes "school"), and what can't be in anything that goes up (`never`). Both are matched letter for letter, since a blue heron isn't Blue Heron Elementary. */
+export interface Wording { swaps: readonly (readonly [string, string])[]; never: readonly string[] }
+const exactly = (s: string) => `(?<![\\p{L}])${escaped(s).replace(/\s+/g, '\\s+')}(?![\\p{L}])`
+export const reword = (swaps: Wording['swaps'], s: string) => swaps.reduce((t, [from, to]) => t.replace(new RegExp(exactly(from), 'gu'), () => to), s)
 const BODY = '(?:knee|ankle|arm|leg|wrist|elbow|shoulder|hip|back|neck|head|foot|toe|finger|hand|nose|eye|ear|tooth|throat|stomach|tummy|belly|heart|lungs?|chest)', WHO = "(?:my|your|his|her|their|our|the|\\w+['’]s)"
 /** Someone's health or medical care: an operation, a hospital stay, an illness, a real injury. */
 const CARE = new RegExp(`\\b(?:surg(?:ery|eries|eons?|ical)|an operation|operat(?:ed|ing) on|operating room|hospitali[sz]\\w*|(?:in|into|at|to|from|out of) (?:the |an? )?(?:hospital|emergency(?: room)?|e\\.?r\\.?|clinic|rehab|nursing home|doctor(?:['’]s)?|dentist(?:['’]s)?|orthodontist(?:['’]s)?)|ambulance|diagnos\\w+|cancer|tumou?rs?|chemo\\w*|radiation|biops\\w+|disease|illness|sick(?!le)\\w*|fevers?|flu|chicken ?pox|strep|pneumonia|bronchitis|infections?|infected|allerg\\w+|asthma\\w*|inhaler|diabet\\w+|insulin|seizures?|concussion|heart (?:attack|condition|problems?|trouble)|a stroke|blood (?:pressure|test|sugar)|pacemaker|cholesterol|medicines?|medications?|antibiotics?|prescriptions?|painkillers?|stitches|crutches|wheelchair|x-?rays?|an mri|physical therapy|therapist|(?:in|on) a cast|miscarr\\w+|dementia|alzheimer\\w*|adhd|autis\\w+|vomit\\w*|thr(?:ew|ow(?:ing|s)?) up|injur\\w+|bleeding|hurting|boo-?boos?|(?:good|poor|bad|failing|${WHO}) health|healthy people|passed out|passed away|${WHO} ${BODY}s? (?:is |are |was |were |got |still )?(?:hurts?|broken|sprained|swollen|sore)|(?:hurt|broke|sprained|twisted|fractured|tore) ${WHO} (?:\\w+ )?${BODY}s?|${BODY}s?[,.]? (?:it|they|that)(?:['’]s|['’]re| is| are| was| were) (?:hurt|broken|sprained|swollen)|broken (?:${BODY}|bones?|collar ?bone))\\b`, 'i')
@@ -105,9 +109,12 @@ export function readEdits(file: string): Edit[] {
   })
 }
 
-/** `spoken` is what's said in a scene, `written` the writing a picture has in it, `open` the films Conor said can show the date that's burned into them, `others` the names of people outside the family, and `unsaid` the few names that go from the spoken words too. */
-export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[], written: (id: string) => string = () => '', open: ReadonlySet<string> = new Set(), others: readonly string[] = [], unsaid: readonly string[] = []): Trimmed {
-  const cat = applyEdits(raw, edits), byId = new Map(cat.items.map((it) => [it.id, it])), notes: string[] = []
+/** `spoken` is what's said in a scene, `written` the writing a picture has in it, `open` the films Conor said can show the date that's burned into them, `others` the names of people outside the family, `unsaid` the few names that go from the spoken words too, and `swaps` what's said another way. */
+export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[], written: (id: string) => string = () => '', open: ReadonlySet<string> = new Set(), others: readonly string[] = [], unsaid: readonly string[] = [], swaps: Wording['swaps'] = []): Trimmed {
+  const say = <T extends string | undefined>(s: T) => (s === undefined ? s : reword(swaps, s)) as T, all = applyEdits(raw, edits), lane = <T extends { label: string }>(l: T) => ({ ...l, label: say(l.label) }), heard = spoken
+  const cat: Catalog = !swaps.length ? all : { ...all, items: all.items.map((i) => ({ ...i, ...(i.name && { name: say(i.name) }), ...(i.cap && { cap: say(i.cap) }), ...(i.story && { story: say(i.story) }), ...(i.said && { said: say(i.said) }), ...(i.tags && { tags: i.tags.map(say) }), ...(i.notes && { notes: i.notes.map(say) }) })), moments: all.moments.map((m) => ({ ...m, ...(m.title && { title: say(m.title) }) })), ...(all.traditions && { traditions: all.traditions.map(lane) }), ...(all.places && { places: all.places.map(lane) }) }
+  spoken = (id) => heard(id).map(([a, b, s]) => [a, b, say(s)])
+  const byId = new Map(cat.items.map((it) => [it.id, it])), notes: string[] = []
   const hidden = new Set(cat.items.filter((it) => it.hidden).map((it) => it.id))
   const count: Record<string, number> = {}, tally = (what: string) => { count[what] = (count[what] ?? 0) + 1 }
   for (const e of edits) if (e.type === 'hide' && e.hidden && !byId.has(e.item)) throw new Error("A hidden picture isn't in the catalog any more. Look at it before publishing.")
@@ -236,7 +243,8 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
 
 const KEYS = new Set([...ITEM, 'made', 'micro', 'stamp', 'pages', 'cell', 'page', 'items', 'moments', 'videos', 'people', 'gaps', 'traditions', 'places', 'ev', 'src', 'name', 'cap', 'story', 'tags', 'notes', 'said', 'a', 'b', 'at', 'pt', 'z', 'from', 'to', 'hero', 'title', 'faces', 'front', 'item', 'box', 'eyes', 'key', 'label'])
 /** A last look at exactly what's about to go up, by someone who didn't write it. It says what's wrong, never what the words were. */
-export function audit(made: string, raw: Catalog, hidden: string[], others: readonly string[] = [], unsaid: readonly string[] = []): string[] {
+export function audit(made: string, raw: Catalog, hidden: string[], others: readonly string[] = [], unsaid: readonly string[] = [], banned: readonly string[] = []): string[] {
+  const ban = banned.length ? new RegExp(banned.map(exactly).join('|'), 'u') : null
   const never = unsaid.length ? new RegExp(`(?<![\\p{L}])${anyOf(unsaid)}`, 'iu') : null
   const outside = others.length ? new RegExp(`(?<![\\p{L}])${anyOf(others)}`, 'iu') : null
   const wrong = new Set<string>(), names = new Set(raw.people.filter((p) => !p.name).flatMap((p) => [p.label, p.bornGuess, p.bornWhy].filter((s): s is string => !!s && s.length > 3)))
@@ -248,6 +256,7 @@ export function audit(made: string, raw: Catalog, hidden: string[], others: read
       if (['name', 'cap', 'story', 'tags', 'notes', 'said', 'title', 'label'].includes(k) && reaches(v)) wrong.add(`an address or a number is in "${k}"`)
       if (['name', 'cap', 'story', 'tags', 'notes', 'title', 'label'].includes(k) ? ails(v) : k === 'said' && ails(v)) wrong.add(`someone's health is in "${k}"`)
       if (k !== 'id' && never?.test(v)) wrong.add(`a name that shouldn't be said anywhere is in "${k}"`)
+      if (k !== 'id' && ban?.test(v)) wrong.add(`something that's never to go up is in "${k}"`)
       if (outside && ['name', 'cap', 'story', 'tags', 'notes', 'title', 'label'].includes(k) && outside.test(v)) wrong.add(`the name of someone outside the family is in "${k}"`)
       if (/\.(jpe?g|mp4|mov|png)\b|\/Users\//i.test(v)) wrong.add(`a file's name is in "${k}"`)
       if (k === 'src' && v) wrong.add("where a picture is kept is in it")
