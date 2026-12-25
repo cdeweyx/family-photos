@@ -1,5 +1,6 @@
 // What goes up, checked against a made-up family that has one hidden picture and everything a real picture might carry.
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Catalog } from '../web/src/core/types.ts'
 import { bare, parts } from '../host/publish/jpeg.ts'
 import { madeUp, packUp, SIGHTS } from '../host/publish/madeup.ts'
-import { clear, make, type Places, type Site } from '../host/publish/make.ts'
+import { clear, make, online, type Places, type Site } from '../host/publish/make.ts'
 import { search } from '../host/publish/search.ts'
 import { Store } from '../host/publish/store.ts'
 import { worldOf } from '../shared/ask.ts'
@@ -16,11 +17,15 @@ import { search as ask, type Eyes } from '../shared/finder.ts'
 import { Pictures, type Pack } from '../shared/pictures.ts'
 import { pieces, split } from '../shared/small.ts'
 import { Turns } from '../host/publish/turns.ts'
-import { audit, reaches, readEdits, tellsAge, trim } from '../host/publish/trim.ts'
+import { audit, reaches, readEdits, tellsAge, telling, trim, type Line } from '../host/publish/trim.ts'
 
+const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex')
 const root = mkdtempSync(join(tmpdir(), 'made-up-')), dist = join(root, 'dist')
 let p: Places, site: Site, cat: Catalog, before = '', secret = ''
 const snapshot = (dir: string) => readdirSync(dir, { recursive: true }).map((f) => { const s = statSync(join(dir, String(f))); return `${f} ${s.size} ${s.mtimeMs}` }).sort().join('\n')
+/** The library's own id for a picture, from its online one. */
+const own = (id: string) => site.files.find((f) => f.own && f.address.includes(id))!.own!
+const library = () => JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog
 const file = async (address: string) => (await site.files.find((f) => f.address === address)!.bytes())
 beforeAll(async () => {
   p = await madeUp(join(root, 'family'), { each: 3, films: 1 })
@@ -71,11 +76,11 @@ describe('what goes up', () => {
   it('lists every picture at the size of the file it serves, in exactly the shape it had', async () => {
     const raw = new Map((JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog).items.map((i) => [i.id, i])), changed = { plain: 0, restored: 0 }
     for (const i of cat.items.filter((i) => i.k === 'p')) {
-      const m = await sharp(await file(i.r ? `lib/media/r/l/${i.id}.jpg?z=${i.z}` : `original/${i.id}?z=${i.z}`)).metadata(), own = raw.get(i.id)!
+      const m = await sharp(await file(i.r ? `lib/media/r/l/${i.id}.jpg?z=${i.z}` : `original/${i.id}?z=${i.z}`)).metadata(), was = raw.get(own(i.id))!
       expect(Math.max(i.w, i.h)).toBe(Math.max(m.width, m.height))
       expect(Math.abs(Math.min(i.w, i.h) - Math.min(m.width, m.height))).toBeLessThan(1)
-      expect(i.w / i.h).toBeCloseTo(own.w / own.h, 10)
-      if (own.w > i.w) changed[i.r ? 'restored' : 'plain']++
+      expect(i.w / i.h).toBeCloseTo(was.w / was.h, 10)
+      if (was.w > i.w) changed[i.r ? 'restored' : 'plain']++
     }
     expect(changed.plain).toBeGreaterThan(0)
     expect(changed.restored).toBeGreaterThan(0)
@@ -104,10 +109,13 @@ describe('what goes up', () => {
   })
   it('cuts the date to the year when the words told an age without saying birthday', () => {
     const raw = JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog, edits = [{ type: 'hide' as const, item: secret, hidden: true }], m = raw.moments[0], [a, b] = raw.items.slice(m.from, m.to)
-    const run = (change: () => void) => { a.cap = b.cap = 'A lawn.'; m.title = 'A Picnic'; change(); const t = trim(raw, edits, () => []).cat; return [a, b].map((x) => t.items.find((i) => i.id === x.id)!.d.length) }
+    for (const i of raw.items) delete i.said
+    const run = (change: () => void) => { a.cap = b.cap = 'A lawn.'; m.title = 'A Picnic'; change(); const t = trim(raw, edits, () => []).cat; return [a, b].map((x) => t.items.find((i) => i.id === x.id)?.d.length ?? 0) }
     expect(run(() => {})).toEqual([10, 10])
-    expect(run(() => { a.cap = 'He is four years old here.' })).toEqual([4, 10])
-    expect(run(() => { a.cap = 'Otis turns five.' })).toEqual([4, 4])
+    expect(run(() => { a.cap = 'He is four years old here.' })).toEqual([4, 4])
+    // It was his birthday, and nothing left in it could say so, so it isn't there to wonder about.
+    expect(run(() => { a.cap = 'Otis turns five.' })).toEqual([0, 0])
+    expect(run(() => { a.cap = "Otis turns five on his birthday." })).toEqual([4, 4])
     expect(run(() => { m.title = 'Just Born' })).toEqual([4, 4])
     a.cap = 'He is four years old here.'
     expect(audit(JSON.stringify({ items: [{ id: a.id, d: '1971-06-12' }] }), raw, [])).toHaveLength(1)
@@ -157,7 +165,7 @@ describe('what goes up', () => {
     for (const dry of [true, false]) {
       const s = await make({ ...p, out }, { dist, dry })
       expect(s.release).toBe(site.release); expect(s.files.map((f) => f.what)).toEqual(site.files.map((f) => f.what)); expect(s.films.todo).toBe(0)
-      await expect(s.files.find((f) => f.address.startsWith(`original/${had[0].slice(0, -4)}`))!.bytes()).rejects.toThrow(/--again/)
+      await expect(s.files.find((f) => f.address.startsWith('original/') && f.own === had[0].slice(0, -4))!.bytes()).rejects.toThrow(/--again/)
     }
     expect(films()).toEqual(had.slice(1))
     const s = await make({ ...p, out }, { dist, again: true })
@@ -172,6 +180,155 @@ describe('what goes up', () => {
     expect(s.files.filter((f) => f.address.includes('?z=')).every((f) => !!f.early === early.has(f.address.split('?z=')[1]))).toBe(true)
     expect(readdirSync(out)).toEqual([])
   }, 30_000)
+})
+
+describe("where something sits never says when it was", () => {
+  const edits = () => readEdits(readFileSync(join(p.library, 'edits.jsonl'), 'utf8')), none = (): Line[] => []
+  /** The same family, but the moment called `title` really happened on another day of its year, so the library has it somewhere else. */
+  const moved = (title: string, d: string, change: (raw: Catalog) => void = () => {}) => {
+    const raw = library()
+    change(raw)
+    const parts = raw.moments.map((m) => ({ m, list: raw.items.slice(m.from, m.to) })), t = Date.parse(d) / 864e5 + 25567
+    for (const x of parts) if (x.m.title === title) { x.m.t = t; x.m.t2 = t + 1; for (const i of x.list) Object.assign(i, { d, t, t2: t + 1 }) }
+    parts.sort((a, b) => a.m.t + a.m.t2 - b.m.t - b.m.t2)
+    raw.items = parts.flatMap((x) => x.list)
+    let n = 0
+    raw.moments = parts.map(({ m, list }) => ({ ...m, from: n, to: (n += list.length) }))
+    return raw
+  }
+  /** Two more moments in the birthday's year, one on either side of it. */
+  const around = (raw: Catalog) => { for (const i of raw.items) { i.cap = 'A lawn.'; delete i.said } for (const [title, d] of [['Kites on the Hill', '1990-05-10'], ['The Blue Canoe', '1990-05-28']]) { const m = raw.moments.find((m) => m.title === title); if (!m) continue; const t = Date.parse(d) / 864e5 + 25567; m.t = t; m.t2 = t + 1; for (const i of raw.items.slice(m.from, m.to)) Object.assign(i, { d, t, t2: t + 1 }) } }
+  const BIRTHDAY = "Juniper's 4th Birthday"
+  it('puts a birthday in the same place whatever day it was', () => {
+    const out = ['1990-01-03', '1990-05-19', '1990-05-11', '1990-12-30'].map((d) => { const t = trim(moved(BIRTHDAY, d, around), edits(), none); return JSON.stringify([t.cat, [...t.lines]]) })
+    expect(new Set(out).size).toBe(1)
+    expect(out[0]).toContain('1990-05-10')
+    expect(out[0]).not.toMatch(/1990-(?:01-03|05-19|05-11|12-30)/)
+    // An ordinary moment does move, or this would prove nothing.
+    expect(JSON.stringify(trim(moved('The Big Parade', '1990-02-01', around), edits(), none).cat)).not.toBe(JSON.stringify(trim(moved('The Big Parade', '1990-11-01', around), edits(), none).cat))
+  })
+  it("doesn't say where on a tape a scene was, or which tape", () => {
+    const at = (by: number) => { const raw = library(), film = raw.items.filter((i) => i.k === 's'); for (const i of film) { i.a! += by; i.b! += by; i.pt! += by } return JSON.stringify(trim(raw, edits(), none).cat) }
+    expect(at(1200)).toBe(at(0))
+    const film = library().items.filter((i) => i.v), rest = film.reduce((s, i) => s.replaceAll(i.id, ''), at(0)); for (const i of film) expect(rest).not.toContain(i.v)
+  })
+  it('keeps every date of a moment or none, and of a moment that shares its name with a birthday', () => {
+    const raw = library(), m = raw.moments[6]
+    raw.items[m.from].cap = 'He is four years old here.'
+    const other = raw.moments[8], [t, t2] = [raw.moments[5].t + 30, raw.moments[5].t + 31]
+    other.title = BIRTHDAY.replace('4th ', ''); for (const i of raw.items.slice(other.from, other.to)) { i.d = '1990-06-18'; i.t = t; i.t2 = t2; i.name = undefined }
+    const c = trim(raw, edits(), none).cat
+    for (const x of c.moments) expect(new Set(c.items.slice(x.from, x.to).map((i) => /^\d{4}$/.test(i.d))).size).toBe(1)
+    for (const list of [m, other]) for (const i of raw.items.slice(list.from, list.to)) expect(c.items.find((x) => x.id === i.id)!.d).toMatch(/^\d{4}$/)
+  })
+  it('says nothing about a birthday but whose it is, and puts it in no book but the one of birthdays', () => {
+    const raw = library(), m = raw.moments[5], mine = raw.items.slice(m.from, m.to)
+    raw.places![0].items.push(mine[0].id); raw.places![0].front = mine[0].id; mine[0].name = "Otis's birthday at the lake"; mine[0].notes = ['See you next year.']
+    mine[0].cap = 'Cake on the porch. It was two days after Halloween. Everyone sang.'; mine[1].name = 'A Winter Party'; m.title = "Otis's Christmas Birthday"; mine[2].tags = ['cake', 'October']
+    const c = trim(raw, edits(), none).cat, get = (id: string) => c.items.find((i) => i.id === id)!
+    expect(c.places![0].items).not.toContain(mine[0].id); expect(c.places![0].front).toBeUndefined()
+    expect(c.traditions!.find((l) => l.key === 'birthday')!.items).toContain(mine[0].id)
+    for (const x of mine) { const i = get(x.id); expect([i.cap, i.story, i.said, i.notes, i.tags]).toEqual([undefined, undefined, undefined, undefined, undefined]) }
+    expect([get(mine[0].id).name, get(mine[1].id).name]).toEqual(["Otis's birthday", undefined]); expect(c.moments.find((x) => x.hero === m.hero)!.title).toBe('Birthday')
+    // Anywhere else those words are fine.
+    const q = raw.moments[9], calm = raw.items.slice(q.from, q.to); for (const i of calm) i.cap = 'The week before Halloween.'; expect(trim(raw, edits(), none).cat.items.find((i) => i.id === calm[0].id)!.cap).toBe('The week before Halloween.')
+  })
+  it("goes by new names online, so an address doesn't say which tape or where on it", async () => {
+    const raw = library(), mine = new Set(raw.items.flatMap((i) => (i.v ? [i.id, i.v] : [i.id])))
+    for (const f of site.files) { for (const id of mine) expect(f.what + f.address).not.toContain(id); if (/json|edits|page\//.test(f.what)) { const b = String(await f.bytes()); for (const id of mine) expect(b.includes(id), f.address).toBe(false) } }
+    expect(cat.items.filter((i) => i.k === 's').every((i) => /^v[0-9a-f]{10}-00000$/.test(i.id))).toBe(true)
+    expect(cat.people.every((q) => q.faces.every((f, i) => f.id === `f${i + 1}`) && q.faces.some((f) => f.id === q.hero))).toBe(true)
+    const place = new Map(cat.items.map((i, n) => [i.id, n]))
+    for (const l of [...cat.people.map((q) => q.faces.map((f) => f.item)), ...cat.places!.map((x) => x.items), ...cat.traditions!.map((x) => x.items)]) { const at = l.map((i) => place.get(i)!); expect(at).toEqual([...at].sort((a, b) => a - b)) }
+    expect(online('ab'.repeat(32))('p0123456789')).not.toBe(online('cd'.repeat(32))('p0123456789'))
+  })
+  it('leaves out the answer as well as the question, however far apart they are', () => {
+    const heard = (said: string[], party = false) => { const l = said.map((s, i): Line => [i, i + 1, s]), bad = telling(l, party); return said.filter((_, i) => !bad[i]) }
+    expect(heard(['Hello there.', 'How old are you?', 'Look at the camera.', 'Tell them.', 'Um.', 'Six!', 'Wave to everyone.'])).toEqual(['Hello there.', 'Look at the camera.', 'Tell them.', 'Um.', 'Wave to everyone.'])
+    expect(heard(['How', 'old is she now?', 'Four.', 'What a day.'])).toEqual(['What a day.'])
+    expect(heard(['When is your birthday?', 'October', 'the twelfth.', 'Good.'])).toEqual(['Good.'])
+    expect(heard(['Next week you will be six.', 'She turned three.', 'Five candles.', 'At the age of two.', 'Birthday number 12.', 'Otis is four today.', 'Pass the plates.'])).toEqual(['Pass the plates.'])
+    expect(heard(['Happy birthday!', 'One.', 'Two of them.', 'That one is mine.', 'Right after Christmas.'])).toEqual(['Happy birthday!', 'That one is mine.'])
+    expect(heard(['The fourteenth.', 'Smile.'], true)).toEqual(['Smile.'])
+    // With no birthday and no age about, numbers are only numbers.
+    expect(heard(['Two boats.', 'Three more over there.', 'We go home in October.'])).toEqual(['Two boats.', 'Three more over there.', 'We go home in October.'])
+  })
+  it("splits a long moment with a birthday in it, so nothing ties the party to what's around it", () => {
+    const raw = library(), m = raw.moments[8], list = raw.items.slice(m.from, m.to), film = raw.items.find((i) => i.k === 's')!
+    // One tape of a whole summer: a ball game, a vacation and a party, with some minutes between them.
+    list.forEach((i, n) => { delete (i as { flip?: 1 }).flip; Object.assign(i, { k: 's', v: film.v, a: 300 + n * 40, b: 330 + n * 40, pt: 305 + n * 40, d: '2003-06/2003-08', cap: ['A ball game.', 'A vacation.', 'Otis has a birthday.'][n] }) })
+    const go = (ids = list) => { const c = trim({ ...raw, items: raw.items.map((i) => ids[list.indexOf(i)] ?? i) }, edits(), none).cat; return c }
+    const c = go(), mine = c.moments.filter((x) => c.items.slice(x.from, x.to).some((i) => list.some((l) => l.id === i.id)))
+    expect(mine).toHaveLength(3)
+    for (const x of mine) { const [i] = c.items.slice(x.from, x.to); expect(x.to - x.from).toBe(1); expect(i.d).toBe('2003'); expect([i.v, i.at]).toEqual(['m1', 0]) }
+    // The other way round on the tape, it comes out in the same places.
+    const places = (c: Catalog) => list.map((l) => c.items.findIndex((i) => i.id === l.id))
+    expect(places(go([...list].reverse()))).toEqual(places(c))
+  })
+  it('gives a birthday one year, even when it could be either side of New Year', () => {
+    const raw = moved(BIRTHDAY, '1990-12-30'), m = raw.moments.find((x) => x.title === BIRTHDAY)!
+    for (const i of raw.items.slice(m.from, m.to)) { i.d = '1990-12-28/1991-01-03'; i.t2 += 5 }
+    m.t2 += 5
+    const c = trim(raw, edits(), none).cat, id = raw.items[m.from].id, x = c.moments.find((x) => c.items.slice(x.from, x.to).some((i) => i.id === id))!
+    for (const i of c.items.slice(x.from, x.to)) expect(i.d).toMatch(/^199[01]$/)
+    expect(x.t2 - x.t).toBeLessThan(367)
+  })
+  it('holds back a birthday film with the date burned into the picture, and only then', () => {
+    const raw = library(), film = raw.items.find((i) => i.k === 's')!, other = library(), theirs = other.items.find((i) => i.id === film.id)!
+    film.ev = ["The camcorder's own date, June 12, 1971, is burned into the picture."]; film.cap = 'Happy birthday.'
+    theirs.ev = film.ev; for (const i of other.items) { delete i.said; i.cap = 'A lawn.' }
+    // Even when someone has set its date by hand since, which replaces the reasons.
+    const t = trim(raw, [...edits(), { type: 'date', item: film.id, date: '1971-06-12' }], none)
+    expect(t.cat.items.some((i) => i.id === film.id)).toBe(false); expect(t.cuts.some((c) => c.item === film.id)).toBe(false); expect(JSON.stringify(t.cat)).not.toContain(film.id)
+    expect(trim(other, edits(), none).cat.items.some((i) => i.id === film.id)).toBe(true)
+  })
+  it('keeps a picture from a known birthday home when nothing in it says so', () => {
+    const raw = library(), m = raw.moments[7], list = raw.items.slice(m.from, m.to); m.title = 'A Lawn'; for (const i of list) { i.d = '1990-03-02'; i.cap = 'A lawn.'; i.name = undefined; delete i.said }
+    const go = (born = '1962-07') => { const c = trim(raw, [...edits(), { type: 'born', group: raw.people[0].id, born }], none).cat; return list.filter((l) => c.items.some((i) => i.id === l.id)).length }
+    expect(go()).toBe(list.length); expect(go('1962-03-02')).toBe(0)
+    m.title = "Otis's Birthday"; expect(go('1962-03-02')).toBe(list.length)
+  })
+  it('says nothing of a baby on the way, which is a birthday to come', () => {
+    for (const s of ['Three months to go.', 'She is pregnant.', 'We are expecting a boy.', 'The baby is due in March.', 'Mom and future Otis.', 'My due date', "Kicking inside my tummy", 'before you were born']) expect(tellsAge(s), s).toBe(true)
+    for (const s of ['The library book is due.', 'I was expecting rain.', 'A bright future', 'The bus is coming.', 'Two miles to go.']) expect(tellsAge(s), s).toBe(false)
+    const lines = [[0, 1, 'Only three'], [1, 2, 'months to go.'], [2, 3, 'Look at the kite.']] as Line[]; expect(telling(lines)).toEqual([true, true, false])
+  })
+  it("doesn't let a tape's loudness, or how sure a date was, lead from a birthday to the days around it", () => {
+    const raw = library(), film = raw.items.filter((i) => i.k === 's'); for (const i of raw.items) { i.db = 3.7; i.mono = 1; i.conf = 5 }
+    film[0].cap = 'Happy birthday.'
+    const c = trim(raw, edits(), none).cat, i = c.items.find((x) => x.id === film[0].id)!, m = c.moments.find((x) => c.items.slice(x.from, x.to).includes(i))!
+    expect([i.d.length, i.db, i.mono, i.conf, m.conf]).toEqual([4, undefined, undefined, 2, 2]); expect(c.items.some((x) => x.db === 3.7)).toBe(true)
+  })
+  it("keeps a damaged birthday film home, and doesn't say another one without its day is damaged", () => {
+    const go = (cap: string) => { const raw = library(), film = raw.items.find((i) => i.k === 's')!, m = raw.moments.find((m) => raw.items.slice(m.from, m.to).includes(film))!; for (const i of raw.items.slice(m.from, m.to)) { i.cap = 'A lawn.'; delete i.said } film.dmg = 1; film.cap = cap; const t = trim(raw, edits(), none); return [t.cat.items.find((i) => i.id === film.id), t.cuts.some((c) => c.item === film.id)] as const }
+    const [party, cut] = go('Happy birthday.'), [old] = go('He is four years old here.'), [plain] = go('A lawn.')
+    expect([party, cut]).toEqual([undefined, false]); expect([old!.d.length, old!.dmg, old!.star]).toEqual([4, undefined, -1]); expect(plain!.dmg).toBe(1)
+  })
+  it('holds back a picture of a sign that says what grade someone is in, and calls a toddler a child', () => {
+    const raw = library(), id = raw.items[0].id; raw.items[0].cap = 'A toddler waves. Two toddlers sleep.'; raw.items[0].tags = ['toddler']
+    const go = (sign: string) => trim(raw, edits(), none, (i) => (i === id ? sign : '')).cat.items.find((i) => i.id === id)
+    expect(go('Welcome to the Fifth Grade Play')).toBeUndefined(); const i = go('50th Street')!; expect([i.cap, i.tags]).toEqual(['A child waves. Two children sleep.', ['child']])
+  })
+  it('shows a birthday film with its date when Conor said so for that one, and still says only the year', () => {
+    const raw = library(), film = raw.items.find((i) => i.k === 's')!, m = raw.moments.find((m) => raw.items.slice(m.from, m.to).includes(film))!, rest = raw.items.slice(m.from, m.to).filter((i) => i !== film)
+    film.ev = ["The camcorder's own date, June 12, 1971, is burned into the picture."]; film.cap = 'Happy birthday. It was June.'; m.title = "Otis's Birthday"
+    for (const i of rest) { i.ev = i.k === 's' ? film.ev : []; i.cap = 'Happy birthday.' }
+    const c = trim(raw, edits(), none, undefined, new Set([film.id])).cat, i = c.items.find((x) => x.id === film.id)!, x = c.moments.find((x) => c.items.slice(x.from, x.to).includes(i))!
+    expect([i.d.length, i.cap, i.db, i.conf]).toEqual([4, undefined, undefined, 2]); expect(x.to - x.from).toBe(1)
+    for (const r of rest) expect(c.items.some((y) => y.id === r.id)).toBe(r.k !== 's')
+  })
+  it('calls a kindergarten a school', () => {
+    const raw = library(); raw.items[0].name = 'Kindergarten Graduation'; raw.items[0].cap = 'A preschool stage. Two kindergartners wave.'
+    const i = trim(raw, edits(), none).cat.items.find((x) => x.id === raw.items[0].id)!
+    expect([i.name, i.cap]).toEqual(['School Graduation', 'A school stage. Two students wave.'])
+  })
+  it('leaves out an airplane number', () => {
+    const raw = library(); raw.items[0].name = 'The Yellow Plane N12345'; raw.items[0].cap = 'A yellow plane, N12345, on the grass. Green hills.'
+    const i = trim(raw, edits(), none).cat.items.find((x) => x.id === raw.items[0].id)!
+    expect([i.name, i.cap]).toEqual(['The Yellow Plane', 'A yellow plane, on the grass. Green hills.'])
+    for (const n of ['N12345', 'N1A', 'N42B']) expect(reaches(n), n).toBe(true)
+    for (const n of ['N 5th', 'NATO', 'N5']) expect(reaches(n), n).toBe(false)
+  })
 })
 
 describe('search', () => {
@@ -195,14 +352,22 @@ describe('search', () => {
     expect(String(read('search.json'))).toContain(secret)
     for (const f of s.files) expect((await f.bytes()).includes(secret), f.address).toBe(false)
     const up = JSON.parse(String(await get('search.json'))) as { items: string[]; rows: number[]; times: (number | null)[]; usual: number[] }, dots = await get('pictures.bin'), list = JSON.parse(String(await s.files.find((f) => f.address === 'lib/catalog.json')!.bytes())) as Catalog
-    expect([...up.items].sort()).toEqual(list.items.map((i) => i.id).sort())
+    // A birthday isn't there to compare: the pictures most like it are the ones from the same week.
+    const parties = new Set(list.traditions!.find((l) => l.key === 'birthday')!.items); expect(parties.size).toBeGreaterThan(0)
+    expect([...up.items].sort()).toEqual(list.items.map((i) => i.id).filter((id) => !parties.has(id)).sort())
     expect(Object.keys(up).sort()).toEqual(['items', 'rows', 'scale', 'shape', 'times', 'usual'])
     expect(JSON.stringify(up)).not.toContain('made-up')
     expect(dots.length).toBe(up.rows.length * 4)
-    up.rows.forEach((r, n) => { const it = raw.get(up.items[r])!; expect(dots[n * 4]).toBe(it.n); if (it.k === 's') expect([2, 6]).toContain(up.times[n]); else expect(up.times[n]).toBeNull() })
-    up.items.forEach((id, i) => expect(up.usual[i]).toBe(all().reverse().indexOf(id) / 100))
+    up.rows.forEach((r, n) => { const it = raw.get(own(up.items[r]))!; expect(dots[n * 4]).toBe(it.n); if (it.k === 's') expect([2, 6]).toContain(up.times[n]); else expect(up.times[n]).toBeNull() })
+    up.items.forEach((id, i) => expect(up.usual[i]).toBe(all().reverse().indexOf(own(id)) / 100))
     expect(dots.includes(raw.get(secret)!.n)).toBe(false)
     expect((await get('words.txt')).toString()).toBe('lake\nkite\n0ing\n01984\n0a')
+  }, 60_000)
+  it("comes out the same however the library packed it, so it doesn't say what was kept beside what", async () => {
+    const files = async (ids: string[]) => { pack(ids); const s = await make({ ...p, library: lib }, { dist, dry: true }); return Promise.all(['search.json', 'pictures.bin'].map(async (f) => sha(await s.files.find((x) => x.address === `lib/search/${f}`)!.bytes()))) }
+    // Only `usual` differs, since this test numbers it by where each one was packed.
+    const ids = all(), a = await files(ids), b = await files([...ids].reverse())
+    expect(b[1]).toBe(a[1])
   }, 60_000)
   it("finds a film at the second something's in it, and never the hidden picture", async () => {
     rmSync(join(lib, 'search'), { recursive: true, force: true }); packUp(lib)
@@ -213,7 +378,7 @@ describe('search', () => {
     const words = String(await get('search/words.txt')).split('\n'), rows = new Map(words.map((w, i) => [w, i + 1])), eyes = (list: Pack, dots: Buffer, ids: string[]): Eyes => { const all = new Pictures(list, whole(model), whole(dots), ids); return { knows: (w) => rows.has(w), look: async (t) => all.look(pieces(split(t), rows, 16)) } }
     const model = await get('search/words.bin'), seen = eyes(JSON.parse(String(await get('search/search.json'))), await get('search/pictures.bin'), up.items.map((i) => i.id)), world = worldOf(up)
     const found = await ask(world, SIGHTS.film, seen)
-    expect(found.hits.map((i) => up.items[i].id)).toEqual([film.id]); expect(found.at[0][1]).toBe(9); expect(up.items[found.hits[0]].a).toBe(0)
+    expect(found.hits.map((i) => own(up.items[i].id))).toEqual([film.id]); expect(found.at[0][1]).toBe(9); expect(up.items[found.hits[0]].a).toBe(0)
     expect((await ask(world, SIGHTS.hidden, seen)).hits).toEqual([])
     // The same search would find it in the files as they were packed.
     const before = await ask(worldOf(raw), SIGHTS.hidden, eyes(packed as never, read('pictures.bin'), raw.items.map((i) => i.id)))
@@ -221,7 +386,7 @@ describe('search', () => {
   }, 60_000)
   it('stops when they no longer fit the library', async () => {
     const go = () => make({ ...p, library: lib }, { dist, dry: true }), ids = all()
-    pack(ids.filter((i) => i !== cat.items[3].id)); await expect(go()).rejects.toThrow(/1 shown pictures or films aren't in them/)
+    pack(ids.filter((i) => i !== own(cat.items[3].id))); await expect(go()).rejects.toThrow(/1 shown pictures or films aren't in them/)
     pack([...ids, 'pffffffffff']); await expect(go()).rejects.toThrow(/no longer has/)
     pack(ids, (s) => { s.times = s.times.map((t) => t && t + 900) }); await expect(go()).rejects.toThrow(/isn't inside the film/)
     pack(ids, (s) => { (s.shape as { parts: object }).parts = { word: { at: 0, n: 4, byte: 1 } } }); await expect(go()).rejects.toThrow(/isn't in the form/)
@@ -275,8 +440,8 @@ describe('taking turns', () => {
   /** A clock that only moves when someone waits, and things that happen at a time. */
   const start = (at: Record<number, () => void> = {}) => {
     rmSync(dir, { recursive: true, force: true }); mkdirSync(dir)
-    const s = { t: 1e6, why: '' }, plan = Object.entries(at).map(([k, f]) => [1e6 + Number(k) * 1000, f] as const)
-    return { s, turns: new Turns(dir, () => {}, true, { now: () => s.t, trouble: () => s.why, sleep: async (ms) => { s.t += ms; for (const [when, f] of plan) if (when > s.t - ms && when <= s.t) f() } }), secs: () => (s.t - 1e6) / 1000 }
+    const s = { t: 1e6, why: '', free: 1e12 }, plan = Object.entries(at).map(([k, f]) => [1e6 + Number(k) * 1000, f] as const)
+    return { s, turns: new Turns(dir, () => {}, true, { now: () => s.t, trouble: () => s.why, free: () => s.free, sleep: async (ms) => { s.t += ms; for (const [when, f] of plan) if (when > s.t - ms && when <= s.t) f() } }), secs: () => (s.t - 1e6) / 1000 }
   }
   it('keeps the turn for 20 minutes without resting because of its own file, then leaves it for a while', async () => {
     const { s, turns, secs } = start()
@@ -299,10 +464,15 @@ describe('taking turns', () => {
     const { s, turns, secs } = start({ 10: () => { expect(there('pause')).toBe(false); s.why = '' } })
     await turns.ready(); s.why = 'short on memory'; await turns.ready(); expect(secs()).toBe(360)
   })
+  it('stops and gives the turn back when the disk is nearly full', async () => {
+    const { s, turns } = start()
+    await turns.ready(); s.free = 29e9
+    await expect(turns.ready()).rejects.toThrow('Less than 30 GB'); expect(there('pause')).toBe(false)
+  })
   it('clears its own file after being stopped, and stays out of the way of the turn it runs in', async () => {
     start(); writeFileSync(pause, 'conversion'); new Turns(dir, () => {}, true); expect(there('pause')).toBe(false)
     writeFileSync(pause, 'milan'); process.env.FAMILY_TURN = 'milan'
-    try { await new Turns(dir, () => {}, false, { now: () => 0, trouble: () => '', sleep: () => { throw new Error('waited') } }).ready() } finally { delete process.env.FAMILY_TURN }
+    try { await new Turns(dir, () => {}, false, { now: () => 0, trouble: () => '', free: () => 6e9, sleep: () => { throw new Error('waited') } }).ready() } finally { delete process.env.FAMILY_TURN }
     expect([readFileSync(pause, 'utf8'), readdirSync(dir).includes('resting')]).toEqual(['milan', false]); void resting
   })
 })

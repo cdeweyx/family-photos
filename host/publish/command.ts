@@ -20,7 +20,7 @@ const args = process.argv.slice(2), has = (f: string) => args.includes(f), what 
 const home = process.env.FAMILY_KEYS ?? join(homedir(), '.config/family-photos')
 /** Made-up tries never use the real password or the real file key. */
 const file = (name: string) => join(home, fake ? `made-up-${name}` : name)
-const KEY = 'file-key', PASSWORD = 'site-password', STORAGE = 'storage-key.json'
+const KEY = 'file-key', PASSWORD = 'site-password', STORAGE = 'storage-key.json', /** Which films may show the date burned into them. It names scenes, so it stays on this Mac. */ DATED = 'shown-with-date.json'
 const stop = (s: string): never => { console.error(s); process.exit(1) }
 const save = (f: string, s: string) => { mkdirSync(dirname(f), { recursive: true, mode: 0o700 }); writeFileSync(f, s, { mode: 0o600 }); chmodSync(f, 0o600) }
 
@@ -53,8 +53,14 @@ function password(): string {
 }
 const mb = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(2)} GB` : `${(n / 1e6).toFixed(1)} MB`)
 const say = (s: string) => { if (!quiet) process.stdout.write(`\r\x1b[K${s}`); else if (/00 of|Made a film|Waiting|Took/.test(s)) console.log(s) }
-const real: Places = { library: paths.library, originals: paths.originals, out: resolve(process.env.FAMILY_SITE ?? join(dirname(paths.library), 'site')) }
-const places = async (): Promise<Places> => (fake ? madeUp(resolve(process.env.FAMILY_MADE_UP ?? join(root, '.context/tmp/made-up'))).then((p) => { packUp(p.library); return p }) : (mkdirSync(real.out, { recursive: true }), real))
+const real: Omit<Places, 'key'> = { library: paths.library, originals: paths.originals, out: resolve(process.env.FAMILY_SITE ?? join(dirname(paths.library), 'site')) }
+const places = async (): Promise<Places> => {
+  const key = fileKey(true)
+  if (!fake) { mkdirSync(real.out, { recursive: true }); const list = file(DATED); return { ...real, key, dated: existsSync(list) ? JSON.parse(readFileSync(list, 'utf8')) as string[] : [] } }
+  const p = await madeUp(resolve(process.env.FAMILY_MADE_UP ?? join(root, '.context/tmp/made-up')))
+  packUp(p.library)
+  return { ...p, key }
+}
 
 function table(s: Site) {
   const by = new Map<string, [n: number, size: number, guess: number]>()
@@ -109,7 +115,7 @@ const jobs: Record<string, () => Promise<void>> = {
   /** Makes room on this Mac: deletes films it made, once each is found in storage at its full size and opens with the file key. Nothing changes online. */
   async clear() {
     const p = await places(), s = await make(p, { dry: true, say, dist: join(root, 'web/public') }), to = await store(), there = await to.list(), name = await namer(fileKey()), key = fileKey()
-    const films = new Map(s.files.filter((f) => f.kind === 'Films' && !f.guess).map((f) => [/original\/([^?]+)/.exec(f.address)![1], f])), free = () => { const d = statfsSync(p.out); return d.bavail * d.bsize }
+    const films = new Map(s.files.filter((f) => f.kind === 'Films' && !f.guess).map((f) => [f.own!, f])), free = () => { const d = statfsSync(p.out); return d.bavail * d.bsize }
     const gone = await clear(p.out, () => free() > 35e9, async (id) => { const f = films.get(id); if (!f) return false; const n = await name(f.what); return there.get(n) === f.size && (await to.opens(n, key)) && !(await to.opens(n, null)) })
     if (!quiet) process.stdout.write('\r\x1b[K')
     console.log(`Cleared ${gone.films} films from this Mac, ${mb(gone.size)}. They're still in storage. ${mb(free())} is free.`)

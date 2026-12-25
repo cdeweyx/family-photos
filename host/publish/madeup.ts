@@ -21,7 +21,7 @@ ${face ? '<circle cx="150" cy="105" r="30" fill="#f2cda8"/><circle cx="140" cy="
 <text x="14" y="${(300 * h) / w - 16}" font-family="Helvetica" font-size="15" fill="#fff">Made up, ${words} ${n}</text></svg>`)
 
 export async function madeUp(root: string, o: { each?: number; films?: number } = {}): Promise<Places> {
-  const p = { library: join(root, 'library'), originals: join(root, 'originals'), out: join(root, 'site') }, done = join(p.library, 'catalog.json')
+  const p = { library: join(root, 'library'), originals: join(root, 'originals'), out: join(root, 'site'), key: 'ab'.repeat(32) }, done = join(p.library, 'catalog.json')
   if (existsSync(done)) return p
   rmSync(root, { recursive: true, force: true })
   for (const d of ['media/s', 'media/m', 'media/r/s', 'media/r/m', 'media/r/l', 'media/flip', 'said']) mkdirSync(join(p.library, d), { recursive: true })
@@ -62,6 +62,8 @@ export async function madeUp(root: string, o: { each?: number; films?: number } 
     const [t, t2] = spanOf(DAYS[k])
     moments.push({ id: `Album (1)|secret folder ${k}`, from, to: items.length, hero: items[from + 1].id, t, t2, conf: 4, title, place: k % 2 ? 'Fernhill, Oregon' : 'Lake Wren' })
   }
+  // A moment with nothing worth showing large. It waits behind its year's cover, and going back from it once lost every album.
+  { const from = items.length, [t, t2] = spanOf('2009-12-05'); for (let i = 0; i < 2; i++, n++) await add(n, 11, '2009-12-05', { star: -1, name: 'Blurry Boots' }); moments.push({ id: 'Album (1)|secret folder blurry', from, to: items.length, hero: items[from].id, t, t2, conf: 4, title: 'Blurry Boots' }) }
   // The hidden one, magenta, in the middle of the third moment, with a title written for it.
   const secret = await add(9999, 2, DAYS[2], { name: 'A Secret Nobody Sees' }, 300), it = items.pop()!
   writeFileSync(join(p.originals, files[secret]), await sharp({ create: { width: 1500, height: 1000, channels: 3, background: '#ff00ff' } }).jpeg().toBuffer())

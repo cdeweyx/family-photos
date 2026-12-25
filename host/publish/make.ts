@@ -1,5 +1,5 @@
 // Works out everything the hosted site is made of. It only ever reads the library and the originals: what it makes goes in a folder of its own.
-import { createHash } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
@@ -14,9 +14,11 @@ import { search } from './search.ts'
 import { each } from './store.ts'
 import { Turns } from './turns.ts'
 
-export interface Places { library: string; originals: string; /** Where this keeps its own work. */ out: string }
-/** One file that goes up. `what` is its name before it's scrambled. */
-export interface Made { what: string; address: string; kind: Kind; size: number; bytes(): Promise<Buffer>; /** Not made yet, so the size is a guess. */ guess?: boolean; /** Something of the same picture or film isn't made yet, so its name will change. */ early?: boolean }
+export interface Places { library: string; originals: string; /** Where this keeps its own work. */ out: string; /** What the online ids are made from: the file key. */ key: string; /** Films that go up with the date burned into them, because Conor said so for each one. Any other stays home. */ dated?: string[] }
+/** What a picture is called online. The library's own ids come from where a file is kept, and a scene's also says which tape it's on and how far along, so they stay home. */
+export const online = (key: string) => (id: string) => `${id[0]}${createHmac('sha256', key).update(`id ${id}`).digest('hex').slice(0, 10)}${id.includes('-') ? '-00000' : ''}`
+/** One file that goes up. `what` is its name before it's scrambled, and `own` is the library's id for the picture. */
+export interface Made { what: string; own?: string; address: string; kind: Kind; size: number; bytes(): Promise<Buffer>; /** Not made yet, so the size is a guess. */ guess?: boolean; /** Something of the same picture or film isn't made yet, so its name will change. */ early?: boolean }
 export type Kind = 'Small and medium pictures' | 'Large pictures' | 'Films' | 'Flipbooks' | 'Tiny-picture sheets' | 'Spoken words' | 'Search' | 'The page and its list'
 export interface Site { release: string; files: Made[]; notes: string[]; /** Ids that stay home, for checking they did. */ hidden: string[]; films: { secs: number; todo: number } }
 /** The long edge of the largest picture online. */
@@ -51,8 +53,9 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
   const json = (f: string) => JSON.parse(readFileSync(join(lib, f), 'utf8'))
   if (!existsSync(join(lib, 'edits.jsonl'))) throw new Error("edits.jsonl is missing, so there's no way to know what's hidden. Nothing was published.")
   const raw: Catalog = json('catalog.json'), originals: Record<string, string> = json('files.json')
-  const t = trim(raw, readEdits(readFileSync(join(lib, 'edits.jsonl'), 'utf8')), (id): Line[] => { const f = join(lib, 'said', `${id}.json`); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : [] })
-  const book = new Notebook(join(out, 'notebook.json')), files: Made[] = [], cuts = new Map(t.cuts.map((c) => [c.item, c])), films = { secs: 0, todo: 0, made: 0 }
+  const t = trim(raw, readEdits(readFileSync(join(lib, 'edits.jsonl'), 'utf8')), (id): Line[] => { const f = join(lib, 'said', `${id}.json`); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : [] },
+    (id) => { const f = join(lib, 'analysis/vision', `${id}.json`); return existsSync(f) ? ((JSON.parse(readFileSync(f, 'utf8')).ocr ?? []) as { text: string }[]).map((x) => x.text).join(' ') : '' }, new Set(p.dated))
+  const book = new Notebook(join(out, 'notebook.json')), files: Made[] = [], cuts = new Map(t.cuts.map((c) => [c.item, c])), films = { secs: 0, todo: 0, made: 0 }, as = online(p.key)
   const original = (id: string) => { const f = originals[id] && resolve(orig, originals[id]); if (!f || !within(f, orig)) throw new Error("A picture's original isn't where the library says."); return f }
   /** The Worker's own list of addresses decides what each file is called, so nothing goes up that it can't serve. */
   const named = (address: string, z: string) => { const f = find(address, new URLSearchParams({ z }), 'RELEASE'); if (!f) throw new Error(`The site has no address like ${address.replace(/[0-9a-f]{10}/, '…')}.`); return f.name }
@@ -82,7 +85,7 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
 
     it.z = sha(mine.map((m) => m.sum).join()).slice(0, 12)
     const early = mine.some((m) => m.guess)
-    for (const m of mine) files.push({ what: named(m.address, it.z), address: `${m.address}?z=${it.z}`, kind: m.kind, size: m.size, bytes: m.bytes, ...(m.guess && { guess: true }), ...(early && { early }) })
+    for (const m of mine) files.push({ what: named(m.address.replace(it.id, as(it.id)), it.z), own: it.id, address: `${m.address.replace(it.id, as(it.id))}?z=${it.z}`, kind: m.kind, size: m.size, bytes: m.bytes, ...(m.guess && { guess: true }), ...(early && { early }) })
     if (++done % 50 === 0) say(`Went through ${done} of ${t.cat.items.length} pictures and films`)
 
     /** The page zooms in until a picture has no more to give, so it has to know the size of the file that's here, not the original's. The shape stays exactly as it was: a file is whole dots, so its own can be a hair off. */
@@ -141,23 +144,34 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
   const page = new Map<string, Buffer>(), sheets = await sheet(t.cat.items, lib)
   sheets.forEach((b, n) => page.set(`lib/media/micro-${n}.jpg`, b))
   t.cat.micro = { stamp: sha(Buffer.concat(sheets)).slice(0, 12), pages: sheets.length, cell: CELL, page: PAGE }
-  const list = JSON.stringify(t.cat), wrong = audit(list + [...t.lines.values()].map(() => '').join(''), raw, t.hidden)
+  const wrong = audit(JSON.stringify(t.cat) + [...t.lines.values()].map(() => '').join(''), raw, t.hidden)
   for (const l of t.lines.values()) wrong.push(...audit(JSON.stringify({ said: l.map((x) => x[2]) }), raw, t.hidden))
   if (wrong.length) throw new Error(`Something private is still in what would go up: ${[...new Set(wrong)].join(', ')}. Nothing was published.`)
+  // From here on everything goes by its online id.
+  const shown = t.cat.items.map((i) => i.id), renamed = (l: { items: string[]; front?: string }[] = []) => { for (const x of l) { x.items = x.items.map(as); if (x.front) x.front = as(x.front) } }
+  if (new Set(raw.items.map((i) => as(i.id))).size !== raw.items.length) throw new Error('Two pictures came out with one name. Nothing was published.')
+  for (const i of t.cat.items) i.id = as(i.id)
+  for (const m of t.cat.moments) if (m.hero) m.hero = as(m.hero)
+  for (const q of t.cat.people) { q.id = as(q.id); if (q.front) q.front = as(q.front); for (const f of q.faces) f.item = as(f.item) }
+  renamed(t.cat.traditions); renamed(t.cat.places)
+  const list = JSON.stringify(t.cat)
   page.set('lib/catalog.json', Buffer.from(list))
   const { name } = json('settings.json') as { name?: string }
   page.set('lib/settings.json', Buffer.from(JSON.stringify({ name, hosted: true })))
   page.set('api/edits', Buffer.from('[]'))
-  for (const [f, b] of search(lib, new Set(raw.items.map((i) => i.id)), t.cat.items.map((i) => i.id), new Map(t.cuts.map((c) => [c.item, c])))) {
+  // What a picture looks like, in numbers, finds the ones most like it. For a birthday that's what was taken the same week, so those are only found by their words.
+  for (const [f, b] of search(lib, new Set(raw.items.map((i) => i.id)), shown.filter((id) => !t.apart.has(id)), new Map(t.cuts.map((c) => [c.item, c])), as)) {
     if (t.hidden.some((h) => b.includes(h))) throw new Error('A hidden picture is still in the search files. Nothing was published.')
     page.set(f, b)
   }
   for (const f of ['name', 'name-phone', 'name-icon']) if (existsSync(join(lib, `${f}.svg`))) page.set(`lib/${f}.svg`, drawing(readFileSync(join(lib, `${f}.svg`), 'utf8')))
   for (const [f, b] of await built(o.dist)) page.set(f, b)
+  const home = new Set([...raw.items.flatMap((i) => (i.v ? [i.id, i.v] : [i.id])), ...raw.people.map((q) => q.id)])
+  for (const [f, b] of page) if (/^lib\/.*json$/.test(f)) for (const [w] of String(b).matchAll(/[a-z][0-9a-f]{10}(?:-\d{5})?/g)) if (home.has(w) || home.has(w.slice(0, 11))) throw new Error("The library's own name for a picture or a tape is still in what would go up. Nothing was published.")
   const release = sha([...page].map(([f, b]) => f + sha(b)).sort().join()).slice(0, 12)
   for (const [f, b] of page) files.push({ what: find(f === 'index.html' ? '' : f, new URLSearchParams(), release)?.name ?? named(f, ''), address: f === 'index.html' ? '' : f, kind: f.includes('micro-') ? 'Tiny-picture sheets' : f.startsWith('lib/search/') ? 'Search' : 'The page and its list', size: b.length, bytes: async () => b })
   if (!o.dry) book.save(true)
-  return { release, files, notes: t.notes, hidden: t.hidden, films }
+  return { release, files, notes: t.notes, hidden: [...t.hidden, ...t.hidden.map(as)], films }
 }
 
 /** Deletes films from this Mac that are safely in storage, biggest first, until there's enough room. `stored` has to say yes for each one. */
