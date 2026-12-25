@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Catalog, Item, Moment } from '../web/src/core/types.ts'
-import { close, everything, moments, single, years } from '../web/src/river/layout.ts'
+import { close, everything, layAll, moments, restAt, single, years } from '../web/src/river/layout.ts'
 import { bound } from '../web/src/river/binding.ts'
 import { ageless, captionOf, filed, tellsAge, timeline, unfit, when } from '../web/src/river/groups.ts'
 import { applyEdits, spanOf } from '../shared/apply.ts'
@@ -70,6 +70,15 @@ describe('layouts', () => {
       const dy = Math.abs(r[a * 4 + 1] - r[b * 4 + 1]) - (r[a * 4 + 3] + r[b * 4 + 3]) / 2
       if (dx < -0.6 && dy < -0.6) throw new Error(`${a} and ${b} overlap in ${k}`)
     }
+  })
+  it.each([[1440, 700], [393, 560], [844, 276]])('rests on every picture somewhere real, even one whose moment waits behind the cover (%i wide)', (w, h) => {
+    // Nothing in the Christmas of 1969 is worth showing large, so from a year away none of it is drawn.
+    const c = made([['1969-07-04', 9], ['1969-12-25', 2], ['1998-08-29', 40]]); for (const i of [9, 10]) c.items[i].star = -1
+    const g = timeline(c), s = { ...stage, w, h }, l = layAll(c.items, g, s), poor = g.find((x) => x.items.includes(9))!
+    expect(poor.items.some((i) => l[1].alpha[i] > 0)).toBe(false)
+    for (const z of [1, 2, 3]) for (const x of g) for (const i of x.items) { const at = restAt(l[z], x.items, i, w); expect(Number.isFinite(at), `${i} at ${z}`).toBe(true); expect(at).toBeGreaterThan(0); expect(at).toBeLessThan(w) }
+    // It's behind the cover, and the cover takes the middle.
+    expect(restAt(l[1], poor.items, 9, w)).toBe(w / 2)
   })
   it('lays an open year in one row on a phone held sideways, as tall as the room allows', () => {
     const s = { ...stage, w: 844, h: 276 }, l = years(cat.items, groups, s), shown = cat.items.map((_, i) => i).filter((i) => l.alpha[i])
