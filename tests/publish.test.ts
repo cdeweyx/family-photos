@@ -339,7 +339,7 @@ describe("where something sits never says when it was", () => {
     expect(heard(['We had a great time.', 'Otis goes in for surgery on Monday.', 'How are you, Juniper?', 'Good.'])).toEqual(['We had a great time.', 'How are you, Juniper?', 'Good.'])
     expect(heard(['Did that happen to your elbow?', 'You had a boo-boo.', 'Yes, and I cried.', 'But it is better now?', 'Show me your room.'])).toEqual(['Show me your room.'])
     expect(heard(['They took her to the', 'hospital on Friday.', 'Pass the plates.'])).toEqual(['Pass the plates.'])
-    for (const s of ['He got his ankle hurt.', 'She broke her arm.', 'Juniper was sick all week.', 'He was in the hospital.', 'Thank you for our good health.']) expect(ails(s), s).toBe(true)
+    for (const s of ['He got his ankle hurt.', 'She broke her arm.', 'I broke my hands up.', "Lift your leg, it's broken.", 'Juniper was sick all week.', 'He was in the hospital.', 'Thank you for our good health.']) expect(ails(s), s).toBe(true)
     for (const s of ['Juniper plays doctor', 'A church used as a hospital long ago.', "You're going to hurt yourself on this step.", 'A close shot of a painted boat', 'Girl with glasses', 'Put your hand right here.', 'Good eye.']) expect(ails(s), s).toBe(false)
     const raw = library(), it = raw.items[raw.moments[7].from]; it.name = 'After the surgery'; it.cap = 'A porch swing. Otis broke his wrist.'
     const c = trim(raw, edits(), none).cat, got = c.items.find((i) => i.id === it.id)!; expect([got.name, got.cap]).toEqual([undefined, 'A porch swing.']); expect(audit(JSON.stringify(c), raw, [])).toEqual([])
