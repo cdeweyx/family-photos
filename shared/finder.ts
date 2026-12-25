@@ -10,7 +10,7 @@ export interface Found { hits: number[]; at: [number, number][] }
 /** With no `eyes` (their files are missing, or not here yet) it still answers, by words. */
 export async function search(w: World, q: string, eyes: Eyes | null): Promise<Found> {
   let seen: Seen | null = null
-  const hits = await answer(w, q, eyes && (async (t) => (seen = await eyes.look(t))?.like ?? null), eyes ? (t) => eyes.knows(t) : undefined)
+  const like = new Set<number>(), hits = await answer(w, q, eyes && (async (t) => (seen = await eyes.look(t))?.like ?? null), eyes ? (t) => eyes.knows(t) : undefined, TUNED, like)
   const s = seen as Seen | null
-  return { hits, at: s ? hits.flatMap((i): Found['at'] => (s.like[i] >= TUNED.words && s.at[i] >= 0 ? [[i, s.at[i]]] : [])) : [] }
+  return { hits, at: s ? hits.flatMap((i): Found['at'] => (like.has(i) && s.at[i] >= 0 ? [[i, s.at[i]]] : [])) : [] }
 }
