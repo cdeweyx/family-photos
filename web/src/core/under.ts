@@ -36,6 +36,8 @@ export function lengthen() {
   addEventListener('scroll', back, { passive: true })
   addEventListener('pageshow', back)
   addEventListener('resize', back)
+  // Enter can take the box away with no word that it's gone.
+  addEventListener('keyup', back)
   // The keyboard takes a moment to go, and the window's only its full size again after it.
   eye?.addEventListener('resize', back)
   addEventListener('focusout', () => { for (const t of [60, 400]) setTimeout(back, t) })

@@ -64,7 +64,8 @@ html.long { height: auto; overflow: visible; }
 .long body { position: relative; height: calc(100dvh + var(--sink)); overflow: visible; background: none; }
 .long #app { height: 100%; overflow: visible; background: none; }
 .long .stage { position: absolute; inset: 0 0 auto; height: calc(100dvh + var(--sink)); }
-.long:is(.pinned, .typing) .stage, .long.typing .marbles { position: fixed; }
+.long:is(.pinned, .typing) .stage, .long.typing .marbles { position: fixed; } .long.typing .marbles { height: 80dvh; }
+.long :is(.top, .dock, .also) { touch-action: pinch-zoom; }
 .long input { touch-action: pan-x; }
 .long:has(.showing) { background: #07090d; }
 
