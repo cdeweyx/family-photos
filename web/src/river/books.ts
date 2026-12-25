@@ -25,7 +25,7 @@ void main() { at = uv.xyz; light = uv.w; c = tint; kind = int(pos.w + 0.5); gl_P
 /** Everything about a book that isn't its cover. */
 const FS = `#version 300 es
 precision highp float;
-in vec3 at; in float light; in vec4 c; flat in int kind;
+in vec3 at; in float light; in vec4 c; flat in int kind;${EVEN}
 out vec4 o;
 void main() {
   vec4 k = c;

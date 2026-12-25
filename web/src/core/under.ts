@@ -40,5 +40,5 @@ export function lengthen() {
   eye?.addEventListener('resize', back)
   addEventListener('focusout', () => { for (const t of [60, 400]) setTimeout(back, t) })
   // Nothing one finger does moves or bounces it, and two can still zoom in. The small albums in Play are the one thing that scrolls, and they only go sideways.
-  addEventListener('touchmove', (e) => { if (e.cancelable && e.touches.length < 2 && !near() && !(e.target as Element).closest?.('.little, input')) e.preventDefault() }, { passive: false })
+  addEventListener('touchmove', (e) => { if (e.cancelable && (e as TouchEvent).touches.length < 2 && !near() && !(e.target as Element).closest?.('.little, input')) e.preventDefault() }, { passive: false })
 }
