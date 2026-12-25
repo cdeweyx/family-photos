@@ -84,7 +84,8 @@ ul { list-style: none; }
 .dock > * { height: 56px; border-radius: 99px; flex: none; }
 .dock > button { width: 56px; display: grid; place-items: center; }
 .dock button:active { scale: 1; }
-.dock .play { color: #fff; }
+.dock .play { color: #fff; } .dock .play span { display: none; }
+@media (min-width: 1280px) { .dock > .play { width: auto; padding: 0 24px 0 18px; display: flex; align-items: center; gap: 8px; font: 400 var(--f3)/1 var(--serif); } .dock .play span { display: block; } }
 .dock .bar { display: flex; align-items: center; padding: 0 5px 0 24px; touch-action: none; cursor: grab; user-select: none; }
 .dock .bar:active { cursor: grabbing; }
 /* The words in the bar are drawn in the glass itself, bent by the lens. These hold their places and take the clicks. */
@@ -196,6 +197,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
   .top { padding: 10px 18px 0; }
   .headline { left: 18px; top: 16px; } .up .headline, .up.home .spine { opacity: 0; } .up.home .spine button { pointer-events: none; }
   .spine button { width: calc(175px * var(--k)); height: calc(40.2px * var(--k)); } .spine img { width: calc(203px * var(--k)); height: calc(68.2px * var(--k)); }
+  .show-keys { right: 50%; translate: 50% 0; }
   .dock { bottom: 18px; gap: 9px 7px; flex-wrap: wrap; justify-content: center; width: 100vw; }
   .dock > * { height: 52px; } .dock > button { width: 52px; }
   .dock .bar { padding: 0 4px; } .dock .bar button { height: 44px; padding: 0 11.5px; }

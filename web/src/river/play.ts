@@ -18,12 +18,14 @@ let turn = 0
 export function picks(space: Space): number[] {
   const { items } = space
   const worth = (i: number) => items[i].q + (items[i].face ?? 0) * 0.5 + (items[i].loved ? 2 : 0) - (items[i].dmg ? 9 : 0)
+  // One marked as weak is never on a cover, and never stops here either.
+  const fit = (i: number) => worth(i) > 0.2 && items[i].star !== -1
   const years = new Map<string, number[]>()
   // Where someone chose by eye, that's what plays, along with anything loved since.
   const chosen = new Set(space.groups.filter((g) => g.items.some((i) => items[i].pl)).map((g) => g.band))
   for (const g of space.groups) {
     if (chosen.has(g.band)) { years.set(g.band, [...(years.get(g.band) ?? []), ...g.items.filter((i) => items[i].pl || items[i].loved)]); continue }
-    const best = [...g.items].sort((a, b) => worth(b) - worth(a)).filter((i) => worth(i) > 0.2)
+    const best = [...g.items].sort((a, b) => worth(b) - worth(a)).filter(fit)
     // The second has to be a different minute, not the same shot again.
     const second = g.items.length > 7 ? best.find((i) => i !== best[0] && Math.abs(g.items.indexOf(i) - g.items.indexOf(best[0])) > 2) : undefined
     const mine = [best[0], second].filter((i): i is number => i !== undefined)

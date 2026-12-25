@@ -57,7 +57,7 @@ export class Pool {
   private pending = new Map<number, number>()
   /** Ones that didn't come, how often, and when to ask again: soon at first, then once a minute. The server may only be restarting. */
   private failed = new Map<number, { n: number; at: number }>()
-  /** When the next of those is due, in milliseconds, or 0. */
+  /** When the next of those still wanted is due, in milliseconds, or 0. */
   get due() { let at = 0; for (const f of this.failed.values()) at = at ? Math.min(at, f.at) : f.at; return at }
   private ready: { item: number; levels: (ImageBitmap | Pixels)[] }[] = []
   private frame = 0
@@ -103,6 +103,7 @@ export class Pool {
       this.dec.cancel(job)
       this.pending.delete(it)
     }
+    for (const it of this.failed.keys()) if (!keep.has(it)) this.failed.delete(it)
     for (let i = 0; i < max && this.pending.size < this.spec.inflight; i++) {
       const it = list[i]
       if (this.slotOf[it] >= 0 || this.pending.has(it) || (this.failed.get(it)?.at ?? 0) > performance.now()) continue
@@ -112,11 +113,13 @@ export class Pool {
       started++
       const id = this.items[it].id
       const job = this.dec.get({ url, w: this.spec.cell[0], h: this.spec.cell[1], mips: this.spec.mips, rot: this.spec.rot ? this.items[it].rot ?? 0 : 0, fit: 'stretch', raw: RAW }, (levels) => {
-        if (this.pending.get(it) === job) this.pending.delete(it)
+        // One that was called off on the way isn't one that didn't come.
+        const wanted = this.pending.get(it) === job
+        if (wanted) this.pending.delete(it)
         if (levels) this.failed.delete(it)
         if (levels && this.items[it]?.id === id) this.ready.push({ item: it, levels })
         else if (levels) shut(levels)
-        else if (keep.has(it)) { const n = (this.failed.get(it)?.n ?? 0) + 1; this.failed.set(it, { n, at: performance.now() + Math.min(60000, 1000 * 2 ** n) }) }
+        else if (wanted) { const n = (this.failed.get(it)?.n ?? 0) + 1; this.failed.set(it, { n, at: performance.now() + Math.min(60000, 1000 * 2 ** n) }) }
       })
       this.pending.set(it, job)
     }

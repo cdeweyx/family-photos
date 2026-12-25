@@ -219,7 +219,7 @@ function keys(e: KeyboardEvent): boolean {
   if (s.open >= 0) {
     if (e.key === ' ' && s.video) { togglePlay(); return true }
     if (e.key === 'm') { toggleMute(); return true }
-    if (e.key === 'o') { s.original(true); addEventListener('keyup', () => s.original(false), { once: true }); return true }
+    if (e.key === 'o') { s.original(true); for (const e of ['keyup', 'blur']) addEventListener(e, () => s.original(false), { once: true }); return true }
   }
   return false
 }

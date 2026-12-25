@@ -10,7 +10,7 @@ import { named, pictured, placeName, portrait } from './binding.ts'
 import { buildIndex, find, says } from './find.ts'
 import { showable } from './groups.ts'
 import { cover } from './layout.ts'
-import { play } from './play.ts'
+import { play, stop } from './play.ts'
 import { cue } from './said.ts'
 import * as Icon from './icons.tsx'
 
@@ -39,6 +39,7 @@ const clear = (): [number, number, number, number] | null => { const r = documen
 /** Looking for something, from the keyboard or anywhere else. */
 export function seek() {
   const s = live.space!
+  stop()
   typed = true
   if (choosing.value) document.querySelector<HTMLInputElement>('.find input')?.focus(); else s.throwUp()
 }
@@ -58,7 +59,7 @@ function wordsOf(cat: Catalog, small: boolean, low: boolean): Word[] {
   const seen = (l: Iterable<string>) => [...l].map((id) => index.get(id)).filter((i): i is number => i !== undefined && showable(cat.items[i]))
   /** An occasion's picture shows what it is, when one does: a bat for baseball, not whoever was there. */
   const shows = (list: number[], label: string, kind: number) => { const of = kind === 1 ? pictured(cat, label, list) : []; return of.length > 2 ? of : list }
-  const front = (id?: string) => { const i = id === undefined ? undefined : index.get(id); if (i === undefined || used.has(i)) return; used.add(i); return i }
+  const front = (id?: string) => { const i = id === undefined ? undefined : index.get(id); if (i === undefined || used.has(i) || !showable(cat.items[i])) return; used.add(i); return i }
   const book = (l: { label: string; items: string[]; front?: string }[] | undefined, n: number, kind: number): Word[] => [...(l ?? [])].sort((a, b) => b.items.length - a.items.length).slice(0, n).map((x) => ({ text: kind === 2 ? placeName(cat, x.label) : x.label, ids: new Set(x.items), first: kind === 1 ? new Set(shows(seen(x.items), x.label, kind).map((i) => cat.items[i].id)) : undefined, item: front(x.front) ?? best(shows(seen(x.items), x.label, kind), kind === 2), crop: none, kind }))
   const people = named(cat).sort((a, b) => b.faces.length - a.faces.length)
   const who = people.slice(0, 8).map((p): Word => {
@@ -71,6 +72,9 @@ function wordsOf(cat: Catalog, small: boolean, low: boolean): Word[] {
 /** Rows that fill the middle of the wheel: people, then what everyone does every year, then where. */
 /** A phone on its side has room for two rows: people, and what everyone does every year. */
 const isLow = () => innerWidth >= 700 && innerHeight < 500
+const shapeOf = () => `${innerWidth < 700}${isLow()}`
+/** Whether one of its words begins with what's typed: "car" is Carol, and isn't Oscar. */
+const starts = (name: string, typed: string) => ` ${name.toLowerCase()}`.includes(` ${typed.toLowerCase()}`)
 function seats(words: Word[], W: number, H: number) {
   const small = W < 700, kinds = [0, 1, 2].map((k) => words.filter((w) => w.kind === k).length), rows = small ? kinds.flatMap((n) => (n > 4 ? [4, n - 4] : [n])) : kinds
   const r = small ? Math.min(35, W * 0.088) : Math.min(68, Math.max(38, Math.min(W * 0.036, H * 0.06))), dx = small ? Math.min(r * 2 + 27, (W - 26) / 4) : r * 2 + (Math.max(...rows) > 6 ? 42 : 60), dy = r * 2 + (small ? Math.min(56, H * 0.082) : H < 820 ? 58 : 66), out: { x: number; y: number; r: number }[] = []
@@ -85,7 +89,7 @@ function seats(words: Word[], W: number, H: number) {
 }
 
 function Bar({ cat }: { cat: Catalog }) {
-  const set = narrowed.value, asking = choosing.value, index = useMemo(() => buildIndex(cat), [cat]), [shape, setShape] = useState(''), words = useMemo(() => wordsOf(cat, innerWidth < 700, isLow()), [cat, shape])
+  const set = narrowed.value, asking = choosing.value, index = useMemo(() => buildIndex(cat), [cat]), [shape, setShape] = useState(shapeOf), words = useMemo(() => wordsOf(cat, innerWidth < 700, isLow()), [cat, shape])
   const main = useGlass('main'), look = useGlass('find'), go = useGlass('play')
   const [text, setText] = useState(''), q = useRef(''), [n, setN] = useState(-1), [took, setTook] = useState(-1), [balls, setBalls] = useState<Marble[]>([])
   const setQ = (v: string) => { q.current = v; setText(v) }
@@ -93,9 +97,10 @@ function Bar({ cat }: { cat: Catalog }) {
   const mouse = useRef(true), asked = useRef(false)
   const s = live.space!
 
-  useEffect(() => { const turn = () => setShape(`${innerWidth < 700}${isLow()}`); addEventListener('resize', turn); return () => removeEventListener('resize', turn) }, [])
-  // The lens sits on the word that's true.
-  useLayoutEffect(() => { s.glass.chosen = main.current?.querySelector<HTMLElement>('[aria-pressed=true]') ?? null; s.wake() })
+  useEffect(() => { const turn = () => setShape(shapeOf()); addEventListener('resize', turn); return () => removeEventListener('resize', turn) }, [])
+  const [going, setGoing] = useState<string | null>(null)
+  // The lens sits on the word that's true. While everything's in the air and you're looking for something, none of them is.
+  useLayoutEffect(() => { s.glass.chosen = asking && !going ? null : main.current?.querySelector<HTMLElement>('[aria-pressed=true]') ?? null; s.wake() })
   const place = (list: Marble[], k = -1) => {
     const at = seats(words, innerWidth, innerHeight)
     const left = q.current.trim() ? list.filter((m) => m.on) : []
@@ -128,6 +133,8 @@ function Bar({ cat }: { cat: Catalog }) {
     s.wake()
     if (typed || (mouse.current && matchMedia('(hover: hover)').matches)) setTimeout(() => input.current?.focus({ preventScroll: true }), 60)
     typed = false
+    // The window changed shape in the middle of a word.
+    if (q.current) type(q.current)
     const size = () => place(list)
     addEventListener('resize', size)
     return () => removeEventListener('resize', size)
@@ -158,7 +165,7 @@ function Bar({ cat }: { cat: Catalog }) {
     setQ(v)
     clearTimeout(later.current)
     const like = v.trim().toLowerCase()
-    s.glass.marbles.forEach((m, i) => { m.on = !like || words[i].text.toLowerCase().includes(like) })
+    s.glass.marbles.forEach((m, i) => { m.on = !like || starts(words[i].text, like) })
     place(s.glass.marbles)
     s.wake()
     if (!like) { setN(-1); return void light(cat, null) }
@@ -170,7 +177,9 @@ function Bar({ cat }: { cat: Catalog }) {
     const hits = found(want)
     if (!hits.size) return
     void cue([...hits].map((i) => cat.items[i]), want)
-    land(want, (_, i) => hits.has(i), words.find((w) => w.text.toLowerCase().includes(want.toLowerCase()))?.first ?? new Set(cat.items.filter((it, i) => hits.has(i) && says(it, want)).map((it) => it.id)))
+    // A name that most of these belong to knows best which ones plainly show it.
+    const name = words.find((w) => starts(w.text, want) && [...hits].filter((i) => w.ids.has(cat.items[i].id)).length > hits.size / 2)
+    land(want, (_, i) => hits.has(i), name?.first ?? new Set(cat.items.filter((it, i) => hits.has(i) && says(it, want)).map((it) => it.id)))
   }
 
   // Take hold of the lens and everything lifts. Let go over a word and that's how it comes down.
@@ -185,7 +194,6 @@ function Bar({ cat }: { cat: Catalog }) {
     const b = under(e.clientX), w = WAYS.find((x) => x.id === b.dataset.way)!
     if (take && w.id !== by.value) { s.glass.chosen = b; if (!bindBy(cat, w.id)) s.glass.chosen = main.current!.querySelector('[aria-pressed=true]') } else { s.glass.chosen = main.current!.querySelector('[aria-pressed=true]'); s.settle() }
   }
-  const [going, setGoing] = useState<string | null>(null)
   useEffect(() => setGoing(null), [by.value])
   const choose = (w: typeof WAYS[number]) => { if (grab.current.moved) return void (grab.current.moved = false); setGoing(bindBy(cat, w.id) && w.id !== by.value ? w.id : null) }
   const at = going ?? by.value
@@ -193,7 +201,7 @@ function Bar({ cat }: { cat: Catalog }) {
     <>
       <nav class={'dock' + (asking ? ' asking' : '')} aria-label="Choose what to look at, and which books it's in" onPointerDownCapture={(e) => { mouse.current = e.pointerType === 'mouse' }}>
         {asking
-          ? <label class="find" ref={look as never}><Icon.Search /><input ref={input} value={text} placeholder={took >= 0 ? words[took].text : 'Look for anything'} aria-label="Look for anything. A name, a place, a year, or something in the picture" spellcheck={false} autocomplete="off" enterkeyhint="search"
+          ? <label class="find" ref={look as never}><Icon.Search /><input ref={input} value={text} placeholder={words[took]?.text ?? 'Look for anything'} aria-label="Look for anything. A name, a place, a year, or something in the picture" spellcheck={false} autocomplete="off" enterkeyhint="search"
               onInput={(e) => type(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') enter(); if (e.key === 'Escape') { if (text) type(''); else s.settle(); e.stopPropagation() } }} />
               <button aria-label={text ? 'Clear' : 'Put them back'} onClick={(e) => { e.preventDefault(); if (text) { type(''); input.current?.focus() } else s.settle() }}><Icon.Close /></button></label>
           : set
@@ -211,7 +219,7 @@ function Bar({ cat }: { cat: Catalog }) {
           <span class="by" data-word="0.84" aria-hidden="true">Books by</span>
           {WAYS.map((w) => <button key={w.id} data-way={w.id} data-word="1" aria-label={`By ${w.one}`} aria-pressed={at === w.id} onClick={() => choose(w)}>{w.one}</button>)}
         </div>
-        <button class="play" ref={go as never} aria-label="Sit back and let it play" onClick={() => { if (up.value) s.settle(); play() }}><Icon.Play /></button>
+        <button class="play" ref={go as never} aria-label="Sit back and let it play" onClick={() => { if (up.value) s.settle(); play() }}><Icon.Play /><span>Play</span></button>
       </nav>
       <div class={'marbles' + (asking ? ' on' : '')} inert={!asking} role="group" aria-label="People, occasions and places">
         {balls.map((m, k) => words[k] && <button key={words[k].text + k} ref={(el) => { m.el = el }} style={{ '--r': `${m.r}px` }}

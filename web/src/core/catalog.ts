@@ -1,8 +1,10 @@
 import type { Catalog, Item } from './types.ts'
 
+/** What to say when nothing has been made from the pictures yet. */
+export const NONE = 'There are no pictures here yet. The README says how to add them.'
 export async function loadCatalog(): Promise<Catalog> {
   const res = await fetch('/lib/catalog.json')
-  if (!res.ok) throw new Error('The catalog is missing. Run the pipeline first.')
+  if (!res.ok) throw new Error(res.status === 404 ? NONE : String(res.status))
   return res.json()
 }
 

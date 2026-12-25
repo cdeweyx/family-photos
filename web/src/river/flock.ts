@@ -33,6 +33,10 @@ export class Flock {
   private seat: Int32Array | null = null
   private seats = 0
   private glow: Float32Array
+  /** How far each has gone to its seat, and where that is on the screen: when the seats change, nobody jumps. */
+  private gone: Float32Array
+  private spot: Float32Array
+  private side = 0
   /** Which pictures match, or null when nobody's asking. */
   light(lit: Uint8Array | null) {
     this.seats = 0
@@ -56,6 +60,8 @@ export class Flock {
     this.depth = new Float32Array(n)
     this.since = new Float32Array(n).fill(9)
     this.glow = new Float32Array(n)
+    this.gone = new Float32Array(n)
+    this.spot = new Float32Array(n * 2)
     this.last = new Float32Array(n * 8)
   }
   /** The books just changed: everyone finds their own way from where they are to where they belong now. */
@@ -92,6 +98,8 @@ export class Flock {
     // The room for the ones that match: a ring around whatever's written in the middle. With too many to fit, they stay in the wheel and light up there.
     const many = this.seats, ox = W * (W < 700 ? 0.46 : 0.4), oy = H * (W < 700 ? 0.3 : 0.34), ix = Math.min(ox * 0.7, R[2] + 24), iy = Math.min(oy * 0.7, R[3] + 18)
     const side = clamp(Math.sqrt((Math.PI * (ox * oy - ix * iy)) / Math.max(1, many)) * 0.74, 22, H * 0.2), fits = 1 - smooth(220, 420, many), hollow = (ix / ox + iy / oy) / 2
+    if (many) this.side = this.side ? lerp(this.side, side, give) : side
+    if (!up0) { this.glow.fill(0); this.gone.fill(0); this.side = 0 }
     this.n = 0
     for (let i = 0; i < s.n; i++) {
       if (!s.shown[i]) continue
@@ -159,18 +167,25 @@ export class Flock {
         alpha[i] = Math.max(alpha[i], up)
         // 1 comes forward, -1 goes quiet.
         const seat = this.seat ? this.seat[i] : 0, want = this.seat ? (seat ? 1 : -1) : 0, gl = (this.glow[i] += (want - this.glow[i]) * (1 - Math.exp(-dt * (4 + 4 * rnd(i, 24)))))
-        if (gl > 0.01) {
-          const by = gl * up * (seat ? fits : 0), far = Math.sqrt(hollow * hollow + (1 - hollow * hollow) * ((seat - 0.5) / Math.max(1, many))), out = (far - hollow) / (1 - hollow), a = seat * 2.399963 + t * 0.03
-          d += gl * up * (150 + 200 * rnd(i, 25)); w *= 1 + 0.34 * gl * up; hh *= 1 + 0.34 * gl * up; haze *= 1 - gl; ry *= 1 - 0.7 * gl
-          x = lerp(x, W / 2 + Math.cos(a) * lerp(ix, ox, out), by); y = lerp(y, H * 0.44 + Math.sin(a) * lerp(iy, oy, out), by)
-          w = lerp(w, side * g, by); hh = lerp(hh, side / g, by); d = lerp(d, 40 * rnd(i, 25), by); rx *= 1 - by; ry *= 1 - by; rz = lerp(rz, (rnd(i, 26) - 0.5) * 0.16, by)
-        } else if (gl < -0.01) { d = lerp(d, Math.min(d - 260, -120), -gl * up); haze = lerp(haze, 0.9, -gl * up) }
+        const go = (this.gone[i] += ((seat ? fits : 0) - this.gone[i]) * give), S = this.spot
+        if (seat && fits > 0) {
+          const far = Math.sqrt(hollow * hollow + (1 - hollow * hollow) * ((seat - 0.5) / many)), out = (far - hollow) / (1 - hollow), a = seat * 2.399963 + t * 0.03, X = W / 2 + Math.cos(a) * lerp(ix, ox, out), Y = H * 0.44 + Math.sin(a) * lerp(iy, oy, out), e = go < 0.1 ? 1 : give
+          S[i * 2] += (X - S[i * 2]) * e; S[i * 2 + 1] += (Y - S[i * 2 + 1]) * e
+        }
+        if (gl > 0) { d += gl * up * (150 + 200 * rnd(i, 25)); w *= 1 + 0.34 * gl * up; hh *= 1 + 0.34 * gl * up; haze *= 1 - gl; ry *= 1 - 0.7 * gl }
+        if (go * up > 0.002) {
+          const by = go * up, z = this.side
+          x = lerp(x, S[i * 2], by); y = lerp(y, S[i * 2 + 1], by)
+          w = lerp(w, z * g, by); hh = lerp(hh, z / g, by); d = lerp(d, 40 * rnd(i, 25), by); rx *= 1 - by; ry *= 1 - by; rz = lerp(rz, (rnd(i, 26) - 0.5) * 0.16, by)
+        }
+        if (gl < 0) { d = lerp(d, Math.min(d - 260, -120), -gl * up); haze = lerp(haze, 0.9, -gl * up) }
       }
       // On the way down to the page they come past you a little.
       if (home && u > 0 && u < 1 && calm) { const by = Math.sin(Math.PI * u) * (1 - up); d += by * (s.front[i] ? 150 : 30 + 210 * rnd(i, 17)); rz += by * (rnd(i, 18) - 0.5) * 0.5; ry += by * (rnd(i, 19) - 0.5) * 0.8 }
+      // On the way to its seat or from it, one goes straight across.
       if (leave > 0.004 && (!s.front[i] || up > 0.3)) {
         const z = Math.max(0.05, 1 - d / EYE), X = ex + (x - ex) / z - R[0], Y = ey + (y - ey) / z - R[1], a = Math.abs(X) / (R[2] + w / z / 2), b = Math.abs(Y) / (R[3] + hh / z / 2), far = Math.cbrt(a * a * a + b * b * b)
-        if (far < 1.25) { const k = lerp(1, (1 + 0.2 * far) / Math.max(0.05, far), leave * (home || up > 0.3 ? 1 : 0)); x = ex + (X * k + R[0] - ex) * z; y = ey + (Y * k + R[1] - ey) * z }
+        if (far < 1.25) { const k = lerp(1, (1 + 0.2 * far) / Math.max(0.05, far), leave * (home || up > 0.3 ? 1 - Math.sin(Math.PI * this.gone[i]) : 0)); x = ex + (X * k + R[0] - ex) * z; y = ey + (Y * k + R[1] - ey) * z }
       }
       // What the hand does: they open out around it, face you, and are carried a little by the air it moves.
       let q = Math.max(0.05, 1 - d / EYE), X = ex + (x - ex) / q, Y = ey + (y - ey) / q
