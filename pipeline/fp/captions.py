@@ -190,16 +190,16 @@ def title_faults(t: str, cap: str) -> int:
         return 8
     who = re.match(r"(\w+ing) the ((?:boy|girl|man|woman|child|kid|baby|person|people)\w*)", t, re.I)
     if who and not re.search(rf"\b{who[1][:-3]}\w* (?:up )?(?:a|an|the|another|his|her|their) (?:\w+ )?{who[2]}", cap, re.I):
-        return 7                                                       # "Pitching the boy": he's the one pitching
+        return 7                                                       # "Juggling the man": he's the one juggling
     if re.search(r"\b(stands?|sits?|shown|visible|nearby)$", t, re.I):
-        return 6                                                       # "Girl sits" says nothing
+        return 6                                                       # "Robot stands" says nothing
     where = re.findall(r"\b(under|over|behind|beside)\b", t.lower())
     if any(w not in cap.lower() for w in where) or len(set(words(t))) < len(words(t)):
-        return 5                                                       # "Under the pier" for "on a pier", "Car near the car"
+        return 5                                                       # "Under the moon" for "on the moon", "Robot near the robot"
     n = 2 * (not 2 <= len(t.split()) <= 5) + ("," in t) + bool(POSE.search(t))
     n += not set(k) & set(c[:4])                                       # it's about the main thing
     said, one = re.findall(r"[a-z]+", cap.lower()), t.split()[0].lower()
-    n += one + "s" in said and one not in said                         # "Kick the ball" for "kicks the ball"
+    n += one + "s" in said and one not in said                         # "Juggle the plates" for "juggles the plates"
     at = [c.index(w) for w in k]
     n += at != sorted(at) and not re.match(r"\w+ing\b", t)             # said in the sentence's own order
     n += " and " in t and not re.search(r"\band\b", cap[:cap.lower().find(words(t)[-1][:3]) + 1])
@@ -264,7 +264,7 @@ class Writer:
         faults, t = min(tries, key=lambda x: x[0])
         short = re.sub(r" (stands?|sits?|shown|visible|nearby)$", "", t)
         if short != t and len(short.split()) > 2 and " and " not in short:
-            return short                                               # "Girl with glasses stands"
+            return short                                               # "Man with stilts stands"
         plain = plain_title(cap)
         good = len(plain.split()) > 1 and '"' not in plain and not re.match(r"(is|are|the|this)\b|.*\b(in|on|at|near|of)$", plain, re.I)
         return plain if faults > 1 and good else t
