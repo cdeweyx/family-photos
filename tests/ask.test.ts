@@ -167,6 +167,8 @@ describe('the awkward ones', () => {
     const found = await search(worldOf(c), 'paper moon', eyes)
     expect(found.hits).toHaveLength(2)
     expect(found.at).toEqual([[1, 3]])
+    const only = { knows: () => true, look: async () => ({ like: Float32Array.from([0.06]), at: Float32Array.from([7]) }) }
+    expect(await search(worldOf(small([film('f1', 'look at the lighthouse')])), 'lighthouse', only)).toEqual({ hits: [0], at: [] })
   })
   it("doesn't mind the small words in something said", async () => expect(await over(small([film('f1', 'we took a trip to the moon today'), item('p1', '2001')]), { p1: 0.2 })('trip to the moon')).toEqual(['f1', 'p1']))
   it("knows Grandma's surname once the family has said who she is, and not before", async () => {
@@ -174,6 +176,7 @@ describe('the awkward ones', () => {
     expect(await over(c, null, () => true, { granny: ['g2'] })('granny marlow')).toEqual(['a', 'b', 'c'])
     expect(await over(c, null)('granny marlow')).toEqual(['c'])
     expect(await over({ ...c, people: [c.people[0]] }, null)('granny marlow')).toEqual(['c'])
+    expect(await over(c, { b: 0.3 })('granny marlow and her dog')).toEqual([])
   })
   it('puts the picture a moment is named for first, among ones with no names and films that say it', async () => {
     const items = [item('m1', '2001'), film('m2', 'time for pear picking'), item('m3', '2001')], c = small(items, {}, [{ id: 'm', from: 0, to: 3, hero: 'm3', t: 0, t2: 1, conf: 4, title: 'Pear picking' }] as never)
@@ -182,6 +185,10 @@ describe('the awkward ones', () => {
   it('keeps looking for a harp when someone is called Harper', async () => {
     const c = small([item('n', '2001', { name: 'Lunch with Harper', ns: 'looking' }), item('h', '2001', { cap: 'A harp by a chair' }), item('l', '2001')])
     expect(await over(c, { h: 0.2, l: 0.19 })('harp')).toEqual(['h', 'l', 'n'])
+    const two = small([...c.items, item('o', '2001', { name: 'Harper and Lunch with Harper', ns: 'looking' })])
+    expect(await over(two, { h: 0.2, l: 0.19 })('harp')).toEqual(['h', 'l', 'n', 'o'])
+    const four = small([...two.items, item('q', '2002', { name: 'Harper at the gate', ns: 'looking' }), item('z', '2002')])
+    expect(await over(four, { h: 0.03, n: 0.07, o: 0.06, q: 0.055, l: 0.085, z: 0.085 })('harp')).toEqual(['n', 'o', 'q'])
   })
   it('reads a holiday before a name, and a parade on one', async () => {
     const c = small([item('e', '2001-12-24'), item('p', '2001-03-17'), item('m', '2003-05-11'), item('x', '2002-02-02')], { people: [who('g1', 'Eve Fenn', 'x'), who('g2', 'Patrick Fenn', 'x')] })
