@@ -74,11 +74,15 @@ export async function each<T>(list: T[], at: number, job: (t: T, n: number) => P
   let n = 0, failed = false
   await Promise.all(Array.from({ length: Math.min(at, list.length) }, async () => { while (n < list.length && !failed) { const k = n++; try { await job(list[k], k) } catch (e) { failed = true; throw e } } }))
 }
-/** Sends what isn't there yet. Nobody can see it until the pointer says so. */
-export async function send(store: Files, files: Upload[], say: (s: string) => void) {
+/** Sends what isn't there yet. Nobody can see it until the pointer says so. `pace` is the most bytes a second, so a long upload leaves room on the line for everyone else. */
+export async function send(store: Files, files: Upload[], say: (s: string) => void, pace = Infinity) {
   const there = await store.list(), missing = files.filter((f) => there.get(f.name) !== f.size), all = missing.reduce((a, f) => a + f.size, 0), start = Date.now()
   let sent = 0, n = 0
-  await each(missing, 6, async (f) => {
+  let due = start
+  await each(missing, pace < Infinity ? 2 : 6, async (f) => {
+    const wait = due - Date.now()
+    due = Math.max(due, Date.now()) + (f.size / pace) * 1000
+    if (wait > 0) await pause(wait)
     await store.put(f.name, await f.bytes())
     sent += f.size
     if (++n % 100 === 0 || n === missing.length) say(`Sent ${n} of ${missing.length} files, ${(sent / 1e9).toFixed(2)} of ${(all / 1e9).toFixed(2)} GB, about ${Math.ceil(((Date.now() - start) / 60_000) * (all / sent - 1))} minutes left`)
