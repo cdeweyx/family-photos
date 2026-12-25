@@ -65,7 +65,7 @@ html.long { height: auto; overflow: visible; }
 .long #app { height: 100%; overflow: visible; background: none; }
 .long .stage { position: absolute; inset: 0 0 auto; height: calc(100dvh + var(--sink)); }
 .long:is(.pinned, .typing) .stage, .long.typing .marbles { position: fixed; } .long.typing .marbles { height: 80dvh; }
-.long :is(.top, .dock, .also) { touch-action: pinch-zoom; }
+.long :is(.top, .dock, .also, .corner) { touch-action: pinch-zoom; }
 .long input { touch-action: pan-x; }
 .long:has(.showing) { background: #07090d; }
 
@@ -248,7 +248,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 }
 @media (max-width: 700px) {
   .top { padding: 10px 18px 0; }
-  .headline { left: 18px; top: 16px; } .up .headline, .up.home .spine { opacity: 0; } .up.home .spine button { pointer-events: none; }
+  .headline { left: 18px; top: 16px; }
   .spine button { width: calc(175px * var(--k)); height: calc(40.2px * var(--k)); --deep: calc(64px * var(--k)); } .spine img { width: calc(203px * var(--k)); height: calc(68.2px * var(--k)); }
   .show-out { right: 14px; top: 14px; }
   /* A thumb reaches the bottom, so everything's there: a picture back, pause, sound, a picture on. */
@@ -280,6 +280,33 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
   .show-out { top: 12px; } .show-keys { bottom: 14px; } .little { bottom: 6px; height: 72px; } .little .mini { width: 24px !important; } .little .here .mini { width: 30px !important; } .show.near .show-said { translate: -50% -62px; }
 }
 @media (min-width: 700px) and (max-width: 860px) and (min-height: 500px) { .top { padding: 14px 40px 0; } }
+/* ---- A phone, either way up (small.ts) ---- */
+/* Looking for something, and what you found, are along the top, where the keyboard can't reach. */
+.corner { position: fixed; z-index: 4; left: 14px; right: 14px; top: 8px; height: 46px; display: flex; align-items: center; gap: 10px; pointer-events: none; transition: opacity 0.4s; font: 400 var(--f3)/1 var(--serif); }
+.corner > * { height: 46px; border-radius: 99px; pointer-events: auto; }
+.corner .set { display: flex; align-items: center; min-width: 0; }
+.corner .what { min-width: 0; height: 46px; padding: 0 0 0 16px; display: flex; align-items: center; gap: 10px; } .corner .what svg { flex: none; }
+.corner .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 0; }
+.corner .set button:last-child, .corner label button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
+.corner.asking { height: 50px; } .corner label { flex: 1; min-width: 0; height: 50px; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 18px; cursor: text; }
+.corner input { flex: 1; min-width: 0; height: 100%; outline: 0; } .corner input::placeholder { color: inherit; opacity: 1; }
+.quiet .corner { opacity: 0; } .quiet .corner > * { pointer-events: none; } .showing .corner { visibility: hidden; }
+/* The name steps aside for them, and comes back with the cross or inside an album. */
+.small.home:is(.up, .sought) :is(.headline, .spine) { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
+/* Signing out is at the foot of the page you search from. */
+.small .sign-out { position: fixed; left: 50%; bottom: 12px; translate: -50% 0; margin: 0; }
+.small .sign-out button { height: 48px; margin: 0; padding: 0 18px; border-radius: 99px; background: rgb(238 243 246 / 0.92); color: var(--navy); }
+/* Around a picture and in Play, what's already on a plain wall needs nothing under it. */
+.small :is(.turn, .save, .player, .pic, .show-keys) { background: none; box-shadow: none; backdrop-filter: none; }
+.small :is(.turn, .pic, .show-keys) svg { width: 24px; height: 24px; }
+@media (max-width: 699px) {
+  .small :is(.turn, .save, .player) { bottom: 12px; height: 48px; }
+  .small .turn { width: 56px; } .small .turn.before { left: 8px; } .small .turn.after { right: 8px; }
+  .small .player { left: 68px; right: 68px; }
+  .small .dock:not(:has(.find)) .play { grid-column: 2; }
+}
+@media (min-width: 700px) and (max-height: 499px) { .corner { left: 40px; right: 40px; top: 6px; } .corner.asking, .corner label { height: 44px; } .small .sign-out { bottom: 2px; } .small .sign-out button { height: 44px; } }
+
 /* These were fixed to the whole window, or to its foot. */
 .long :is(.marbles, .show) { position: absolute; inset: 0 0 auto; height: 100dvh; }
 /* It slides past the bottom edge on its way out, so it's kept under nine tenths of the width. */

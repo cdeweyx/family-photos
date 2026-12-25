@@ -16,6 +16,7 @@ import type { Lent, Reel } from './reel.ts'
 import { rnd } from './air.ts'
 import { type Held, letGo } from '../core/textures.ts'
 import { even } from '../core/under.ts'
+import { LIFT } from './small.ts'
 
 export const PHOTO = 4
 // One room, the same pale wall however close you are. It goes a shade deeper behind an open picture. Only Play turns the lights off (reel.ts).
@@ -355,9 +356,9 @@ export class Space {
 
   private layout() {
     // An open picture hangs in the middle, clear of what's over it, under it and at its sides.
-    const phone = this.W < 700, low = !phone && this.H < 500, over = phone ? 78 : low ? 60 : 96, under = phone ? 96 : low ? 14 : 100, side = phone ? 18 : this.W < 1000 ? 84 : 112
+    const phone = this.W < 700, low = !phone && this.H < 500, over = phone ? 78 : low ? 60 : 96, under = phone ? 76 : low ? 14 : 100, side = phone ? 18 : this.W < 1000 ? 84 : 112
     const fullH = this.R - over - under
-    const s = { head: this.head, w: this.W, h: this.stageH, pad: phone ? 16 : 40, film: low ? 62 : 0, fullW: this.W - side * 2, fullH, top: over + fullH / 2 - this.midY }
+    const s = { head: this.head, lift: phone ? LIFT[0] : low ? LIFT[1] : undefined, w: this.W, h: this.stageH, pad: phone ? 16 : 40, film: low ? 62 : 0, fullW: this.W - side * 2, fullH, top: over + fullH / 2 - this.midY }
     this.layouts = layAll(this.items, this.groups, s)
     this.stripL = thread(this.items, this.groups, s)
     this.photo = this.layouts[PHOTO].rect.slice()

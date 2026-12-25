@@ -299,6 +299,10 @@ export class Glass {
   private dock: HTMLElement | null = null
   setDock(el: HTMLElement | null) { this.dock = el; if (el && this.dockAt) el.style.transform = this.dockAt }
   private dockAt = ''
+  /** What you're looking for, along the top of a phone. It leaves past the top edge, the way the way back comes in. */
+  private corner: HTMLElement | null = null
+  setCorner(el: HTMLElement | null) { this.corner = el; if (el) el.style.transform = this.cornerAt }
+  private cornerAt = ''
   private tall = 0
   private formed = false
   frame(o: { W: number; H: number; z: number; dt: number; now: number; dark: number; busy: number; chrome: number; still: boolean; pointer: { x: number; y: number; inside: boolean } }): boolean {
@@ -318,13 +322,16 @@ export class Glass {
       const at = sunk ? `translate3d(0,${ride.toFixed(1)}px,0)` : ''
       if (at !== this.dockAt) this.dock.style.transform = this.dockAt = at
     }
+    const gone = -112 * sunk, off = sunk ? `translate3d(0,${gone.toFixed(1)}px,0)` : ''
+    if (this.corner && off !== this.cornerAt) this.corner.style.transform = off
+    this.cornerAt = off
     // The way back does the same past the top edge, at its full size.
     const high = (1 - back) * -112, lifted = high ? `translate3d(0,${high.toFixed(1)}px,0)` : ''
     if (held.more) { held.more.style.transform = lifted; held.more.style.opacity = '1'; held.more.style.pointerEvents = back < 0.5 ? 'none' : '' }
     let mr: DOMRect | null = null
     const shape = new Float32Array(PIECES * 4), ink = new Float32Array(PIECES)
     ORDER.forEach((s, n) => {
-      const p = pieces[s], r = held[s]?.getBoundingClientRect(), up = s === 'more' ? high : s === 'save' ? 0 : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
+      const p = pieces[s], r = held[s]?.getBoundingClientRect(), up = s === 'more' ? high : s === 'save' ? 0 : this.corner?.contains(held[s]) ? gone : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
       if (s === 'main' && r) mr = r
       const press = held[s]?.matches(':active') && s !== 'main' ? 0.93 : 1
       const to = on ? [r!.left + r!.width / 2, r!.top - up + r!.height / 2, (r!.width / 2) * press, (r!.height / 2) * press] : [p.at[0], p.at[1], 0, 0]

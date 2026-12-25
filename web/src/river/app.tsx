@@ -20,6 +20,7 @@ import { asked as stillIn } from '../core/shut.ts'
 import { address, follow, kept, listenBack } from './back.ts'
 import { base, by, cat as shown, center, chrome, full, HOSTED, level, live, muted, narrowed, open, playing, ready, tell, toast } from './store.ts'
 import { sink } from '../core/under.ts'
+import { SMALL } from './small.ts'
 import * as Icon from './icons.tsx'
 
 const failed = signal(false)
@@ -168,7 +169,7 @@ export function App() {
   const quiet = !chrome.value || full.value
   if (failed.value) return <p class="broken">This browser can't draw the pictures. Try the latest Safari or Chrome.</p>
   return (
-    <main class={['app', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full', full.value && chrome.value && 'handy'].filter(Boolean).join(' ')}>
+    <main class={['app', SMALL.value && 'small', narrowed.value && 'sought', o >= 0 && 'opened', o >= 0 && level.value > 4.2 && 'inside', quiet && 'quiet', show.value && 'showing', level.value < 0.5 && 'home', up.value && 'up', full.value && 'full', full.value && chrome.value && 'handy'].filter(Boolean).join(' ')}>
       <div class="stage" ref={stage} inert={!!show.value} role="application" tabIndex={0} aria-label="The timeline. Left and right arrow keys move through time, Enter opens what you're on, up and down move closer and farther, Escape goes back out.">
         <canvas ref={canvas} style={{ visibility: 'hidden' }} />
         <div class="labels" ref={labels} aria-hidden="true" />
@@ -177,7 +178,7 @@ export function App() {
       <div class="top" inert={!!show.value}>
         <Name onClick={() => goHome(cat)} />
         <WayBack />
-        {HOSTED.value && level.value < 0.5 && !up.value && <form class="sign-out" method="post" action="/"><input type="hidden" name="out" value="1" /><button>Sign Out</button></form>}
+        {HOSTED.value && level.value < 0.5 && (SMALL.value ? choosing.value : !up.value) && <form class="sign-out" method="post" action="/"><input type="hidden" name="out" value="1" /><button>Sign Out</button></form>}
       </div>
       <Dock cat={cat} />
       {full.value && o >= 0 && <Shut />}

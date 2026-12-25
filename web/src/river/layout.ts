@@ -52,7 +52,7 @@ export interface Box {
   /** How thick the book is, and how many pictures are in it. */
   thick?: number; count?: number
 }
-export interface Stage { w: number; h: number; pad: number; /** Room kept clear over the highest column. */ head?: number }
+export interface Stage { w: number; h: number; pad: number; /** Room kept clear over the highest column. */ head?: number; /** How far the ledge stands over the foot of it. */ lift?: number }
 
 /** The white border around a print: left, top, right, bottom, as shares of the picture's size. Thinner on a phone. */
 export const rim = (_?: Item): [number, number, number, number] => (slim ? [0.0154, 0.0154, 0.0154, 0.0154] : [0.028, 0.028, 0.028, 0.028])
@@ -135,7 +135,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
   // The first book starts where the title does, and the last ends as far from the other side.
   const wide = sw * (bands.length - 0.18) + spare
   // The stage ends above the shelf of years, which isn't out yet, so the ledge can sit lower.
-  const floor = s.h / 2 - (small ? 76 : 22), w = Math.min(sw * (small ? 0.84 : 0.82), 132), h = w * 1.34
+  const floor = s.h / 2 - (s.lift ?? (small ? 76 : 22)), w = Math.min(sw * (small ? 0.84 : 0.82), 132), h = w * 1.34
   const top = -s.h / 2 + (s.head ?? 10), air = Math.max(0, floor - h - 10 - top)
   const most = Math.max(1, ...bands.map((b) => b.items.length))
   let x = small || wide > room + 1 ? 0 : (s.w - s.pad * 2 - wide) / 2 - sw * 0.09, n = 0
