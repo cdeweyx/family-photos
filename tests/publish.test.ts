@@ -228,7 +228,7 @@ describe("where something sits never says when it was", () => {
     expect(c.traditions!.find((l) => l.key === 'birthday')!.items).toContain(mine[0].id)
     expect(get(mine[0].id).cap).toBe('Cake on the porch. Everyone sang.'); expect(get(mine[1].id).name).toBeUndefined(); expect(c.moments.find((x) => x.hero === m.hero)!.title).toBe('Birthday'); expect(get(mine[2].id).tags).toEqual(['cake'])
     // Anywhere else those words are fine.
-    raw.items[0].cap = 'The week before Halloween.'; expect(trim(raw, edits(), none).cat.items.find((i) => i.id === raw.items[0].id)!.cap).toBe('The week before Halloween.')
+    const q = raw.moments[9], calm = raw.items.slice(q.from, q.to); for (const i of calm) i.cap = 'The week before Halloween.'; expect(trim(raw, edits(), none).cat.items.find((i) => i.id === calm[0].id)!.cap).toBe('The week before Halloween.')
   })
   it("goes by new names online, so an address doesn't say which tape or where on it", async () => {
     const raw = library(), mine = new Set(raw.items.flatMap((i) => (i.v ? [i.id, i.v] : [i.id])))
@@ -259,11 +259,34 @@ describe("where something sits never says when it was", () => {
     raw.places = [{ key: 'winter', label: 'Winter at the Pond', items: [id] }]
     expect(books()).toBe(0)
   })
+  it('gives a birthday one year, even when it could be either side of New Year', () => {
+    const raw = moved(BIRTHDAY, '1990-12-30'), m = raw.moments.find((x) => x.title === BIRTHDAY)!
+    for (const i of raw.items.slice(m.from, m.to)) { i.d = '1990-12-28/1991-01-03'; i.t2 += 5 }
+    m.t2 += 5
+    const c = trim(raw, edits(), none).cat, id = raw.items[m.from].id, x = c.moments.find((x) => c.items.slice(x.from, x.to).some((i) => i.id === id))!
+    for (const i of c.items.slice(x.from, x.to)) expect(i.d).toMatch(/^199[01]$/)
+    expect(x.t2 - x.t).toBeLessThan(367)
+  })
+  it('holds back a birthday film with the date burned into the picture, and only then', () => {
+    const raw = library(), film = raw.items.find((i) => i.k === 's')!, other = library(), theirs = other.items.find((i) => i.id === film.id)!
+    film.ev = ["The camcorder's own date, June 12, 1971, is burned into the picture."]; film.cap = 'Happy birthday.'
+    theirs.ev = film.ev; for (const i of other.items) { delete i.said; i.cap = 'A lawn.' }
+    // Even when someone has set its date by hand since, which replaces the reasons.
+    const t = trim(raw, [...edits(), { type: 'date', item: film.id, date: '1971-06-12' }], none)
+    expect(t.cat.items.some((i) => i.id === film.id)).toBe(false); expect(t.cuts.some((c) => c.item === film.id)).toBe(false); expect(JSON.stringify(t.cat)).not.toContain(film.id)
+    expect(trim(other, edits(), none).cat.items.some((i) => i.id === film.id)).toBe(true)
+  })
+  it('calls a kindergarten a school', () => {
+    const raw = library(); raw.items[0].name = 'Kindergarten Graduation'; raw.items[0].cap = 'A preschool stage. Two kindergartners wave.'
+    const i = trim(raw, edits(), none).cat.items.find((x) => x.id === raw.items[0].id)!
+    expect([i.name, i.cap]).toEqual(['School Graduation', 'A school stage. Two students wave.'])
+  })
   it('leaves out an airplane number', () => {
     const raw = library(); raw.items[0].name = 'The Yellow Plane N12345'; raw.items[0].cap = 'A yellow plane, N12345, on the grass. Green hills.'
     const i = trim(raw, edits(), none).cat.items.find((x) => x.id === raw.items[0].id)!
     expect([i.name, i.cap]).toEqual(['The Yellow Plane', 'A yellow plane, on the grass. Green hills.'])
-    expect(audit(JSON.stringify({ items: [{ name: 'N12345' }] }), raw, [])).toHaveLength(1)
+    for (const n of ['N12345', 'N1A', 'N42B']) expect(reaches(n), n).toBe(true)
+    for (const n of ['N 5th', 'NATO', 'N5']) expect(reaches(n), n).toBe(false)
   })
 })
 
