@@ -1,10 +1,10 @@
 // Goes through the hosted site as a family member would: the password, a picture, a film, signing out, and coming back the next day.
 //   node host/local.ts                                             (the made-up family, on this Mac)
-//   node scripts/hosted.mjs http://127.0.0.1:8787 "paper boats" [webkit] [phone] [slow] [find=<word>] [shots=<folder>]
+//   node scripts/hosted.mjs http://127.0.0.1:8787 "paper boats" [webkit] [phone] [slow] [find=<word>] [none=<word>] [shots=<folder>]
 // The password can be a file, as @<path>, so a real one is never on the command line.
 import * as pw from 'playwright'
 import { mkdirSync, readFileSync } from 'node:fs'
-const [url, given, ...rest] = process.argv.slice(2), password = given.startsWith('@') ? readFileSync(given.slice(1), 'utf8').trim() : given, word = rest.find((x) => x.startsWith('find='))?.slice(5) ?? 'hills', has = (x) => rest.includes(x), engine = has('webkit') ? 'webkit' : 'chromium', phone = has('phone'), shots = rest.find((x) => x.startsWith('shots='))?.slice(6)
+const [url, given, ...rest] = process.argv.slice(2), password = given.startsWith('@') ? readFileSync(given.slice(1), 'utf8').trim() : given, word = rest.find((x) => x.startsWith('find='))?.slice(5) ?? 'balloon', none = rest.find((x) => x.startsWith('none='))?.slice(5) ?? 'magenta', has = (x) => rest.includes(x), engine = has('webkit') ? 'webkit' : 'chromium', phone = has('phone'), shots = rest.find((x) => x.startsWith('shots='))?.slice(6)
 if (shots) mkdirSync(shots, { recursive: true })
 const b = await pw[engine].launch(engine === 'chromium' ? { channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {})
 const look = phone ? { ...pw.devices[engine === 'webkit' ? 'iPhone 15' : 'Pixel 7'] } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }
@@ -43,6 +43,8 @@ const open = async (id) => { await s((id) => window.space.go(window.space.items.
 await open(ids.photo); await shot(p, 'picture'); check('a picture opens', await s(() => window.space.open >= 0))
 t = Date.now(); await s((id) => window.space.go(window.space.items.findIndex((i) => i.id === id), 4), ids.film)
 await p.waitForFunction(() => window.space.video && !window.space.video.paused && window.space.video.currentTime > 0 && window.space.video.readyState >= 3, null, { timeout: 40000 }); check('a film plays', true, since())
+const starts = () => s(() => { const it = window.space.items[window.space.open], still = it.pt !== undefined && it.b - it.pt > Math.max(8, it.b * 0.4) ? it.pt : 0; return { from: Math.min(still, it.b - 0.5), now: window.space.video.currentTime } })
+{ const v = await starts(); check('from its still, on its own clock', v.now >= v.from - 0.3 && v.now < v.from + 6, `${v.now.toFixed(1)} from ${v.from.toFixed(1)}`) }
 t = Date.now(); const end = await s(() => { const i = window.space.items[window.space.open]; window.space.seekFilm(i.b - 6); return i.b })
 await p.waitForFunction((end) => { const v = window.space.video; return !v.seeking && v.currentTime > end - 6.5 && v.readyState >= 3 }, end, { timeout: 40000 }); check('and jumps near its end', true, since())
 await p.waitForTimeout(700); await shot(p, 'film')
@@ -54,11 +56,33 @@ await p.click('.dock .play')
 await p.waitForFunction(() => window.space.reel?.open.x > 0.97, null, { timeout: 15000 }).then(() => check('Play opens an album', true), () => check('Play opens an album', false))
 await p.keyboard.press('ArrowRight'); await p.waitForFunction(() => window.space.reel?.n === 1, null, { timeout: 15000 }).then(() => check('and goes on to the next picture', true), () => check('and goes on to the next picture', false))
 await p.waitForTimeout(1500); await shot(p, 'play'); await p.keyboard.press('Escape'); await p.waitForFunction(() => !window.space.reel, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(1500)
-const every = await s(() => window.space.order.length)
-if (await p.$('.dock button.find')) await p.click('.dock button.find')
-await p.waitForSelector('.dock .find input', { timeout: 15000 }); await p.waitForTimeout(3600); await p.click('.dock .find input'); await p.keyboard.type(word, { delay: 40 }); await p.waitForTimeout(1500); await p.keyboard.press('Enter')
-await p.waitForFunction((every) => document.querySelector('.find.set') && window.space.order.length < every, every, { timeout: 20000 }).catch(() => {})
-{ const n = await s(() => window.space.order.length); check('a search brings its pictures down', n > 0 && n < every, `${n} of ${every}`) }
+const every = await s(() => window.space.order.length), sent = [], note = (r) => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`)
+p.on('request', note); p.on('framenavigated', (f) => sent.push(f.url()))
+/** Types a search and waits for its files, since the first one has eight megabytes to read. */
+const hunt = async (w) => {
+  if (await p.$('.dock .find.set')) await p.click('.dock .find.set .what'); else if (await p.$('.dock button.find')) await p.click('.dock button.find')
+  await p.waitForSelector('.dock .find input', { timeout: 15000 }); await p.waitForTimeout(3600); await p.click('.dock .find input'); await p.fill('.dock .find input', ''); await p.keyboard.type(w, { delay: 40 }); await p.waitForTimeout(has('slow') ? 45000 : 4000); await p.keyboard.press('Enter'); await p.waitForTimeout(4000)
+  return s(() => ({ set: !!document.querySelector('.find.set'), n: window.space.order.length, starts: [...window.space.startAt] }))
+}
+{ const f = await hunt(word); check('a search brings its pictures down', f.set && f.n > 0 && f.n < every, `${f.n} of ${every}`)
+  check('it read the search files', ['search.json', 'pictures.bin', 'words.bin', 'words.txt'].every((n) => sent.some((x) => x.includes(`/lib/search/${n}`))))
+  // Only films found by what's in them have a second to start at.
+  const film = f.starts.find(([id]) => id)
+  if (!film) check('a film is found by what is in it', false)
+  else {
+    await s((id) => window.space.go(window.space.items.findIndex((i) => i.id === id), 4), film[0])
+    await p.waitForFunction(() => window.space.video && !window.space.video.paused && window.space.video.currentTime > 0 && window.space.video.readyState >= 3 && !window.space.video.seeking, null, { timeout: 40000 }).catch(() => {})
+    const v = await s((id) => { const x = window.space, i = x.items.findIndex((it) => it.id === id); return { now: x.video?.currentTime ?? -1, long: x.items[i].b, where: `open ${x.open} of ${i}, group ${x.groupOf[i]}, zoom ${x.z.x.toFixed(2)}, film ${x.video ? `ready ${x.video.readyState}, ${x.video.paused ? 'paused' : 'playing'}` : 'none'}` } }, film[0])
+    check('a film found that way opens at that second', film[1] <= v.long && v.now >= Math.min(film[1], v.long - 0.5) - 0.3 && v.now < film[1] + 6, `${v.now.toFixed(1)} from ${film[1].toFixed(1)} of ${v.long.toFixed(1)}, ${v.where}`)
+    await shot(p, 'found'); await s(() => window.space.go(window.space.centerItem(), 0)); await p.waitForTimeout(2500)
+  }
+}
+{ const f = await hunt(none); check('what is hidden never comes up', !f.set || f.n === every, `${f.n}`); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(2500)
+  // The one before is still set, since nothing was found instead of it.
+  if (await p.$('.dock .find.set')) await p.click('.dock .find.set button:last-child'); await p.waitForTimeout(3000)
+  check('Show Everything Again brings them all back', await s((n) => window.space.order.length === n, every)) }
+{ const typed = [word, none].filter((w) => sent.some((x) => decodeURIComponent(x).toLowerCase().includes(w.toLowerCase()))); check('nothing typed is in an address or leaves the browser', !typed.length && !(await p.evaluate((w) => location.href.includes(w), word))) }
+p.off('request', note)
 await p.waitForTimeout(2500); await shot(p, 'search')
 // The next day: a closed browser that kept its cookies, and a link someone sent.
 const kept = await c.storageState(), next = await b.newContext({ ...look, storageState: kept }), q = await next.newPage(); watch(q)
