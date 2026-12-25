@@ -11,6 +11,7 @@ import { madeUp } from '../host/publish/madeup.ts'
 import { make, type Places, type Site } from '../host/publish/make.ts'
 import { search } from '../host/publish/search.ts'
 import { Store } from '../host/publish/store.ts'
+import { Turns } from '../host/publish/turns.ts'
 import { audit, reaches, readEdits, tellsAge, trim } from '../host/publish/trim.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'made-up-')), dist = join(root, 'dist')
@@ -231,5 +232,42 @@ describe('a bare picture', () => {
     expect(parts(out)).not.toContain(0xe1)
     expect(await sharp(out).raw().toBuffer()).toEqual(await sharp(b).raw().toBuffer())
     expect(() => bare(Buffer.from('not one'))).toThrow()
+  })
+})
+
+describe('taking turns', () => {
+  const dir = join(root, 'turns'), pause = join(dir, 'pause'), resting = join(dir, 'resting'), there = (f: string) => readdirSync(dir).includes(f)
+  /** A clock that only moves when someone waits, and things that happen at a time. */
+  const start = (at: Record<number, () => void> = {}) => {
+    rmSync(dir, { recursive: true, force: true }); mkdirSync(dir)
+    const s = { t: 1e6, why: '' }, plan = Object.entries(at).map(([k, f]) => [1e6 + Number(k) * 1000, f] as const)
+    return { s, turns: new Turns(dir, () => {}, true, { now: () => s.t, trouble: () => s.why, sleep: async (ms) => { s.t += ms; for (const [when, f] of plan) if (when > s.t - ms && when <= s.t) f() } }), secs: () => (s.t - 1e6) / 1000 }
+  }
+  it('keeps the turn for 20 minutes without resting because of its own file, then leaves it a minute', async () => {
+    const { s, turns, secs } = start()
+    await turns.ready(); expect([readFileSync(pause, 'utf8'), there('resting')]).toEqual(['conversion', false])
+    s.t += 19 * 60_000; await turns.ready(); expect(secs()).toBe(19 * 60)
+    s.t += 2 * 60_000; await turns.ready(); expect(secs()).toBe(22 * 60)
+    turns.done(); expect([there('pause'), there('resting')]).toEqual([false, true])
+  })
+  it('lets one waiting chat go first, and goes right after it', async () => {
+    const { s, turns, secs } = start({ 1265: () => { expect(there('resting')).toBe(true); writeFileSync(pause, 'doha', { flag: 'wx' }) }, 1500: () => rmSync(pause) })
+    await turns.ready(); s.t += 21 * 60_000; await turns.ready()
+    expect(secs()).toBe(1500); expect(readFileSync(pause, 'utf8')).toBe('conversion')
+  })
+  it("never takes or deletes someone else's turn", async () => {
+    const { turns, secs } = start({ 300: () => rmSync(pause) })
+    writeFileSync(pause, 'thimphu'); turns.done(); expect(readFileSync(pause, 'utf8')).toBe('thimphu')
+    await turns.ready(); expect(secs()).toBe(300)
+  })
+  it('gives the turn back while the Mac is struggling, and looks again in 5 minutes', async () => {
+    const { s, turns, secs } = start({ 10: () => { expect(there('pause')).toBe(false); s.why = '' } })
+    await turns.ready(); s.why = 'short on memory'; await turns.ready(); expect(secs()).toBe(300)
+  })
+  it('clears its own file after being stopped, and stays out of the way of the turn it runs in', async () => {
+    start(); writeFileSync(pause, 'conversion'); new Turns(dir, () => {}, true); expect(there('pause')).toBe(false)
+    writeFileSync(pause, 'milan'); process.env.FAMILY_TURN = 'milan'
+    try { await new Turns(dir, () => {}, false, { now: () => 0, trouble: () => '', sleep: () => { throw new Error('waited') } }).ready() } finally { delete process.env.FAMILY_TURN }
+    expect([readFileSync(pause, 'utf8'), readdirSync(dir).includes('resting')]).toEqual(['milan', false]); void resting
   })
 })

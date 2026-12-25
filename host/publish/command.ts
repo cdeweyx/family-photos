@@ -52,7 +52,7 @@ function password(): string {
   return p.length >= 8 ? p : stop('The password is too short. Use at least 8 letters, and three or four words is better.')
 }
 const mb = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(2)} GB` : `${(n / 1e6).toFixed(1)} MB`)
-const say = (s: string) => { if (!quiet) process.stdout.write(`\r\x1b[K${s}`); else if (/00 of|Made a film|Waiting/.test(s)) console.log(s) }
+const say = (s: string) => { if (!quiet) process.stdout.write(`\r\x1b[K${s}`); else if (/00 of|Made a film|Waiting|Took/.test(s)) console.log(s) }
 const real: Places = { library: paths.library, originals: paths.originals, out: resolve(process.env.FAMILY_SITE ?? join(dirname(paths.library), 'site')) }
 const places = async (): Promise<Places> => (fake ? madeUp(resolve(process.env.FAMILY_MADE_UP ?? join(root, '.context/tmp/made-up'))) : (mkdirSync(real.out, { recursive: true }), real))
 
@@ -103,7 +103,7 @@ const jobs: Record<string, () => Promise<void>> = {
   async convert() {
     const p = await places()
     spawn('caffeinate', ['-i', '-w', String(process.pid)], { stdio: 'ignore' }).unref()
-    table(await make(p, { say, dist: join(root, 'web/public') }))
+    table(await make(p, { say, dist: join(root, 'web/public'), turns: true }))
     console.log('Everything is made. Nothing was sent.')
   },
   /** Makes the program, the storage and the keys. Safe to run again. */

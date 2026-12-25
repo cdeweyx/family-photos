@@ -1,9 +1,7 @@
 // Works out everything the hosted site is made of. It only ever reads the library and the originals: what it makes goes in a folder of its own.
-import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { cpus, loadavg } from 'node:os'
 import { join, relative, resolve, sep } from 'node:path'
 import sharp from 'sharp'
 import { build } from 'vite'
@@ -14,6 +12,7 @@ import { cut, lasts, RECIPE } from './film.ts'
 import { audit, readEdits, trim, type Cut, type Line } from './trim.ts'
 import { search } from './search.ts'
 import { each } from './store.ts'
+import { Turns } from './turns.ts'
 
 export interface Places { library: string; originals: string; /** Where this keeps its own work. */ out: string }
 /** One file that goes up. `what` is its name before it's scrambled. */
@@ -41,7 +40,7 @@ const print = (file: string) => { const s = statSync(file); return `${s.size} ${
 const within = (a: string, b: string) => { const r = relative(b, a); return r === '' || (!r.startsWith('..' + sep) && r !== '..' && !r.startsWith(sep)) }
 
 /** `dry` makes nothing: no films, no large pictures. It guesses their sizes and says so. */
-export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => void; dist?: string } = {}): Promise<Site> {
+export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => void; dist?: string; /** Takes turns with the other heavy jobs on this Mac. */ turns?: boolean } = {}): Promise<Site> {
   const say = o.say ?? (() => {})
   mkdirSync(p.out, { recursive: true })
   sharp.concurrency(2)
@@ -56,6 +55,8 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
   /** The Worker's own list of addresses decides what each file is called, so nothing goes up that it can't serve. */
   const named = (address: string, z: string) => { const f = find(address, new URLSearchParams({ z }), 'RELEASE'); if (!f) throw new Error(`The site has no address like ${address.replace(/[0-9a-f]{10}/, '…')}.`); return f.name }
 
+  const turns = new Turns(out, say, o.turns), leave = () => turns.done()
+  if (o.turns) { process.once('exit', leave); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(s, () => process.exit(1)) }
   let done = 0
   await each(t.cat.items, 4, async (it) => {
     const mine: { address: string; kind: Kind; sum: string; size: number; guess?: boolean; bytes(): Promise<Buffer> }[] = []
@@ -95,7 +96,7 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
       if (was && (existsSync(kept) || o.dry)) return void mine.push({ address: at, kind: 'Large pictures', sum: was.sha, size: was.size, bytes: () => readFile(kept) })
       if (o.dry) return void mine.push({ address: at, kind: 'Large pictures', sum: from, size: Math.min(statSync(source).size, 1_300_000), guess: true, bytes: async () => { throw new Error('dry') } })
       await one(async () => {
-        await calm(out, say)
+        await turns.ready()
         const file = await readFile(source), s = sharp(file), about = await s.metadata()
         const fits = Math.max(about.width, about.height) <= LARGE && about.format === 'jpeg' && (about.orientation ?? 1) === 1
         const b = bare(fits ? file : await s.rotate().resize(LARGE, LARGE, { fit: 'inside', withoutEnlargement: true }).keepIccProfile().jpeg({ quality: 88, mozjpeg: true }).toBuffer())
@@ -113,7 +114,7 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
         films.todo += secs
         if (o.dry) return void mine.push({ address: at, kind: 'Films', sum: from, size: Math.round((secs * 1.14e6) / 8), guess: true, bytes: async () => { throw new Error('dry') } })
         await one(async () => {
-          await calm(out, say)
+          await turns.ready()
           mkdirSync(join(out, 'films'), { recursive: true })
           await cut(source, c.from, c.to, kept + '.part', c.combed)
           renameSync(kept + '.part', kept)
@@ -127,6 +128,7 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
       mine.push({ address: at, kind: 'Films', sum: was.sha, size: was.size, bytes: () => readFile(kept) })
     }
   })
+  leave()
   files.sort((a, b) => (a.what < b.what ? -1 : 1))
 
   // ---- The page itself, and what's made fresh for it.
@@ -152,29 +154,6 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
   return { release, files, notes: t.notes, hidden: t.hidden, films }
 }
 
-/** Waits its turn before each film or large picture: while a file called "pause" sits in the folder, while the Mac is short on memory, or while it's busy. Other work makes that file, waits for the film in progress, and deletes it after.
- *  "resting" is there whenever it's waiting, so they can tell. Whoever makes "pause" first has the turn: make it so that it fails if it's there already, wait for "resting", and delete it when done. It stops for good when the disk is nearly full: what's made is kept. */
-async function calm(out: string, say: (s: string) => void) {
-  const resting = join(out, 'resting')
-  for (let told = '', since = 0; ;) {
-    const { bavail, bsize } = statfsSync(out)
-    if (bavail * bsize < 25e9) throw new Error('Less than 25 GB is free on this Mac, so it stopped. Run it again when there is room, and it carries on.')
-    const paused = existsSync(join(out, 'pause')), short = Number(execFileSync('sysctl', ['-n', 'kern.memorystatus_vm_pressure_level'], { encoding: 'utf8' })) > 1, busy = loadavg()[0] / cpus().length > 1.5
-    if (paused) since = Date.now()
-    // When one turn ends, the next in line has a moment to take theirs. Most films take seconds, so not a long one.
-    const next = Date.now() - since < 15_000
-    if (!next && !short && !busy) {
-      rmSync(resting, { force: true })
-      // Someone may have taken the turn in that very moment, and they'd be waiting to see "resting".
-      if (!existsSync(join(out, 'pause'))) return
-      told = ''
-      continue
-    }
-    const why = next ? 'paused' : short ? 'the Mac is short on memory' : 'the Mac is busy'
-    if (why !== told) { writeFileSync(resting, why); say(`Waiting: ${why} (${new Date().toLocaleTimeString()})`); told = why }
-    await new Promise((r) => setTimeout(r, next ? 5_000 : 300_000))
-  }
-}
 let turn: Promise<unknown> = Promise.resolve()
 /** Films and large pictures are made one at a time, whatever else is going on. */
 const one = <T,>(job: () => Promise<T>): Promise<T> => { const p = turn.then(job); turn = p.catch(() => {}); return p }
