@@ -1,0 +1,96 @@
+/* Phone navigation being tried out (nav.ts). Everything here is under .nav, so today's page is untouched. */
+/* An iPhone draws the page behind its floating bar only where the page really goes on, and lays a flat color there as soon as something fixed and as wide as the window touches the bottom edge. So the page is longer than the window, the room is part of it, and what's fixed is small. */
+html.long { height: auto; overflow: visible; background: var(--wall); }
+.long body { position: relative; height: calc(100svh + var(--sink)); overflow: visible; background: none; }
+.long #app { height: 100%; overflow: visible; background: none; }
+.long :is(.stage, .show) { position: absolute; inset: 0 0 auto; height: calc(100svh + var(--sink)); }
+.long .marbles { position: absolute; bottom: auto; height: 100svh; }
+.long:has(.showing) { background: #07090d; }
+.nav { --row: 12px; }
+/* What's common to all of them: nothing under a word or an arrow that's already on a plain wall. */
+.nav .dock { bottom: calc(var(--row) + var(--foot)); width: 100vw; max-width: 480px; padding: 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 0; }
+.nav .dock > * { height: 48px; }
+.nav .dock .bar { flex: 1; order: 0; padding: 0; justify-content: space-evenly; cursor: default; }
+.nav .dock .bar button { position: relative; flex: none; height: 48px; padding: 0 8px; color: rgb(21 34 56 / 0.9); -webkit-font-smoothing: auto; text-shadow: 0 0 6px rgb(240 245 248 / 0.9), 0 0 12px rgb(240 245 248 / 0.9); }
+.nav .dock .bar button[aria-pressed='true'] { color: var(--navy); }
+/* The gilt off a spine, under the one that's true. */
+.nav .dock .bar button::after { content: ''; position: absolute; left: 50%; bottom: 7px; width: calc(100% - 16px); height: 2px; border-radius: 2px; translate: -50% 0; background: linear-gradient(90deg, #a98444, #d9bd82 45%, #a98444); scale: 0 1; transition: scale 0.4s var(--out); }
+.nav .dock .bar button[aria-pressed='true']::after { scale: 1 1; }
+.nav .dock > :is(.find, .play) { width: 48px !important; min-width: 0; padding: 0; display: grid; place-items: center; color: var(--navy); }
+.nav .dock > :is(.find, .play) span { display: none; }
+.nav .dock > :is(.find, .play) svg { width: 22px; height: 22px; }
+
+/* The top corner. */
+.corner { position: fixed; z-index: 4; right: 14px; top: 8px; height: 46px; display: flex; align-items: center; gap: 10px; transition: opacity 0.4s; font: 400 var(--f3)/1 var(--serif); }
+.corner > * { height: 46px; border-radius: 99px; }
+.corner > button { width: 46px; display: flex; align-items: center; justify-content: center; gap: 6px; } .corner > .find span { display: none; }
+.corner > .play { width: auto; padding: 0 17px 0 12px; -webkit-font-smoothing: auto; }
+.corner button:active { scale: 1; }
+.corner .play { color: #fff; }
+.nav-5 .corner { gap: 6px; right: 6px; } .nav-5 .corner > button { color: var(--navy); } .nav-5 .corner > .find svg { width: 22px; height: 22px; } .nav-5 .corner > .play { padding: 0 12px 0 8px; } .nav-5 .corner.asking { right: 14px; }
+.corner .set { display: flex; align-items: center; max-width: 172px; }
+.corner .what { min-width: 0; height: 46px; padding: 0 0 0 16px; } .corner .what span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 0; }
+.corner .set button:last-child, .corner label button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
+.corner.asking { left: 14px; height: 50px; } .corner label { flex: 1; min-width: 0; height: 50px; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 18px; cursor: text; }
+.corner input { flex: 1; min-width: 0; height: 100%; outline: 0; } .corner input::placeholder { color: inherit; opacity: 1; }
+.quiet .corner { opacity: 0; pointer-events: none; } .showing .corner { visibility: hidden; }
+
+/* After a search, what you looked for sits beside the name, so Play gives up its word. */
+:is(.nav-1, .nav-5) .corner .set { max-width: calc(100vw - 271px); } .corner:has(.set) > .play { width: 46px; padding: 0; } .corner:has(.set) > .play span { display: none; }
+@media (max-width: 385px) { :is(.nav-1, .nav-5) .corner .set { max-width: calc(100vw - 250px); } }
+@media (min-width: 700px) { :is(.nav-1, .nav-5) .corner .set { max-width: 260px; } }
+
+/* Signing out is on the page you search from, at the foot. */
+.nav .sign-out { position: fixed; left: 50%; bottom: calc(var(--row) + var(--foot)); translate: -50% 0; margin: 0; }
+.nav .sign-out button { margin: 0; padding: 0 18px; border-radius: 99px; background: rgb(238 243 246 / 0.92); color: var(--navy); }
+
+/* Inside an album, a picture, and Play. */
+.nav .strip { bottom: var(--foot); }
+.nav .turn, .nav .save { bottom: calc(var(--row) + var(--foot)); top: auto; right: auto; margin: 0; height: 48px; background: none; box-shadow: none; backdrop-filter: none; }
+.nav .turn { width: 56px; } .nav .turn.before { left: 8px; } .nav .turn.after { right: 8px; } .nav .turn svg { width: 24px; height: 24px; }
+.nav .save { left: 50%; translate: -50% 0; }
+.nav .player { bottom: calc(var(--row) + var(--foot)); left: 68px; right: 68px; width: auto; translate: none; background: none; box-shadow: none; backdrop-filter: none; }
+.nav .show { --foot: var(--sink-all); }
+.nav .little { bottom: calc(12px + var(--foot)); }
+.nav .pic, .nav .show-keys { background: none; box-shadow: none; backdrop-filter: none; }
+.nav .pic { bottom: calc(118px + var(--foot)); } .nav .show-keys { bottom: calc(116px + var(--foot)); } .nav .pic svg, .nav .show-keys svg { width: 24px; height: 24px; }
+.nav .show-said { bottom: calc(32px + var(--foot)); }
+.nav .toast { bottom: calc(100px + var(--foot)); }
+
+/* 1. The four words in glass, on their own. */
+.nav-1 { --row: 14px; }
+.nav-1 .dock { width: calc(100vw - 32px); max-width: 400px; padding: 0; }
+.nav-1 .dock .bar { padding: 0 4px; justify-content: space-between; cursor: grab; height: 50px; }
+.nav-1 .dock .bar button, .nav-1 .dock .bar button[aria-pressed='true'] { flex: auto; height: 44px; color: transparent; text-shadow: none; } .nav-1 .dock .bar button::after { display: none; }
+/* 3. Three words, and one of them opens. */
+.nav-3 .dock { padding: 0 12px; display: grid; grid-template-columns: 1fr auto 1fr; } .nav-3 .dock > .find { justify-self: start; } .nav-3 .dock > .play { justify-self: end; }
+.nav-3 .dock > :is(.find, .play, .way) { width: auto !important; padding: 0 12px; display: flex; align-items: center; gap: 8px; font: 400 var(--f3)/1 var(--serif); color: var(--navy); }
+.nav-3 .dock > :is(.find, .play) span { display: block; } .nav-3 .dock > :is(.find, .play) svg { width: 20px; height: 20px; }
+.nav-3 .dock .way { gap: 5px; padding: 0 14px 0 18px; } .nav-3 .dock .way svg { width: 18px; height: 18px; }
+.nav-3 .dock .way { grid-column: 2; grid-row: 1; } .nav-3 .dock .find { grid-column: 1; grid-row: 1; } .nav-3 .dock .play { grid-column: 3; grid-row: 1; }
+.nav-3 .dock .way svg { transition: rotate 0.3s var(--out); } .nav-3 .ways .way svg { rotate: 180deg; }
+/* It opens upward, out of the word itself, and Search and Play stay where they are. */
+.nav-3 .dock .bar { position: absolute; left: 50%; bottom: calc(100% + 4px); translate: -50% 0; height: auto; padding: 8px 0; flex-direction: column; align-items: stretch; border-radius: 22px; background: rgb(250 252 253 / 0.95); backdrop-filter: blur(14px) saturate(1.4); box-shadow: var(--glass-edge), 0 14px 34px rgb(20 35 55 / 0.2); transform-origin: 50% 100%; animation: unfold 0.36s var(--out); }
+.nav-3 .dock .bar button { min-width: 148px; text-align: center; text-shadow: none; } .nav-3 .dock .bar button::after { width: 34px; bottom: 8px; }
+@keyframes unfold { from { opacity: 0; transform: translateY(14px) scale(0.9); } }
+/* 4. The front edge of the shelf. It's one plain color from its lip down, so it goes on under the browser's bar whatever the browser does there. */
+.nav-4 { --row: 6px; }
+.lip { position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; height: calc(60px + var(--foot)); background: linear-gradient(#fff, #fff) 0 0 / 100% 1px no-repeat, linear-gradient(#f4f7f9, #e9eef2 60px) no-repeat, #e9eef2; box-shadow: 0 -1px 0 rgb(21 34 56 / 0.1), 0 -10px 18px -8px rgb(21 34 56 / 0.1); transition: opacity 0.4s; }
+.quiet .lip, .showing .lip { opacity: 0; }
+.nav-4 .dock .bar button { text-shadow: 0 1px 0 #fff; }
+/* A dark disc, so it's Play and not "more this way". */
+.nav-4 .dock > .play { position: relative; color: #fff; isolation: isolate; } .nav-4 .dock > .play::before { content: ''; position: absolute; z-index: -1; inset: 6px; border-radius: 50%; background: var(--navy); } .nav-4 .dock > .play svg { width: 17px; height: 17px; }
+.nav-4.up .lip { opacity: 0; }
+
+/* A phone on its side. */
+@media (min-width: 700px) and (max-height: 499px) {
+  .nav { --row: 4px; }
+  .nav .dock { max-width: 620px; } .nav .dock > *, .nav .dock .bar button { height: 44px; }
+  .nav-1 { --row: 8px; } .nav-1 .dock { max-width: 440px; } .nav-1 .dock .bar { height: 44px; } .nav-1 .dock .bar button { height: 36px; }
+  .corner { right: 40px; top: 6px; } .corner.asking { left: 232px; right: 40px; height: 44px; } .corner label { height: 44px; }
+  .nav .turn { top: 50%; bottom: auto; margin-top: -24px; } .nav .turn.before { left: 18px; } .nav .turn.after { right: 18px; left: auto; }
+  .nav .save { left: auto; right: 40px; translate: none; top: 6px; bottom: auto; height: 44px; }
+  .nav .little { bottom: calc(6px + var(--foot)); } .nav .show-keys { bottom: calc(14px + var(--foot)); } .nav .pic { top: 50%; bottom: auto; }
+  .lip { height: calc(48px + var(--foot)); } .opened .lip { opacity: 0; }
+}
+@media (prefers-reduced-transparency: reduce) { .nav .turn, .nav .save { background: none; } }

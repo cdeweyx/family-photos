@@ -13,6 +13,7 @@ import { showable } from './groups.ts'
 import { cover } from './layout.ts'
 import { end, play } from './play.ts'
 import { cue } from './said.ts'
+import { NAV, cornered, tall } from './nav.ts'
 import * as Icon from './icons.tsx'
 
 export const up = signal(false)
@@ -81,7 +82,7 @@ function seats(words: Word[], W: number, H: number) {
   const r = small ? Math.min(35, W * 0.088) : Math.min(68, Math.max(38, Math.min(W * 0.036, H * 0.06))), dx = small ? Math.min(r * 2 + 27, (W - 26) / 4) : r * 2 + (Math.max(...rows) > 6 ? 42 : 60), dy = r * 2 + (small ? Math.min(56, H * 0.082) : H < 820 ? 58 : 66), out: { x: number; y: number; r: number }[] = []
   const use = rows.filter(Boolean), half = ((use.length - 1) / 2) * dy
   // On a short phone the last names still clear the search glass.
-  const mid = small ? Math.min(H * 0.41 - 4, H - 186 - r - half) : H * 0.458
+  const mid = NAV.value && small ? Math.max(74 + r + half, H * 0.47 - 12) : small ? Math.min(H * 0.41 - 4, H - 186 - r - half) : H * 0.458
   if (isLow()) { rows.forEach((k, j) => { for (let i = 0; i < k; i++) out.push({ x: W / 2 + (i - (k - 1) / 2) * Math.min(104, (W - 40) / Math.max(...rows)), y: 88 + j * 128, r: 31 }) }); return out }
   // People's names take two lines, so what's under them starts a little lower.
   const names = rows === kinds ? 1 : kinds[0] > 4 ? 2 : 1, low = small ? Math.min(12, H * 0.014) : 16
@@ -108,19 +109,19 @@ function Bar({ cat }: { cat: Catalog }) {
   // The lens sits on the word that's true. While everything's in the air and you're looking for something, none of them is.
   useLayoutEffect(() => { s.glass.chosen = asking && !going ? null : main.current?.querySelector<HTMLElement>('[aria-pressed=true]') ?? null; s.wake() })
   const place = (list: Marble[], k = -1) => {
-    const at = seats(words, innerWidth, innerHeight)
+    const at = seats(words, innerWidth, tall())
     const left = q.current.trim() ? list.filter((m) => m.on) : []
     if (q.current.trim() && k < 0) {
       // What you're typing: any names it could be in one row, and under them the way to what's been found.
-      const r = Math.min(at[0]?.r ?? 40, innerWidth / Math.max(3, left.length) / 2.9), dx = r * 2 + (innerWidth < 700 ? 22 : 56), y = innerHeight * 0.44 - 52
+      const r = Math.min(at[0]?.r ?? 40, innerWidth / Math.max(3, left.length) / 2.9), dx = r * 2 + (innerWidth < 700 ? 22 : 56), y = tall() * 0.44 - 52
       left.forEach((m, i) => Object.assign(m, { x: innerWidth / 2 + (i - (left.length - 1) / 2) * dx, y, r }))
-      s.flock.hole = [innerWidth / 2, innerHeight * 0.44 + 6, Math.max(innerWidth < 700 ? 118 : 160, (left.length * dx) / 2), left.length ? r + 84 : 40]
-      return document.documentElement.style.setProperty('--also', `${(left.length ? y + r + 62 : innerHeight * 0.44 - 24).toFixed(0)}px`)
+      s.flock.hole = [innerWidth / 2, tall() * 0.44 + 6, Math.max(innerWidth < 700 ? 118 : 160, (left.length * dx) / 2), left.length ? r + 84 : 40]
+      return document.documentElement.style.setProperty('--also', `${(left.length ? y + r + 62 : tall() * 0.44 - 24).toFixed(0)}px`)
     }
-    list.forEach((m, i) => { Object.assign(m, at[i]); if (i === k) { m.x = innerWidth / 2; m.y = innerHeight * 0.43; m.r = at[i].r * 1.9 } })
+    list.forEach((m, i) => { Object.assign(m, at[i]); if (i === k) { m.x = innerWidth / 2; m.y = tall() * 0.43; m.r = at[i].r * 1.9 } })
     const l = Math.min(...at.map((a) => a.x - a.r)), r = Math.max(...at.map((a) => a.x + a.r)), t = Math.min(...at.map((a) => a.y - a.r)), b = Math.max(...at.map((a) => a.y + a.r))
-    s.flock.hole = k >= 0 ? [innerWidth / 2, innerHeight * 0.45, at[0].r * 3.2, at[0].r * 3] : [(l + r) / 2, (t + b) / 2 + 40, (r - l) / 2 + 30, (b - t) / 2 + 66]
-    document.documentElement.style.setProperty('--also', `${(k >= 0 ? innerHeight * 0.43 + at[0].r * 1.9 + 38 : b + 52).toFixed(0)}px`)
+    s.flock.hole = k >= 0 ? [innerWidth / 2, tall() * 0.45, at[0].r * 3.2, at[0].r * 3] : [(l + r) / 2, (t + b) / 2 + 40, (r - l) / 2 + 30, (b - t) / 2 + 66]
+    document.documentElement.style.setProperty('--also', `${(k >= 0 ? tall() * 0.43 + at[0].r * 1.9 + 38 : b + 52).toFixed(0)}px`)
   }
   useEffect(() => {
     s.glass.looking = asking
@@ -206,6 +207,57 @@ function Bar({ cat }: { cat: Catalog }) {
   useEffect(() => setGoing(null), [by.value])
   const choose = (w: typeof WAYS[number]) => { if (grab.current.moved) return void (grab.current.moved = false); setGoing(bindBy(cat, w.id) && w.id !== by.value ? w.id : null) }
   const at = going ?? by.value
+  const nav = NAV.value, corner = cornered(nav), [ways, setWays] = useState(false), dock = useRef<HTMLElement | null>(null)
+  // Only words on the page have no glass under them. What you type in always does.
+  s.glass.bare = new Set(nav ? [...(nav > 1 ? ['main' as const] : []), ...(nav !== 1 && !asking && !set ? ['find' as const] : []), ...(nav !== 1 ? ['play' as const] : [])] : [])
+  useEffect(() => {
+    if (!ways) return
+    const off = (e: PointerEvent) => { if (!dock.current?.contains(e.target as Node)) setWays(false) }
+    addEventListener('pointerdown', off, true)
+    return () => removeEventListener('pointerdown', off, true)
+  }, [ways])
+  const field = <label class="find" ref={look as never}><Icon.Search /><input ref={input} value={text} placeholder={words[took]?.text ?? 'Search'} aria-label="Search for a name, a place, a year, or something in the picture" spellcheck={false} autocomplete="off" enterkeyhint="search"
+    onInput={(e) => type(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') enter(); if (e.key === 'Escape') { if (text) type(''); else s.settle(); e.stopPropagation() } }} />
+    <button aria-label={text ? 'Clear' : 'Put them back'} onClick={(e) => { e.preventDefault(); if (text) { type(''); input.current?.focus() } else s.settle() }}><Icon.Close /></button></label>
+  const chip = set && <div class="find set" ref={look as never}><button class="what" onClick={() => s.throwUp()} aria-label={`Showing ${set.label}. Search for something else`}><span>{set.label}</span></button><button aria-label="Show everything again" onClick={() => widen(cat)}><Icon.Close /></button></div>
+  const search = <button class="find" ref={(corner ? look : undefined) as never} onClick={() => s.throwUp()} aria-label="Search"><Icon.Search /><span>Search</span></button>
+  const four = <div class="bar" ref={main as never} role="group" aria-label="Books by"
+    onPointerDown={(e) => { if (e.button || nav === 3) return; grab.current = { x: e.clientX, on: true, moved: false, id: e.pointerId } }}
+    onPointerMove={(e) => {
+      const g = grab.current
+      if (!g.on) return
+      if (!g.moved && Math.abs(e.clientX - g.x) > 5) { g.moved = true; e.currentTarget.setPointerCapture(e.pointerId); if (!asking) s.throwUp(false) }
+      if (g.moved) { s.glass.hold = e.clientX; s.glass.chosen = under(e.clientX); s.wake() }
+    }}
+    onPointerUp={(e) => drop(e, true)} onPointerCancel={(e) => drop(e, false)}>
+    {WAYS.map((w) => <button key={w.id} data-way={w.id} data-word="1" aria-pressed={at === w.id} onClick={() => { choose(w); setWays(false) }}>{w.one}</button>)}
+  </div>
+  const start = <button class="play" ref={go as never} aria-label="Sit back and let it play" onClick={() => play()}><Icon.Play /><span>Play</span></button>
+  const shut = level.value >= 0.5 && !asking
+  const marbles = <>
+      <div class={'marbles' + (asking ? ' on' : '')} inert={!asking} role="group" aria-label="People, occasions and places">
+        {balls.map((m, k) => words[k] && <button key={words[k].text + k} ref={(el) => { m.el = el }} style={{ '--r': `${m.r}px` }}
+          onPointerEnter={(e) => { if (e.pointerType === 'mouse') { m.hot = true; s.wake() } }} onPointerLeave={() => { m.hot = false; s.wake() }} onFocus={() => { m.hot = true; s.wake() }} onBlur={() => { m.hot = false; s.wake() }}
+          onClick={() => pick(k)}><span class={words[k].kind ? '' : 'who'}>{words[k].text.replace(/^(New|San|St\.?) /, '$1\u00a0')}</span></button>)}
+      </div>
+      {asking && <div class="also">
+        <p role="status" class={n > 0 ? 'sr' : ''}>{n < 0 ? '' : n ? `${n.toLocaleString()} ${n === 1 ? 'picture' : 'pictures'}` : 'Nothing matches that yet'}</p>
+        {n > 0 && took < 0 && <button class="bring" onClick={enter}>{n === 1 ? 'Show This Picture' : `Show These ${n.toLocaleString()} Pictures`}</button>}
+      </div>}
+  </>
+  if (nav) return (
+    <>
+      {(corner || asking || set) && <div class={'corner' + (asking ? ' asking' : '')} ref={(el) => s.glass.setCorner(el)} inert={shut} onPointerDownCapture={(e) => { mouse.current = e.pointerType === 'mouse' }}>
+        {asking ? field : <>{chip || search}{corner && start}</>}
+      </div>}
+      {!asking && <nav ref={(el) => { dock.current = el; s.glass.setDock(el) }} inert={shut} class={'dock' + (ways ? ' ways' : '')} aria-label="Choose what to look at, and which books it's in" onPointerDownCapture={(e) => { mouse.current = e.pointerType === 'mouse' }}>
+        {corner ? four : nav === 3
+          ? <>{search}{ways && four}<button class="way" aria-expanded={ways} aria-label={`By ${WAYS.find((w) => w.id === at)!.one}. Choose another way`} onClick={() => setWays(!ways)}><span>{WAYS.find((w) => w.id === at)!.one}</span><Icon.Open /></button>{start}</>
+          : <>{search}{four}{start}</>}
+      </nav>}
+      {marbles}
+    </>
+  )
   return (
     <>
       <nav ref={(el) => s.glass.setDock(el)} inert={level.value >= 0.5 && !asking} class={'dock' + (asking ? ' asking' : '')} aria-label="Choose what to look at, and which books it's in" onPointerDownCapture={(e) => { mouse.current = e.pointerType === 'mouse' }}>
@@ -229,15 +281,7 @@ function Bar({ cat }: { cat: Catalog }) {
         </div>
         <button class="play" ref={go as never} aria-label="Sit back and let it play" onClick={() => play()}><Icon.Play /><span>Play</span></button>
       </nav>
-      <div class={'marbles' + (asking ? ' on' : '')} inert={!asking} role="group" aria-label="People, occasions and places">
-        {balls.map((m, k) => words[k] && <button key={words[k].text + k} ref={(el) => { m.el = el }} style={{ '--r': `${m.r}px` }}
-          onPointerEnter={(e) => { if (e.pointerType === 'mouse') { m.hot = true; s.wake() } }} onPointerLeave={() => { m.hot = false; s.wake() }} onFocus={() => { m.hot = true; s.wake() }} onBlur={() => { m.hot = false; s.wake() }}
-          onClick={() => pick(k)}><span class={words[k].kind ? '' : 'who'}>{words[k].text.replace(/^(New|San|St\.?) /, '$1\u00a0')}</span></button>)}
-      </div>
-      {asking && <div class="also">
-        <p role="status" class={n > 0 ? 'sr' : ''}>{n < 0 ? '' : n ? `${n.toLocaleString()} ${n === 1 ? 'picture' : 'pictures'}` : 'Nothing matches that yet'}</p>
-        {n > 0 && took < 0 && <button class="bring" onClick={enter}>{n === 1 ? 'Show This Picture' : `Show These ${n.toLocaleString()} Pictures`}</button>}
-      </div>}
+      {marbles}
     </>
   )
 }

@@ -15,6 +15,7 @@ import { cuts, lamp, opensAt } from './stops.ts'
 import type { Lent, Reel } from './reel.ts'
 import { rnd } from './air.ts'
 import { type Held, letGo } from '../core/textures.ts'
+import { NAV, SINK } from './nav.ts'
 
 export const PHOTO = 4
 // One room, the same pale wall however close you are. It goes a shade deeper behind an open picture. Only Play turns the lights off (reel.ts).
@@ -308,7 +309,7 @@ export class Space {
     this.W = w
     this.H = h
     this.top = w < 700 ? 112 : h < 500 ? 62 : 84
-    this.bottom = w < 700 ? 92 : h < 500 ? 52 : 104
+    this.bottom = (w < 700 ? 92 : h < 500 ? 52 : 104) + SINK
     this.gpu.resize(w, h, dpr)
     if (this.groups.length) {
       this.layout()
@@ -317,13 +318,15 @@ export class Space {
     this.wake()
   }
   get stageH() { return this.H - this.top - this.bottom }
+  /** The room down to the browser's bar. */
+  get R() { return this.H - SINK }
   get midY() { return this.top + this.stageH / 2 }
 
   private layout() {
     // An open picture hangs in the middle, clear of what's over it, under it and at its sides.
-    const phone = this.W < 700, low = !phone && this.H < 500, over = phone ? 78 : low ? 60 : 96, under = phone ? 96 : low ? 14 : 100, side = phone ? 18 : this.W < 1000 ? 84 : 112
+    const phone = this.W < 700, low = !phone && this.H < 500, over = phone ? 78 : low ? 60 : 96, under = (phone ? (NAV.value ? 76 : 96) : low ? 14 : 100) + SINK, side = phone ? 18 : this.W < 1000 ? 84 : 112
     const fullH = this.H - over - under
-    const s = { head: this.head, w: this.W, h: this.stageH, pad: phone ? 16 : 40, film: low ? 62 : 0, fullW: this.W - side * 2, fullH, top: over + fullH / 2 - this.midY }
+    const s = { head: NAV.value && phone ? 0 : this.head, lift: NAV.value ? (phone ? (NAV.value === 1 ? 32 : 18) : 16) : undefined, w: this.W, h: this.stageH, pad: phone ? 16 : 40, film: low ? 62 : 0, fullW: this.W - side * 2, fullH, top: over + fullH / 2 - this.midY }
     this.layouts = layAll(this.items, this.groups, s)
     this.stripL = thread(this.items, this.groups, s)
     this.photo = this.layouts[PHOTO].rect.slice()
@@ -565,7 +568,7 @@ export class Space {
   private rects(l: number) { return l === PHOTO ? this.photo : this.layouts[l].rect }
   /** The open picture's place: on the wall, or as big as the screen. */
   private expose() {
-    const alone = this.fill.x, base = this.layouts[PHOTO].rect, { photo, W, H } = this
+    const alone = this.fill.x, base = this.layouts[PHOTO].rect, { photo, W, R: H } = this
     const pad = W < 700 ? 0 : 22, mid = H / 2 - this.midY
     for (const j of this.order) {
       const o = j * 4, w = base[o + 2], h = base[o + 3]
@@ -579,7 +582,7 @@ export class Space {
   /** How wide a picture is once it has the whole room. */
   widthAlone(i: number) {
     const b = this.layouts[PHOTO].rect, w = b[i * 4 + 2], h = b[i * 4 + 3], pad = this.W < 700 ? 0 : 22
-    return w * Math.max(1, Math.min((this.H - pad * 2) / h, (this.W - pad * 2) / w))
+    return w * Math.max(1, Math.min((this.R - pad * 2) / h, (this.W - pad * 2) / w))
   }
   /** Works out every tile's place for this instant. */
   place() {
@@ -1372,7 +1375,7 @@ export class Space {
             x = lerp(x, seen[o], e); y = lerp(y, seen[o + 1], e)
             for (let q = 0; q < EXTRA; q++) extra[e6 + q] *= 1 - e
           }
-          y = lerp(y, clamp(y, this.top + h / 2 - 20, H - 24 - h / 2 + 10), e)
+          y = lerp(y, clamp(y, this.top + h / 2 - 20, H - SINK - 24 - h / 2 + 10), e)
           x = lerp(x, clamp(x, w / 2 + 12, W - w / 2 - 12), e)
           this.fading = true
         }
@@ -1481,7 +1484,7 @@ export class Space {
       gpu.tiles(a, gpu.count)
     }
     if (open >= 0) this.drawOpen(open, now, pts, vn)
-    if (home) this.glass.reflect(W, H, this.floorY, (W < 981 ? 0.24 : 0.42) * (1 - smooth(0, 0.4, z)) * (1 - smooth(0.1, 0.6, this.air.x)))
+    if (home) this.glass.reflect(W, H, this.floorY, NAV.value ? 96 : 62, (NAV.value ? 0.4 : W < 981 ? 0.24 : 0.42) * (1 - smooth(0, 0.4, z)) * (1 - smooth(0.1, 0.6, this.air.x)))
     if (this.glass.frame({ W, H, z, dt, now, dark: 0, busy: this.air.x, chrome: this.chrome.to, still: this.reduced, pointer: this.pointer })) this.fading = true
     this.reel?.draw(now)
 
@@ -1543,7 +1546,7 @@ export class Space {
   /** The wall follows that in its own time, so a move that skips the way there never makes it jump. */
   private deep = 0
   private shade(): [number, number, number] {
-    const n = this.deep, f = (k: number) => lerp(WALL[k], DEEP[k], n)
+    const n = NAV.value ? 0 : this.deep, f = (k: number) => lerp(WALL[k], DEEP[k], n)
     return [f(0), f(1), f(2)]
   }
   /** The white paper a picture is printed on. */
@@ -1840,7 +1843,7 @@ export class Space {
       z, center, hover: this.hover, labels, open, settled: !this.zooming && this.morph >= 1 && Math.abs(this.cam.v) < 5,
       window: [toStrip(vis[0]), toStrip(vis[1])] as [number, number],
       openRect: [cur[c], cur[c + 1], cur[c + 2], cur[c + 3]],
-      strip: [this.stripX0(), H - 58, this.stripW(), 36],
+      strip: [this.stripX0(), H - SINK - 58, this.stripW(), 36],
       scrubbing: this.scrubbing, speed: this.camSpeed, line: v,
     }
   }

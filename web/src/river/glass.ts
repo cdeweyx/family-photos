@@ -17,7 +17,7 @@ in vec2 p; uniform sampler2D room; uniform vec4 floor_, win; out vec4 o;   // fl
 void main() {
   float y = (1.0 - p.y) * floor_.y, d = y - floor_.x;
   if (d < 0.0) discard;
-  float a = exp(-d / 62.0) * smoothstep(0.0, 3.0, d) * floor_.z;
+  float a = exp(-d / floor_.w) * smoothstep(0.0, 3.0, d) * floor_.z;
   vec3 c = vec3(0.0);
   for (int i = -2; i <= 2; i++) c += textureLod(room, vec2(p.x + float(i) * d * 0.000018, 1.0 - (floor_.x - d * 1.05 + float(i) * d * 0.02 - win.y) / win.w), min(0.6 + d * 0.035, 4.6)).rgb;
   o = vec4(c / 5.0 * a, a);
@@ -250,7 +250,7 @@ export class Glass {
     return [l / k, t / k, w / k, h / k]
   }
   /** The ledge shows the books and the pictures over them, upside down and fading. */
-  reflect(W: number, H: number, floor: number, how: number) {
+  reflect(W: number, H: number, floor: number, far: number, how: number) {
     if (how < 0.01 || floor > H) return
     const { gl, shine } = this, k = gl.drawingBufferWidth / W, deep = Math.min(H - floor, 280), win = this.copy(W, 0, floor - deep * 1.12 - 4, W, floor + 4)
     gl.enable(gl.SCISSOR_TEST)
@@ -258,7 +258,7 @@ export class Glass {
     gl.useProgram(shine.p)
     gl.bindVertexArray(this.none)
     gl.uniform1i(shine.u('room'), 5)
-    gl.uniform4f(shine.u('floor_'), floor, H, how, 0)
+    gl.uniform4f(shine.u('floor_'), floor, H, how, far)
     gl.uniform4f(shine.u('win'), ...win)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.disable(gl.SCISSOR_TEST)
@@ -297,6 +297,12 @@ export class Glass {
   /** The bar's own element. It goes down past the edge of the page as you go into a book and comes up again as you leave, with its words on it. */
   private dock: HTMLElement | null = null
   setDock(el: HTMLElement | null) { this.dock = el; if (el && this.dockAt) el.style.transform = this.dockAt }
+  /** Search and Play, when they're in the top corner. They leave past the top edge, the way the way back comes in. */
+  corner: HTMLElement | null = null
+  setCorner(el: HTMLElement | null) { this.corner = el; if (el) el.style.transform = this.cornerAt }
+  private cornerAt = ''
+  /** Pieces that are only words on the page, with no glass under them. */
+  bare = new Set<Slot>()
   private dockAt = ''
   private tall = 0
   private formed = false
@@ -315,14 +321,16 @@ export class Glass {
       const at = sunk ? `translate3d(0,${(sunk * this.tall).toFixed(1)}px,0)` : ''
       if (at !== this.dockAt) this.dock.style.transform = this.dockAt = at
     }
-    const ride = sunk * this.tall
+    const ride = sunk * this.tall, gone = -112 * sunk, off = sunk ? `translate3d(0,${gone.toFixed(1)}px,0)` : ''
+    if (this.corner && off !== this.cornerAt) this.corner.style.transform = off
+    this.cornerAt = off
     // The way back does the same past the top edge, at its full size.
     const high = (1 - back) * -112, lifted = high ? `translate3d(0,${high.toFixed(1)}px,0)` : ''
     if (held.more) { held.more.style.transform = lifted; held.more.style.opacity = '1'; held.more.style.pointerEvents = back < 0.5 ? 'none' : '' }
     let mr: DOMRect | null = null
     const shape = new Float32Array(PIECES * 4), ink = new Float32Array(PIECES)
     ORDER.forEach((s, n) => {
-      const p = pieces[s], r = held[s]?.getBoundingClientRect(), up = s === 'more' ? high : s === 'save' ? 0 : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
+      const p = pieces[s], r = this.bare.has(s) ? undefined : held[s]?.getBoundingClientRect(), up = s === 'more' ? high : s === 'save' ? 0 : this.corner?.contains(held[s]) ? gone : ride, on = !!r && r.width > 0 && shown > 0.5 && (s !== 'more' || back > 0.01)
       if (s === 'main' && r) mr = r
       const press = held[s]?.matches(':active') && s !== 'main' ? 0.93 : 1
       const to = on ? [r!.left + r!.width / 2, r!.top - up + r!.height / 2, (r!.width / 2) * press, (r!.height / 2) * press] : [p.at[0], p.at[1], 0, 0]
