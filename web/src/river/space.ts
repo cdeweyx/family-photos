@@ -454,6 +454,41 @@ export class Space {
 
   // ---- camera ----
 
+  /** Between an album and one picture nothing else is shown on the way: the picture grows straight out of its page, and goes straight back. */
+  private straight = false
+  /** The two layouts this moment is between, and how far along. The two ways of going agree at both ends, so it can be turned round anywhere. */
+  private pair(): [number, number, number] {
+    const z = this.z.x, k = Math.min(PHOTO, this.level())
+    if (!this.straight || z <= 1 || z >= PHOTO) return [k, Math.min(PHOTO, k + 1), k >= PHOTO ? 0 : z - k]
+    const a = this.z.size(1), b = this.z.size(PHOTO)
+    return [1, PHOTO, clamp((this.z.size(z) - a) / (b - a), 0, 1)]
+  }
+  /** Where the page around it goes on the straight way: it's all one page being gone into, so it grows by as much as the picture does, and parts to either side of it. */
+  private around() {
+    const a = this.layouts[1].rect, b = this.photo, o = this.pin.i * 4, s = b[o + 2] / Math.max(1, a[o + 2]), { W } = this
+    return {
+      s, x: (x: number, side = Math.sign(x - a[o])) => b[o] + (x - a[o]) * s + side * W * 0.9,
+      y: (y: number) => b[o + 1] + (y - a[o + 1]) * s,
+    }
+  }
+  private parted = new Float32Array(0)
+  private part() {
+    const a = this.layouts[1].rect, p = this.around(), { order } = this, out = this.parted.length === a.length ? this.parted : (this.parted = new Float32Array(a.length)), me = this.pin.i * 4
+    let side = -1
+    for (const j of order) {
+      const o = j * 4
+      if (o === me) { side = 1; out.set(this.photo.subarray(o, o + 4), o); continue }
+      const dx = a[o] - a[me]
+      out[o] = p.x(a[o], Math.abs(dx) > 1 ? Math.sign(dx) : side)
+      out[o + 1] = p.y(a[o + 1]); out[o + 2] = a[o + 2] * p.s; out[o + 3] = a[o + 3] * p.s
+    }
+    return out
+  }
+  /** From here on every closeness counts again. In the middle of the straight way, the pictures slide over to where they'd be. */
+  private byStep() {
+    if (this.straight && this.z.x > 1.001 && this.z.x < PHOTO - 0.001) { this.snapshot(this.centerItem()); this.delay.fill(0); this.morphDur = 0.3 }
+    this.straight = false
+  }
   private level() { return clamp(Math.floor(this.z.x + 1e-6), 0, PHOTO) }
   /** How far an open book stands from the left of the page. */
   private get inset() { return this.W < 700 ? 16 : 40 }
@@ -498,14 +533,13 @@ export class Space {
   place() {
     const z = this.z.x
     const { layouts, cur, alpha, W } = this
-    const k = Math.min(PHOTO, this.level())
+    const [k, next, u] = this.pair()
     const deep = Math.max(0, z - PHOTO)
-    const u = k >= PHOTO ? 0 : z - k
     const A = layouts[k]
-    const B = layouts[Math.min(PHOTO, k + 1)]
+    const B = layouts[next]
     const midY = this.midY
     const offY = this.offY.x
-    if (z > PHOTO - 1.01) this.expose()
+    if (next === PHOTO) this.expose()
     if (deep > 1e-4) {
       // Inside one picture: everything scales around the pinned point.
       const s = Math.pow(DEEP_STEP, deep)
@@ -521,11 +555,11 @@ export class Space {
       }
       return this.applyMorph()
     }
-    const ra = this.rects(k), rb = this.rects(Math.min(PHOTO, k + 1))
+    const ra = this.rects(k), straight = next - k > 1, rb = straight ? this.part() : this.rects(next)
     let ca: number, cb: number
     if (this.zooming) {
       ca = this.camFor(k, this.pin, this.sx.x)
-      cb = u > 0 ? this.camFor(k + 1, this.pin, this.sx.x) : 0
+      cb = u > 0 ? this.camFor(next, this.pin, this.sx.x) : 0
     } else {
       ca = this.cam.x
       cb = 0
@@ -544,7 +578,7 @@ export class Space {
       cur[o + 3] = ra[o + 3] * fa + rb[o + 3] * fb
       const aa = A.alpha[j], ab = B.alpha[j]
       // Going back to the shelf, everything is still there until it's in its box.
-      alpha[j] = aa === ab ? aa : aa < ab ? smooth(0.5, 0.96, u) : k === 0 ? 1 - smooth(0.86, 0.985, u) : 1 - smooth(0.04, 0.5, u)
+      alpha[j] = straight ? (j === this.pin.i ? 1 : aa) : aa === ab ? aa : aa < ab ? smooth(0.5, 0.96, u) : k === 0 ? 1 - smooth(0.86, 0.985, u) : 1 - smooth(0.04, 0.5, u)
     }
     if (this.pushed > 0 && k >= PHOTO) this.closer()
     this.applyMorph()
@@ -552,15 +586,15 @@ export class Space {
   private see = { sx: 0, pa: 0, pb: 0, fa: 1, fb: 0 }
   private lineView(): LineView {
     const none: Box = { id: '', text: '', x: 0, w: 0, lid: 0, y: 0, h: 0, cap: 0, pad: 0, num: 0 }
-    const k = Math.min(PHOTO, this.level()), z = this.z.x
-    const A = this.layouts[k], B = this.layouts[Math.min(PHOTO, k + 1)]
+    const [k, next, u] = this.pair(), z = this.z.x
+    const A = this.layouts[k], B = this.layouts[next]
     const { sx, pa, pb, fa, fb } = this.see
-    const deep = z > PHOTO
+    const deep = z > PHOTO, page = next - k > 1 ? this.around() : null
     return {
-      a: A, b: B, k, u: k >= PHOTO ? 0 : z - k,
-      x: (a, b) => sx + (a - pa) * fa + (fb > 0 ? (b - pb) * fb : 0),
-      y: (a, b) => this.midY + (k ? 0 : this.offY.x) + a * fa + b * fb,
-      size: (a, b) => a * fa + b * fb,
+      a: A, b: B, k, u,
+      x: (a, b) => sx + (a - pa) * fa + (fb > 0 ? ((page ? page.x(a) : b) - pb) * fb : 0),
+      y: (a, b) => this.midY + (k ? 0 : this.offY.x) + a * fa + (page ? page.y(a) : b) * fb,
+      size: (a, b) => a * fa + (page ? a * page.s : b) * fb,
       boxes: (A.boxes ?? B.boxes ?? []).map((a, i) => ({ a, b: B.boxes?.[i] ?? a ?? none, rise: (this.rise[i] ?? 0) * (1 - clamp(z, 0, 1)) })),
       on: deep ? 1 - smooth(PHOTO, PHOTO + 0.2, z) : 1,
       midY: this.midY, offY: this.offY.x,
@@ -698,7 +732,7 @@ export class Space {
     // A pause of a few frames in the middle of one pinch doesn't make it a second one.
     if (!this.pinching) this.fromAfar = this.z.x < PHOTO - 0.02 || (this.fromAfar && performance.now() - this.pinchDone < 350)
     this.riding = false
-    if (!this.pinching) { this.pinchY = this.pinY(); this.z.to = this.z.x }
+    if (!this.pinching) { this.byStep(); this.pinchY = this.pinY(); this.z.to = this.z.x }
     this.pinching = true
     this.wake()
   }
@@ -901,6 +935,8 @@ export class Space {
   /** Dive to a picture (or rise to any level) in one move, and remember the way back. */
   go(i: number, z = PHOTO, opts: { remember?: boolean; response?: number } = {}) {
     if (this.groupOf[i] < 0) return
+    const ends = (q: number) => q < 1.001 || q > PHOTO - 0.001
+    if (ends(z) && (this.straight || ends(this.z.x))) { if (i !== this.pin.i) this.byStep(); this.straight = true } else this.byStep()
     this.place()
     const o = i * 4
     const far = this.cur[o] < -this.W * 0.6 || this.cur[o] > this.W * 1.6
@@ -1455,7 +1491,7 @@ export class Space {
   }
   /** Nobody squares a stack up perfectly. The lower ones fan out while things are moving, and settle. */
   private askew(i: number, off: number, g: number) {
-    const low = off > 4, way = rnd(i, low ? 61 : 62) > 0.5 ? 1 : -1, z = this.z.x, loose = this.reduced ? 0 : 1 - smooth(0, 1, clamp(1 - Math.abs(z - Math.round(z)) * 9, 0, 1))
+    const low = off > 4, way = rnd(i, low ? 61 : 62) > 0.5 ? 1 : -1, u = this.pair()[2], loose = this.reduced ? 0 : 1 - smooth(0, 1, clamp(1 - Math.min(u, 1 - u) * 9, 0, 1))
     return way * (low ? 1 : -1) * (low ? 5.2 : 3.4) / Math.max(120, g) * (0.7 + 0.6 * rnd(i, 63)) * (1 + 2.4 * loose)
   }
   /** The picture on the front of a book. */
@@ -1705,7 +1741,7 @@ export class Space {
       labels.push({ key: 'g' + a.key, x: (x0 + x1) / 2, x1: x1 - x0, y: this.midY, text: gap.label, sub: gap.sub, alpha: gapA * held, kind: 'gap', index: o[a.to - 1] })
     }
     // Words stay with their picture, so they step aside while the pictures trade places, and come back once those have landed.
-    const momA = smooth(0.6, 0.95, z) * (1 - smooth(3.3, 3.8, z)) * (1 - smooth(0.004, 0.05, Math.abs(z - Math.round(z))))
+    const momA = smooth(0.6, 0.95, z) * (1 - smooth(3.3, 3.8, z)) * (this.straight ? 1 - smooth(0.01, 0.12, v.u) : 1 - smooth(0.004, 0.05, Math.min(v.u, 1 - v.u)))
     if (momA > 0.01) {
       const wa = v.a.words ?? v.b.words!, wb = v.b.words ?? wa
       this.groups.forEach((g, n) => {
