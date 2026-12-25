@@ -15,6 +15,8 @@ const wait = (ms) => p.waitForTimeout(ms)
 const key = async (k, n = 1, ms = 90) => { for (let i = 0; i < n; i++) { await p.keyboard.press(k); await wait(ms) } }
 const at = () => p.evaluate(() => { const e = document.activeElement; return e?.getAttribute('aria-label')?.slice(0, 40) || e?.textContent?.slice(0, 30) || e?.tagName })
 const s = (f, x) => p.evaluate(f, x)
+/** Everything in the bar is one size of one typeface, and none of it is cut. */
+const alike = () => s(() => { const all = [...document.querySelectorAll('.dock .find :is(span, input), .dock [data-word], .dock .play span')].filter((e) => e.getClientRects().length), type = (e) => { const c = getComputedStyle(e); return [c.fontFamily, c.fontSize, c.fontWeight, c.letterSpacing].join() }; return all.length > 4 && all.every((e) => type(e) === type(all[0]) && e.scrollWidth <= e.clientWidth) })
 /** Presses Tab until the wanted control has focus. */
 const reach = async (want, most = 80) => { for (let i = 0; i < most; i++) { if (want.test((await at()) ?? '')) return true; await key('Tab', 1, 15) } return false }
 
@@ -26,6 +28,7 @@ await wait(1200)
 const order = []
 for (let i = 0; i < 10; i++) { await key('Tab', 1, 20); order.push(await at()) }
 console.log('     tab order:', order.join(' > '))
+check('the bar is all one size of type', await alike())
 check('the timeline can be focused', await reach(/timeline/i))
 for (let i = 0; i < 4; i++) await key('ArrowUp', 1, 900)
 check('up arrow goes from everything to one picture', await s(() => window.space.open >= 0))
@@ -62,7 +65,8 @@ for (const w of ['place', 'tradition', 'person', 'year']) { const said = w === '
 const people = await s(() => window.space.cat.people.filter((p) => p.name && p.faces.length).length)
 check('only people with a name have a book', people === seenPeople, `${seenPeople} books, ${people} people named`)
 await key('/', 1, 2600)
-check('slash goes to the field', /^Look for anything\./.test((await at()) ?? ''))
+check('the search box is set like the words beside it', await alike())
+check('slash goes to the field', /^Search for a name/.test((await at()) ?? ''))
 await p.keyboard.type('birthday', { delay: 20 }); await wait(700)
 const lit = await s(() => parseInt(document.querySelector('.also .bring')?.textContent?.replace(/\D/g, '') || '0', 10))
 check('typing says how many match', lit > 0, `${lit}`)
@@ -80,7 +84,7 @@ if (await s(() => fetch('/lib/search/search.json').then((r) => r.ok))) {
 await key('/', 1, 2600); check('a marble can be reached', await reach(/^Birthdays$|^Christmas$/)); await key('Enter', 1, 6000)
 check('and brings its pictures down', await s(() => !!document.querySelector('.find.set')))
 await reach(/^Show everything again$/); await key('Enter', 1, 4500)
-await s(() => window.space.openYear(1)); await wait(1800); await key('/', 1, 3600); check('slash inside an album goes up to the same search', /^Look for anything\./.test((await at()) ?? '') && await s(() => window.space.air.to === 1 && window.space.z.to === 0))
+await s(() => window.space.openYear(1)); await wait(1800); await key('/', 1, 3600); check('slash inside an album goes up to the same search', /^Search for a name/.test((await at()) ?? '') && await s(() => window.space.air.to === 1 && window.space.z.to === 0))
 await p.goBack(); await wait(2600); check("the browser's Back comes down from it", await s(() => window.space.air.to === 0))
 await s(() => window.space.openYear(1)); await wait(1600); await s(() => window.space.go(window.space.centerItem())); await wait(1800)
 await p.goBack(); await wait(1500); check('Back goes from a picture to its album', await s(() => window.space.z.to === 1)); await p.goBack(); await wait(1500); check('then to every album', await s(() => window.space.z.to === 0 && location.hash === ''))
