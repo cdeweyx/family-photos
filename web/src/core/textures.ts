@@ -52,11 +52,13 @@ export class Decoder {
   }
 }
 
-interface PoolSpec { cell: [number, number]; grid: [number, number]; layers: number; mips: number; inflight: number; url: (it: Item) => string | null; rot: boolean }
+interface PoolSpec { cell: [number, number]; grid: [number, number]; layers: number; mips: number; inflight: number; url: (it: Item) => string | null; rot: boolean; /** Most visits never need it, so it takes no room until then. */ rare?: boolean }
 
 /** A texture array cut into equal cells, holding whichever pictures were wanted most recently. */
 export class Pool {
-  readonly tex: WebGLTexture
+  /** Nothing yet, for one that's rarely needed. */
+  tex: WebGLTexture | null = null
+  private last = 0
   readonly slotOf: Int32Array
   /** When each item's picture arrived, in seconds, so it can fade in. */
   readonly since: Float32Array
@@ -88,6 +90,10 @@ export class Pool {
     this.itemIn = new Int32Array(this.capacity).fill(-1)
     this.used = new Float64Array(this.capacity)
     this.free = Array.from({ length: this.capacity }, (_, i) => this.capacity - 1 - i)
+    if (!spec.rare) this.make()
+  }
+  private make() {
+    const { gl, spec } = this
     this.tex = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex)
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, spec.mips, gl.RGBA8, spec.cell[0] * spec.grid[0], spec.cell[1] * spec.grid[1], spec.layers)
@@ -98,8 +104,17 @@ export class Pool {
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   }
+  /** Hands its room back once nobody's wanted anything from it for a while. */
+  private rest(now: number) {
+    if (!this.spec.rare || !this.tex || now - this.last < 20 || this.pending.size || this.ready.length) return
+    this.gl.deleteTexture(this.tex)
+    this.tex = null
+    this.slotOf.fill(-1); this.itemIn.fill(-1); this.used.fill(0)
+    this.free = Array.from({ length: this.capacity }, (_, i) => this.capacity - 1 - i)
+  }
   /** Ask for these, best first. Call every frame. Returns true while something is still on its way. */
   want(list: number[], now: number): boolean {
+    if (list.length) { this.last = now; if (!this.tex) this.make() } else this.rest(now)
     this.frame++
     const max = Math.min(list.length, this.capacity)
     const keep = new Set<number>()
@@ -241,7 +256,7 @@ export class Textures {
     this.microReady = Promise.all(Array.from({ length: pages }, (_, i) => load(i).catch(() => again(i, 1000)))).then(smooth)
     this.mid = new Pool(gl, this.dec, this.can, cat.items, { cell: [320, 320], grid: [6, 6], layers: keep.mid, mips: 4, inflight: 24, url: (it) => mediaUrl(it, 's'), rot: true })
     this.large = new Pool(gl, this.dec, this.can, cat.items, { cell: [keep.cell, keep.cell], grid: [1, 1], layers: keep.large, mips: 4, inflight: 4, url: (it) => mediaUrl(it, 'm'), rot: true })
-    this.flip = new Pool(gl, this.dec, this.can, cat.items, { cell: [1152, 576], grid: [1, 1], layers: keep.flip, mips: 2, inflight: 4, url: (it) => (it.flip ? flipUrl(it) : null), rot: false })
+    this.flip = new Pool(gl, this.dec, this.can, cat.items, { cell: [1152, 576], grid: [1, 1], layers: keep.flip, mips: 2, inflight: 4, url: (it) => (it.flip ? flipUrl(it) : null), rot: false, rare: held !== 'desk' })
   }
   reorder(items: Item[], was: number[]) {
     for (const p of [this.mid, this.large, this.flip]) p.reorder(items, was)

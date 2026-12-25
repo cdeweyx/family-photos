@@ -333,7 +333,7 @@ export class Gpu {
     gl.uniform1f(tile.u('grow'), 0)
     gl.uniform1f(tile.u('dpr'), this.dpr)
     gl.uniform3f(tile.u('ground'), ...this.ground)
-    ;[tex.micro, tex.mid.tex, tex.large.tex, tex.flip.tex].forEach((t, i) => {
+    ;[tex.micro, tex.mid.tex, tex.large.tex, tex.flip.tex ?? tex.micro].forEach((t, i) => {
       gl.activeTexture(gl.TEXTURE0 + i)
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, t)
     })

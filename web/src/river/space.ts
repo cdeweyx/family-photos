@@ -1416,7 +1416,7 @@ export class Space {
       // With room for fewer than are in sight, the ones the tiny copy is enough for come last.
       if (mid.length < 380) (tight && size <= 64 ? tiny : mid).push(i)
       if (size > 420 && !fast && large.length < 26) large.push(i)
-      if (items[i].flip && cur[o + 2] > 64 && flip.length < 40 && (z > 1.3 || (home && (this.flock.near(i) > 0.1 || i === this.hover)))) flip.push(i)
+      if (items[i].flip && cur[o + 2] > 64 && flip.length < 40 && ((z > 1.3 && !this.straight) || (home && (this.flock.near(i) > 0.1 || i === this.hover)))) flip.push(i)
     }
     if (z > 2.9 && !this.scrubbing) {
       // The pictures on either side are ready before they're asked for.
