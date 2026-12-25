@@ -34,7 +34,7 @@ export const clock = (s: number) => {
   return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(n % 60).padStart(2, '0')}`
 }
 
-/** What a tape is called, from its file: "Dec1990_Jan1991.mp4" is "Dec 1990 / Jan 1991", and "555-12000.mp4" is "Tape 12". */
+/** What a tape is called, from its file: "Nov1987_Feb1988.mp4" is "Nov 1987 / Feb 1988", and "555-77000.mp4" is "Tape 77". */
 export function tapeName(src: string): string {
   const file = src.split('/').pop()!.replace(/\.\w+$/, ''), n = file.match(/^\d+-0*(\d+?)000$/)
   if (n) return `Tape ${n[1]}`
