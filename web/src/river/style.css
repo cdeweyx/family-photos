@@ -87,7 +87,7 @@ ul { list-style: none; }
 .shut { animation: seep 0.3s 0.08s both; }
 .quiet .top { opacity: 0; } .quiet .top > * { pointer-events: none; }
 .quiet :is(.headline, .dock, .marbles, .also) { opacity: 0; pointer-events: none; }
-.showing :is(.headline, .dock, .marbles, .also) { display: none; }
+.showing :is(.headline, .dock, .marbles, .also) { visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
 
 /* ---- What you steer with ---- */
 .dock { position: fixed; z-index: 4; left: 50%; bottom: 26px; translate: -50% 0; width: max-content; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; transition: opacity 0.4s; }
@@ -169,6 +169,7 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 .strip { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; height: 64px; cursor: ew-resize; touch-action: none; opacity: 0; }
 .strip:focus-visible { outline-offset: -6px; }
 .showing .strip { visibility: hidden; }
+.edges { transition: opacity 0.25s; } .showing .edges { opacity: 0; pointer-events: none; }
 .strip-years { position: absolute; left: 0; right: 0; bottom: 14px; height: 32px; pointer-events: none; }
 .strip-years span { position: absolute; left: 0; bottom: 0; width: var(--w); height: 32px; transform: translateX(var(--x)); overflow: hidden; white-space: nowrap; text-align: center; font: 400 var(--f5)/32px var(--serif); background: linear-gradient(90deg, rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.16) 5px, transparent 12px, transparent calc(100% - 8px), rgb(0 0 0 / 0.16)), var(--cloth); color: var(--foil); border-radius: 2px; box-shadow: 0 1px 2px rgb(20 35 55 / 0.25); transition: translate 0.18s var(--out), box-shadow 0.18s, width 0.18s var(--out), transform 0.18s var(--out); }
 .strip-years .here { translate: 0 -4px; height: 36px; box-shadow: 0 4px 10px rgb(20 35 55 / 0.3); z-index: 1; }
@@ -181,38 +182,50 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 
 .toast { position: fixed; z-index: 6; left: 50%; bottom: 100px; translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 14px; background: var(--navy); color: #fff; font-weight: 550; animation: drop 0.3s var(--out); }
 
-/* ---- Playing by itself: the one place the lights go down ---- */
-.show { position: fixed; inset: 0; pointer-events: none; z-index: 5; color: #fff; }
-.showing .stage { cursor: none; }
-.showing:has(.show.near) .stage { cursor: default; }
-.show-said { position: absolute; left: 50%; bottom: 44px; translate: -50% 0; max-width: 44ch; font-size: var(--f2); text-align: center; text-wrap: balance; }
-.show-keys { position: absolute; z-index: 1; right: 40px; bottom: 40px; display: flex; padding: 4px; border-radius: 99px; opacity: 0; transition: opacity 0.4s; background: rgb(12 22 40 / 0.58); backdrop-filter: blur(14px) saturate(1.6); box-shadow: inset 0 0 0 0.75px rgb(255 255 255 / 0.32), inset 0 1px 3px rgb(255 255 255 / 0.32), inset 0 -3px 5px rgb(255 255 255 / 0.12), 0 10px 28px rgb(5 12 24 / 0.35); }
-.show-keys button { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 99px; }
-.show-keys button:focus-visible { outline-color: #fff; outline-offset: -3px; }
-.show-keys .stop { width: auto; padding: 0 20px 0 12px; display: flex; align-items: center; gap: 6px; font: 400 var(--f3)/1 var(--serif); }
-.show-keys .flip { rotate: 180deg; }
-.show.near .show-keys, .show-keys:focus-within { opacity: 1; pointer-events: auto; }
-@media (hover: hover) { .show-keys button:hover { background: rgb(255 255 255 / 0.16); } }
-.veil { position: absolute; inset: 0; background: #07090d; opacity: 0; transition: opacity 0.8s ease-out; }
-.veil.on { opacity: 1; transition: opacity 0.5s ease-in-out; }
-.card { position: absolute; inset: 0; width: 100%; height: 100%; translate: 0 101%; visibility: hidden; }
-.card.on { translate: 0 0; visibility: visible; transition: translate 0.62s cubic-bezier(0.2, 0.75, 0.2, 1); }
-/* The first of each is there from the moment it's made, so it needs telling where it comes from. */
-@starting-style { .card.on { translate: 0 101%; } .veil.on { opacity: 0; } }
-.card.gone { translate: 0 -101%; animation: lift 0.7s cubic-bezier(0.6, 0, 0.3, 1); }
-@keyframes lift { from { translate: 0 0; visibility: visible; } to { translate: 0 -101%; visibility: visible; } }
+/* ---- Playing: the one place the lights go down ---- */
+.show { position: fixed; inset: 0; z-index: 5; color: #fff; cursor: none; touch-action: none; user-select: none; -webkit-user-select: none; --dim: rgb(12 22 40 / 0.58); --edge: inset 0 0 0 0.75px rgb(255 255 255 / 0.32), inset 0 1px 3px rgb(255 255 255 / 0.32), inset 0 -3px 5px rgb(255 255 255 / 0.12), 0 10px 28px rgb(5 12 24 / 0.35); }
+.show.near { cursor: default; }
+.show button:focus-visible { outline-color: #fff; }
+.show-said { position: absolute; left: 50%; bottom: 44px; translate: -50% 0; width: max-content; max-width: min(44ch, 100vw - 40px); font-size: var(--f2); line-height: 1.25; text-align: center; text-wrap: balance; text-shadow: 0 0 2px rgb(0 0 0 / 0.7), 0 1px 14px rgb(0 0 0 / 0.75); pointer-events: none; transition: translate 0.4s var(--out); }
+.show :is(.show-out, .show-keys, .pic, .little) { transition: opacity 0.35s, translate 0.45s var(--out); }
+.show:not(.near) :is(.show-out, .show-keys, .pic, .little):not(:focus-within, :focus-visible) { opacity: 0; pointer-events: none; }
+.show:not(.near) .little:not(:focus-within) { translate: -50% 14px; }
+/* An arrow means a picture, so it's only there when one is. */
+.show[data-shut] .pic:not(:focus-visible) { opacity: 0; pointer-events: none; }
+.show-out, .pic, .show-keys { background: var(--dim); backdrop-filter: blur(14px) saturate(1.6); box-shadow: var(--edge); border-radius: 99px; }
+.show-out, .pic { position: absolute; z-index: 1; right: 28px; width: 54px; height: 54px; display: grid; place-items: center; }
+.show-out { top: 24px; } .pic { top: 50%; margin-top: -27px; left: 28px; } .pic.after { left: auto; }
+.show-keys { position: absolute; left: 28px; bottom: 36px; display: flex; padding: 3px; }
+.show-keys button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 99px; }
+.show-keys button:disabled { display: none; }
+@media (hover: hover) { .show-keys button:hover { background: rgb(255 255 255 / 0.16); } :is(.pic, .show-out):hover { background: rgb(48 60 84 / 0.8); } }
+/* Every album again, small, on its own ledge. */
+.little { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; max-width: calc(100vw - 292px); height: 102px; display: flex; align-items: flex-end; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; }
+.little button { position: relative; flex: none; width: 54px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px; padding-bottom: 8px; }
+.little:not(.years) button { width: auto; min-width: 86px; max-width: 168px; padding-inline: 9px; }
+.little .mini { width: 38px !important; display: block; border-radius: 1.5px; filter: brightness(0.7); transition: width 0.3s var(--out), filter 0.2s; }
+.little span { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font: 400 18px/1.05 var(--serif); color: rgb(255 255 255 / 0.88); font-variant-numeric: lining-nums; transition: color 0.2s; }
+.little .here .mini { width: 50px !important; filter: none; } .little .here span { color: #fff; }
+.little i { position: absolute; bottom: 0; left: 50%; width: 38px; height: 3px; margin-left: -19px; border-radius: 9px; background: linear-gradient(90deg, #fff calc(var(--p, 0) * 100%), rgb(255 255 255 / 0.32) 0); }
+.little button:focus-visible { outline-offset: -3px; }
+@media (hover: hover) { .little button:hover .mini { filter: none; } .little button:hover span { color: #fff; } }
+.show.near .show-said { translate: -50% -98px; }
 
 /* ---- Smaller screens ---- */
 @media (max-width: 860px) {
   .top { height: auto; padding: 10px 16px 0; gap: 15px; }
   .way-back { margin-left: auto; height: 40px; padding: 0 13px 0 9px; }
-  .show-said { bottom: 40px; width: calc(100vw - 40px); }
+  .show-said { bottom: 32px; }
 }
 @media (max-width: 700px) {
   .top { padding: 10px 18px 0; }
   .headline { left: 18px; top: 16px; } .up .headline, .up.home .spine { opacity: 0; } .up.home .spine button { pointer-events: none; }
   .spine button { width: calc(175px * var(--k)); height: calc(40.2px * var(--k)); --deep: calc(64px * var(--k)); } .spine img { width: calc(203px * var(--k)); height: calc(68.2px * var(--k)); }
-  .show-keys { right: 50%; translate: 50% 0; }
+  .show-out { right: 14px; top: 14px; }
+  /* A thumb reaches the bottom, so everything's there: a picture back, pause, sound, a picture on. */
+  .pic { top: auto; margin: 0; bottom: 122px; left: 16px; width: 50px; height: 50px; } .pic.after { right: 16px; }
+  .show-keys { left: 50%; translate: -50% 0; bottom: 120px; } .little { max-width: 100vw; padding: 0 12px; }
+  .show.near .show-said { translate: -50% -150px; }
   /* What to look for and Play share a row, and the four words have the next one to themselves. */
   .dock { bottom: 18px; gap: 8px; grid-template-columns: 1fr 52px; width: calc(100vw - 32px); max-width: 420px; }
   .dock > * { height: 52px; } .dock > button { width: 52px; }
@@ -230,13 +243,12 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
   .top { height: 56px; padding: 0 40px; } .spine { --k: 0.8; } .way-back { height: 40px; margin-left: 0; }
   .dock { bottom: 10px; } .dock > * { height: 46px; } .dock > button.play { width: 46px; } .dock button.find { min-width: 46px; padding: 0 12px; } .dock .bar button { height: 38px; }
   .edges { display: none; } .player { bottom: 10px; } .shut { top: 12px; }
+  .show-out { top: 12px; } .show-keys { bottom: 14px; } .little { bottom: 6px; height: 72px; } .little .mini { width: 24px !important; } .little .here .mini { width: 30px !important; } .show.near .show-said { translate: -50% -62px; }
 }
 @media (min-width: 700px) and (max-width: 860px) and (min-height: 500px) { .top { padding: 14px 40px 0; } }
-@media (prefers-reduced-transparency: reduce) { :root { --glass: #fff; } .show-keys { background: var(--navy); backdrop-filter: none; } }
+@media (prefers-reduced-transparency: reduce) { :root { --glass: #fff; } .show-out, .pic, .show-keys { background: var(--navy); backdrop-filter: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.12s !important; }
-  .card, .card.gone { translate: 0 0; opacity: 0; animation: none; visibility: visible; transition: opacity 0.4s; }
-  .card.on { opacity: 1; }
 }
 /* Sideways there's no room above the words, so they move over while you're looking. */
 @media (min-width: 700px) and (max-width: 929px) and (max-height: 499px) { .dock { display: flex; } .dock label { width: 236px; } .dock .what { max-width: 180px; } }
