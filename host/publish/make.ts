@@ -70,6 +70,7 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
     await picture(`lib/media/m/${it.id}.jpg`, small, media(`m/${it.id}.jpg`))
     if (it.flip) await picture(`lib/media/flip/${it.id}.jpg`, 'Flipbooks', media(`flip/${it.id}.jpg`))
     if (it.k === 'p' && !it.r) await large(it.id)
+    if (it.k === 'p') await size(it)
     const c = cuts.get(it.id)
     if (c) await film(it, c)
     const heard = t.lines.get(it.id)
@@ -79,6 +80,12 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
     for (const m of mine) files.push({ what: named(m.address, it.z), address: `${m.address}?z=${it.z}`, kind: m.kind, size: m.size, bytes: m.bytes, ...(m.guess && { guess: true }) })
     if (++done % 50 === 0) say(`Went through ${done} of ${t.cat.items.length} pictures and films`)
 
+    /** The page zooms in until a picture has no more to give, so it has to know the size of the file that's here, not the original's. The shape stays exactly as it was: a file is whole dots, so its own can be a hair off. */
+    async function size(it: Item) {
+      const kept = it.r ? media(`r/l/${it.id}.jpg`) : join(out, 'large', `${it.id}.jpg`), made = existsSync(kept)
+      const { width, height } = await sharp(made ? kept : original(it.id)).metadata(), edge = made ? Math.max(width, height) : Math.min(LARGE, Math.max(width, height)), long = Math.max(it.w, it.h)
+      if (edge !== long) [it.w, it.h] = it.w >= it.h ? [edge, (edge * it.h) / it.w] : [(edge * it.w) / it.h, edge]
+    }
     /** A large picture is the original without its hidden data, and only made smaller when it's very large. */
     async function large(id: string) {
       const source = original(id), at = `original/${id}`, from = `${print(source)} ${LARGE}`, kept = join(out, 'large', `${id}.jpg`)

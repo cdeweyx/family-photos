@@ -30,7 +30,7 @@ export async function madeUp(root: string, o: { each?: number; films?: number } 
   const items: Item[] = [], moments: Moment[] = [], files: Record<string, string> = {}, put = (f: string, v: unknown) => writeFileSync(join(p.library, f), JSON.stringify(v))
   const size = async (from: Buffer | string, edge: number, to: string) => { await sharp(from).resize(edge, edge, { fit: 'inside' }).withExif({ IFD0: { Copyright: 'made-up secret comment' } }).jpeg({ quality: 82 }).toFile(join(p.library, 'media', to)) }
   const add = async (n: number, k: number, d: string, more: Partial<Item> = {}, hue = (n * 47) % 260, shape: [number, number] = n % 3 ? [1500, 1000] : [1000, 1500]) => {
-    const key = 'p' + id(`photo ${n}`), file = `Album (1)/made up ${n}.jpg`, [w, h] = n % 17 === 0 ? [4000, 2600] : shape, [t, t2] = spanOf(d)
+    const key = 'p' + id(`photo ${n}`), file = `Album (1)/made up ${n}.jpg`, [w, h] = n % 17 === 0 || n === 14 ? [4000, 2667] : shape, [t, t2] = spanOf(d)
     const big = await sharp(svg(w, h, n, 'picture', hue, n % 4 === 1)).withExif({ IFD0: { Make: 'Made-up Camera', Artist: 'Juniper Vale' }, IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '45/1 30/1 0/1', GPSLongitudeRef: 'W', GPSLongitude: '122/1 30/1 0/1' } }).jpeg({ quality: 88 }).toBuffer()
     writeFileSync(join(p.originals, file), big)
     files[key] = file

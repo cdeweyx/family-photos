@@ -80,12 +80,11 @@ async function signedIn(req: Request, env: Env, at: URL, ctx: ExecutionContext):
 /** Who has signed out, so a copied cookie stops working too. It's an extra: if the list can't be read, a properly signed cookie still counts. */
 let gone = { ids: new Set<string>(), at: 0 }
 async function signedOut(env: Env, ctx: ExecutionContext): Promise<Set<string>> {
-  if (Date.now() - gone.at < 60_000) return gone.ids
-  const first = !gone.at
+  if (Date.now() - gone.at < 10_000) return gone.ids
   gone = { ids: gone.ids, at: Date.now() }
   const load = counter(env).signedOut().then((ids) => { gone = { ids: new Set([...gone.ids, ...ids]), at: Date.now() } }, () => {})
-  if (first) await Promise.race([load, new Promise((r) => setTimeout(r, 1000))])
-  else ctx.waitUntil(load)
+  ctx.waitUntil(load)
+  await Promise.race([load, new Promise((r) => setTimeout(r, 1000))])
   return gone.ids
 }
 const counter = (env: Env) => env.GUESSES.get(env.GUESSES.idFromName('door'))

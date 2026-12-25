@@ -62,6 +62,18 @@ describe('what goes up', () => {
       expect(Math.max(m.width, m.height)).toBeLessThanOrEqual(2880)
     }
   })
+  it('lists every picture at the size of the file it serves, in exactly the shape it had', async () => {
+    const raw = new Map((JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog).items.map((i) => [i.id, i])), changed = { plain: 0, restored: 0 }
+    for (const i of cat.items.filter((i) => i.k === 'p')) {
+      const m = await sharp(await file(i.r ? `lib/media/r/l/${i.id}.jpg?z=${i.z}` : `original/${i.id}?z=${i.z}`)).metadata(), own = raw.get(i.id)!
+      expect(Math.max(i.w, i.h)).toBe(Math.max(m.width, m.height))
+      expect(Math.abs(Math.min(i.w, i.h) - Math.min(m.width, m.height))).toBeLessThan(1)
+      expect(i.w / i.h).toBeCloseTo(own.w / own.h, 10)
+      if (own.w > i.w) changed[i.r ? 'restored' : 'plain']++
+    }
+    expect(changed.plain).toBeGreaterThan(0)
+    expect(changed.restored).toBeGreaterThan(0)
+  })
   it('sends a film of one scene, with a clock that starts at nothing and nothing written in it', async () => {
     const it_ = cat.items.find((i) => i.k === 's')!, b = await file(`original/${it_.id}?z=${it_.z}`), f = join(root, 'film.mp4')
     writeFileSync(f, b)
@@ -83,6 +95,26 @@ describe('what goes up', () => {
     expect(m.title).toBe("Juniper's Birthday")
     expect(cat.items.slice(m.from, m.to).every((i) => i.d === '1990')).toBe(true)
     expect(cat.moments.every((m) => /^m\d+$/.test(m.id))).toBe(true)
+  })
+  it('cuts the date to the year when the words told an age without saying birthday', () => {
+    const raw = JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog, edits = [{ type: 'hide' as const, item: secret, hidden: true }], m = raw.moments[0], [a, b] = raw.items.slice(m.from, m.to)
+    const run = (change: () => void) => { a.cap = b.cap = 'A lawn.'; m.title = 'A Picnic'; change(); const t = trim(raw, edits, () => []).cat; return [a, b].map((x) => t.items.find((i) => i.id === x.id)!.d.length) }
+    expect(run(() => {})).toEqual([10, 10])
+    expect(run(() => { a.cap = 'He is four years old here.' })).toEqual([4, 10])
+    expect(run(() => { a.cap = 'Otis turns five.' })).toEqual([4, 4])
+    expect(run(() => { m.title = 'Just Born' })).toEqual([4, 4])
+    a.cap = 'He is four years old here.'
+    expect(audit(JSON.stringify({ items: [{ id: a.id, d: '1971-06-12' }] }), raw, [])).toHaveLength(1)
+    expect(audit(JSON.stringify({ items: [{ id: a.id, d: '1971' }] }), raw, [])).toHaveLength(0)
+  })
+  it("keeps an age out of a book's name, and a moment's place at home", () => {
+    const raw = JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog
+    raw.places![0].label = 'Otis turns five at the lake'; raw.places![0].sub = 'He is 5 years old'; raw.traditions![0].label = 'The 70th Birthday'
+    const t = trim(raw, [{ type: 'hide', item: secret, hidden: true }], () => []).cat
+    expect(t.places!.map((l) => l.label)).toEqual(['Fernhill, Oregon'])
+    expect(t.traditions![0].label).toBe('The Birthday')
+    expect(JSON.stringify(t)).not.toMatch(/"place"|"sub"|Otis turns/)
+    for (const x of [{ label: 'He turns 5' }, { key: 'turns-5' }]) expect(audit(JSON.stringify({ places: [x] }), raw, []), JSON.stringify(x)).toHaveLength(1)
   })
   it('knows the many ways to say an age', () => {
     for (const s of ['a 53-day-old', 'He is 53 days old.', "I'm three", 'I am almost four!', 'She is four.', "He's two now", 'two and a half years old', 'at age 7', 'turning six', 'Born in May']) expect(tellsAge(s), s).toBe(true)

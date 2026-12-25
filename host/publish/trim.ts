@@ -15,6 +15,11 @@ const FEW = '(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven
 const MORE = new RegExp(`\\b${FEW}(?:[ -]and[ -]a[ -]half)?[ -]?(?:years?|yrs?|months?|weeks?|days?)[ -]?olds?\\b|\\bi(?:['’]?m| am) (?:only |almost |now )?${FEW}\\b(?! (?:of|or|and|hundred|thousand|minutes?|hours?|miles?|feet))|\\b(?:he|she)(?:['’]s| is) ${FEW}(?: now| today)?[.!?]?$|sweet sixteen|\\bage (?:of )?\\d`, 'i')
 export const tellsAge = (words: string) => tells(words) || MORE.test(words)
 const PARTY = /\b(birthday|bday|cake|candles)\b/i, SUNG = /\b(birthday|bday|candles)\b/i
+/** Words that put a picture on or near someone's birthday without saying so. Everything taken around then loses its day too. */
+const TURNED = new RegExp(`\\bturn(?:s|ed|ing)? ${FEW}\\b|\\b(?:new|just|was|were) ?-?born\\b|\\b(?:hours?|days?)[ -]old\\b`, 'i')
+const said = (it: Item) => [it.name, it.cap, it.story, it.said, ...(it.tags ?? []), ...(it.notes ?? [])].filter((s): s is string => !!s)
+/** A picture whose own words tell an age. The words go, and so does the day, since the two together are a birth date. */
+const dates = (it: Item) => said(it).some(tellsAge)
 const pick = <T extends object>(from: T, keys: readonly (keyof T)[]) => Object.fromEntries(keys.filter((k) => from[k] !== undefined && from[k] !== null).map((k) => [k, from[k]])) as Partial<T>
 const round = (n: number) => Math.round(n * 1000) / 1000
 
@@ -28,7 +33,7 @@ export function readEdits(file: string): Edit[] {
   })
 }
 
-export function trim(raw: Catalog, edits: Edit[], said: (id: string) => Line[]): Trimmed {
+export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]): Trimmed {
   const cat = applyEdits(raw, edits), byId = new Map(cat.items.map((it) => [it.id, it])), notes: string[] = []
   const hidden = new Set(cat.items.filter((it) => it.hidden).map((it) => it.id))
   const count: Record<string, number> = {}, tally = (what: string) => { count[what] = (count[what] ?? 0) + 1 }
@@ -47,8 +52,8 @@ export function trim(raw: Catalog, edits: Edit[], said: (id: string) => Line[]):
 
   // ---- Birthdays keep only their year, as they do on the page.
   const parties = new Set((cat.traditions ?? []).filter((l) => SUNG.test(l.label) || SUNG.test(l.key)).flatMap((l) => l.items)), day = (d: string) => (/^\d{4}-\d\d-\d\d(?:T|$)/.test(d) ? d.slice(0, 10) : '')
-  const isParty = (it: Item) => PARTY.test(it.name ?? '') || parties.has(it.id) || SUNG.test([it.cap, it.story, it.said, ...(it.tags ?? []), ...(it.notes ?? [])].join(' '))
-  const partyMoment = new Set(cat.moments.filter((m) => PARTY.test(m.title ?? '') || cat.items.slice(m.from, m.to).some(isParty)).map((m) => m.id)), days = new Set<string>()
+  const isParty = (it: Item) => said(it).some((s) => TURNED.test(s)) || PARTY.test(it.name ?? '') || parties.has(it.id) || SUNG.test([it.cap, it.story, it.said, ...(it.tags ?? []), ...(it.notes ?? [])].join(' '))
+  const partyMoment = new Set(cat.moments.filter((m) => PARTY.test(m.title ?? '') || tellsAge(m.title ?? '') || TURNED.test(m.title ?? '') || cat.items.slice(m.from, m.to).some(isParty)).map((m) => m.id)), days = new Set<string>()
   // Nor does a picture taken on a birthday we know of, whatever it's of.
   const births = new Set(cat.people.flatMap((p) => [p.born, p.bornGuess]).filter((b): b is string => b?.length === 10).map((b) => b.slice(5)))
   for (const m of cat.moments) if (partyMoment.has(m.id)) for (const it of cat.items.slice(m.from, m.to)) if (day(it.d)) days.add(day(it.d))
@@ -66,13 +71,13 @@ export function trim(raw: Catalog, edits: Edit[], said: (id: string) => Line[]):
       out.story = prose(it.story)
       out.tags = it.tags?.filter((t) => !tellsAge(t))
       out.notes = it.notes?.map(prose).filter((n): n is string => !!n)
-      if (it.d.length > 4 && (partyMoment.has(m.id) || days.has(day(it.d)) || births.has(day(it.d).slice(5)))) { out.d = yearOnly(it.d); [out.t, out.t2] = spanOf(out.d); touched = true; tally('dates cut to the year, for birthdays') }
+      if (it.d.length > 4 && (partyMoment.has(m.id) || days.has(day(it.d)) || births.has(day(it.d).slice(5)) || dates(it) || (it.k === 's' && spoken(it.id).some((l) => tellsAge(l[2]))))) { out.d = yearOnly(it.d); [out.t, out.t2] = spanOf(out.d); touched = true; tally('dates cut to the year, for birthdays and ages') }
       if (it.k === 's') {
         // The film is its own file, so its clock starts at nothing. `at` is only for telling two scenes of one minute apart.
         const at = it.a!
         Object.assign(out, { a: 0, b: round(it.b! - at), at: Math.round(at), ...(it.pt !== undefined && { pt: round(it.pt - at) }) })
         cuts.push({ item: it.id, tape: it.v!, from: at, to: it.b!, combed: !!it.comb })
-        const heard = clean(said(it.id)).map(([a, b, s]): Line => [round(Math.max(0, a - at)), round(b - at), s])
+        const heard = clean(spoken(it.id)).map(([a, b, s]): Line => [round(Math.max(0, a - at)), round(b - at), s])
         if (heard.length) { lines.set(it.id, heard); out.said = heard.map((l) => l[2]).join(' ') }
       }
       for (const k of ['tags', 'notes'] as const) if (!out[k]?.length) delete out[k]
@@ -82,7 +87,7 @@ export function trim(raw: Catalog, edits: Edit[], said: (id: string) => Line[]):
     // A moment's title was written for its best picture. If that one's hidden, the words about it go too.
     const words = hidden.has(m.hero) ? undefined : title(m.title)
     if (hidden.has(m.hero) && m.title) tally('titles written for a hidden picture')
-    moments.push({ ...pick(m, ['t', 't2', 'conf', 'place']), ...(touched && { t: Math.min(...mine.map((i) => i.t)), t2: Math.max(...mine.map((i) => i.t2)) }), id: `m${moments.length + 1}`, from, to: items.length, hero: hero && showable(hero) ? m.hero : '', ...(words && { title: words }) } as Moment)
+    moments.push({ ...pick(m, ['t', 't2', 'conf']), ...(touched && { t: Math.min(...mine.map((i) => i.t)), t2: Math.max(...mine.map((i) => i.t2)) }), id: `m${moments.length + 1}`, from, to: items.length, hero: hero && showable(hero) ? m.hero : '', ...(words && { title: words }) } as Moment)
   }
 
   // ---- A scene that runs into a hidden one would show some of it.
@@ -93,16 +98,20 @@ export function trim(raw: Catalog, edits: Edit[], said: (id: string) => Line[]):
     const faces = p.faces.filter((f) => shown.has(f.item)).map((f) => ({ ...pick(f, ['id', 'item', 'box', 'eyes', 'q']), ...(f.t !== undefined && start.has(f.item) && { t: round(f.t - start.get(f.item)!) }) }) as Person['faces'][0])
     return { id: p.id, name: p.name, faces, hero: faces.some((f) => f.id === p.hero) ? p.hero : '', ...(p.front && shown.has(p.front) && { front: p.front }) } as Person
   }).filter((p) => p.faces.length)
-  const lane = (l: NonNullable<Catalog['places']>[0]) => ({ ...pick(l, ['key', 'label', 'sub']), items: l.items.filter((i) => shown.has(i)), ...(l.front && shown.has(l.front) && { front: l.front }) }) as typeof l
+  // A book whose name can't be said without an age has no name left to go by, so it stays home.
+  const lanes = (all?: NonNullable<Catalog['places']>) => all?.flatMap((l) => {
+    const label = title(l.label), items = l.items.filter((i) => shown.has(i))
+    return label && items.length && !tellsAge(l.key.replace(/[-_]/g, ' ')) ? [{ key: l.key, label, items, ...(l.front && shown.has(l.front) && { front: l.front }) }] : []
+  })
   notes.push(`${items.length} shown, ${hidden.size} hidden, ${cat.items.length - items.length - [...hidden].filter((h) => !byId.get(h)!.dup && !byId.get(h)!.bad).length} copies and damaged ones left out`)
   for (const [what, n] of Object.entries(count)) notes.push(`${n} ${what}`)
   return {
-    cat: { made: '', micro: cat.micro, items, moments, videos: [], people, gaps: [], traditions: cat.traditions?.map(lane).filter((l) => l.items.length), places: cat.places?.map(lane).filter((l) => l.items.length) },
+    cat: { made: '', micro: cat.micro, items, moments, videos: [], people, gaps: [], traditions: lanes(cat.traditions), places: lanes(cat.places) },
     lines, cuts, hidden: [...hidden], notes,
   }
 }
 
-const KEYS = new Set([...ITEM, 'made', 'micro', 'stamp', 'pages', 'cell', 'page', 'items', 'moments', 'videos', 'people', 'gaps', 'traditions', 'places', 'ev', 'src', 'name', 'cap', 'story', 'tags', 'notes', 'said', 'a', 'b', 'at', 'pt', 'z', 'from', 'to', 'hero', 'title', 'place', 'faces', 'front', 'item', 'box', 'eyes', 'key', 'label', 'sub'])
+const KEYS = new Set([...ITEM, 'made', 'micro', 'stamp', 'pages', 'cell', 'page', 'items', 'moments', 'videos', 'people', 'gaps', 'traditions', 'places', 'ev', 'src', 'name', 'cap', 'story', 'tags', 'notes', 'said', 'a', 'b', 'at', 'pt', 'z', 'from', 'to', 'hero', 'title', 'faces', 'front', 'item', 'box', 'eyes', 'key', 'label'])
 /** A last look at exactly what's about to go up, by someone who didn't write it. It says what's wrong, never what the words were. */
 export function audit(made: string, raw: Catalog, hidden: string[]): string[] {
   const wrong = new Set<string>(), names = new Set(raw.people.filter((p) => !p.name).flatMap((p) => [p.label, p.bornGuess, p.bornWhy].filter((s): s is string => !!s && s.length > 3)))
@@ -110,12 +119,14 @@ export function audit(made: string, raw: Catalog, hidden: string[]): string[] {
   for (const n of names) if (made.includes(JSON.stringify(n))) wrong.add('a guess about a person is in it')
   const walk = (v: unknown, k = ''): void => {
     if (typeof v === 'string') {
-      if (k !== 'place' && k !== 'label' && tellsAge(v) && !['id', 'key'].includes(k)) wrong.add(`something in "${k}" tells an age`)
+      if (k !== 'id' && tellsAge(k === 'key' ? v.replace(/[-_]/g, ' ') : v)) wrong.add(`something in "${k}" tells an age`)
       if (/\.(jpe?g|mp4|mov|png)\b|\/Users\//i.test(v)) wrong.add(`a file's name is in "${k}"`)
       if (k === 'src' && v) wrong.add("where a picture is kept is in it")
     } else if (Array.isArray(v)) v.forEach((x) => walk(x, k))
     else if (v && typeof v === 'object') for (const [key, x] of Object.entries(v)) { if (!KEYS.has(key)) wrong.add(`"${key}" isn't on the list of what may go up`); if (key === 'ev' && (x as unknown[]).length) wrong.add('evidence is in it'); walk(x, key) }
   }
-  walk(JSON.parse(made))
+  const all = JSON.parse(made) as Partial<Catalog>, was = new Map(raw.items.map((it) => [it.id, it]))
+  for (const it of all.items ?? []) if (it.d && !/^\d{4}(\/\d{4})?$/.test(it.d) && was.has(it.id) && dates(was.get(it.id)!)) wrong.add('a picture that told an age still has its day')
+  walk(all)
   return [...wrong]
 }
