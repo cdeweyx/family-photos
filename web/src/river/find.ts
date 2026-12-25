@@ -25,7 +25,8 @@ export function buildIndex(cat: Catalog): Index {
       if (!it.name || it.id === m.hero) add(m.title, i)
       add(m.place, i)
       add(it.name, i)
-      add(it.cap, i)
+      // What the computer saw in a picture too poor for a cover is only a guess: candles in the dark were a cake on a beach.
+      add(it.cap, i, it.star === -1 ? said : text)
       add(it.story, i)
       if (it.loved) add('favorites', i)
       if (it.k === 's') add(it.quiet ? 'films' : 'tapes videos', i)

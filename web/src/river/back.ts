@@ -1,16 +1,23 @@
 // The browser's own Back button. It goes one step out, like Escape, and only leaves the site from the ledge.
-// For as long as there's somewhere to go back out of, the browser's history has an extra entry over the first one. Each entry knows how far up it is.
-import { live, narrowed } from './store.ts'
+// The browser's history has an entry for every step in, made as you go in and never on the way out: Chrome skips over entries a page adds
+// with nobody touching it. Each entry knows how far in it is.
+import { full, live, narrowed } from './store.ts'
 import { show } from './play.ts'
 
-let at = 0, own = false
-const inside = () => { const s = live.space!; return s.z.to >= 0.5 || s.air.to > 0.5 || !!narrowed.value || !!show.value }
+let at = 0, own = false, before = 0
+/** How many steps out it is to the ledge. Play is one more than wherever it was started from. */
+function depth() {
+  if (show.value) return before + 1
+  const { z, air } = live.space!
+  return (before = Number(!!narrowed.value) + Number(air.to > 0.5 || z.to >= 0.5) + Number(z.to >= 3.5) + Number(z.to > 4.2 || full.value))
+}
 
-/** Keeps that entry there or takes it away. Called every frame, since a hand can turn a move around at any point. */
+/** Adds entries or takes them away. Called every frame, since a hand can turn a move around at any point. */
 export function follow() {
-  if (own || !live.space || inside() === at > 0) return
-  if (at) { own = true; history.go(-at); setTimeout(() => (own = false), 600) }
-  else history.pushState({ at: (at = 1) }, '')
+  if (own || !live.space) return
+  const to = depth()
+  if (to < at) { own = true; history.go(to - at); setTimeout(() => (own = false), 600) }
+  while (at < to) history.pushState({ at: ++at }, '')
 }
 /** `out` goes one step out. `open` goes to the picture an address names, and says whether there is one. */
 export function listenBack(out: () => void, open: (id: string) => boolean) {
@@ -20,12 +27,14 @@ export function listenBack(out: () => void, open: (id: string) => boolean) {
     const was = at, to = (e.state as { at: number } | null)?.at
     if (to === undefined) {
       // Someone typed or followed an address with a picture in it.
-      history.replaceState({ at: (at = was + 1) }, '')
-      if (open(location.hash.slice(1))) return
+      const there = open(location.hash.slice(1))
+      history.replaceState({ at: (at = there ? Math.min(was + 1, depth()) : was + 1) }, '')
+      if (there) return
     } else {
       at = to
       if (own) own = false
       else if (to < was) out()
+      else if (open(location.hash.slice(1))) return
     }
     address(live.space!.open)
   })

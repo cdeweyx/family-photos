@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Catalog } from '../core/types.ts'
 import { mediaUrl } from '../core/catalog.ts'
-import { clamp, smooth } from '../core/spring.ts'
+import { bend, clamp, smooth } from '../core/spring.ts'
 import { titleOf, when } from './groups.ts'
 import { clothOf } from '../core/look.ts'
 import type { Space, Frame } from './space.ts'
@@ -23,8 +23,10 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
   const years = useRef<HTMLDivElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
   const [marks, setMarks] = useState<{ id: string; label: string; x: number; w: number }[]>([])
-  const [at, setAt] = useState<number | null>(null)
+  const [over, setOver] = useState<number | null>(null)
   const [here, setHere] = useState(-1), last = useRef(-1)
+  /** The tab that has room for its whole name. While you drag, it stays the one it was, so nothing slides about under your finger. */
+  const [big, setBig] = useState(-1), tabs = useRef<{ from: number[]; to: number[] }>({ from: [], to: [] })
   const down = useRef(false)
   /** Where the press started, until it turns into a drag. A press that never moves opens that year. */
   const press = useRef<number | null>(null)
@@ -37,7 +39,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
       },
       draw(f) {
         const [x, , w] = f.strip
-        const a = x + f.window[0] * w, b = x + f.window[1] * w
+        const mid = x + ((f.window[0] + f.window[1]) / 2) * w, drawn = (v: number) => bend(x + v * w, tabs.current.from, tabs.current.to), a = drawn(f.window[0]), b = drawn(f.window[1])
         const el = win.current!
         const on = clamp((f.z - 0.4) * 2, 0, 1) * (1 - smooth(3.2, 3.7, f.z))
         root.current!.inert = on < 0.5
@@ -47,9 +49,9 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         el.style.transform = `translate3d(${((a + b) / 2 - width / 2).toFixed(1)}px,0,0)`
         el.style.width = `${width.toFixed(1)}px`
         el.classList.toggle('thin', width < 9)
-        const mid = (a + b) / 2
         const now = live.space!.stripMarks.findIndex((m) => mid >= m.x && mid < m.x + m.w)
         if (now >= 0 && now !== last.current) setHere((last.current = now))
+        if (now >= 0 && !down.current) setBig(now)
         if (down.current) root.current!.setAttribute('aria-valuenow', String(Math.round(((f.window[0] + f.window[1]) / 2) * 100)))
         root.current!.setAttribute('aria-valuetext', when(titleOf(cat, cat.items[f.center], f.center), cat.items[f.center].d, cat.items[f.center].conf))
       },
@@ -57,21 +59,25 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
   }, [cat])
 
   const space = () => live.space as Space
+  /** Where that would be if every tab had its own width. */
+  const at = (e: PointerEvent) => bend(e.clientX, tabs.current.to, tabs.current.from)
   const p = (e: PointerEvent) => {
     const w = innerWidth < 700 ? 16 : 40
-    return clamp((e.clientX - w) / (innerWidth - w * 2), 0, 1)
+    return clamp((at(e) - w) / (innerWidth - w * 2), 0, 1)
   }
   const show = (e: PointerEvent) => {
     const i = space().stripItem(p(e))
-    setAt(i)
+    setOver(i)
     const half = 78
     bubble.current!.style.transform = `translate3d(${clamp(e.clientX, half + 12, innerWidth - half - 12)}px,0,0)`
   }
   const tight = marks.some((m) => m.w < 36)
-  const it = at === null ? null : cat.items[at]
-  const me = marks[here], grown = me ? wide(me, tight) : 0, first = marks[0]?.x ?? 0, end = marks.length ? marks[marks.length - 1].x + marks[marks.length - 1].w : 0
+  const it = over === null ? null : cat.items[over]
+  const me = marks[big], grown = me ? wide(me, tight) : 0, first = marks[0]?.x ?? 0, end = marks.length ? marks[marks.length - 1].x + marks[marks.length - 1].w : 0
   const squeeze = me ? (end - first - grown) / Math.max(1, end - first - me.w) : 1
-  const shift = (m: Mark, n: number) => (me && n > here ? end - (end - m.x) * squeeze : first + (m.x - first) * squeeze)
+  const shift = (m: Mark, n: number) => (me && n > big ? end - (end - m.x) * squeeze : first + (m.x - first) * squeeze)
+  const size = (m: Mark, n: number) => (n === big ? grown : m.w * squeeze)
+  tabs.current = { from: marks.flatMap((m) => [m.x, m.x + m.w]), to: marks.flatMap((m, n) => [shift(m, n), shift(m, n) + size(m, n)]) }
   return (
     <div class="strip" ref={root} role="slider" tabIndex={0} aria-label="Move through time" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}
       onPointerDown={(e) => { e.stopPropagation(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); press.current = e.clientX; space().onInput(); show(e) }}
@@ -82,16 +88,16 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
       }}
       onPointerUp={(e) => {
         if (press.current !== null) {
-          const s = space(), k = s.stripMarks.reduce((best, m, n) => { const off = (q: typeof m) => Math.max(0, q.x - e.clientX, e.clientX - q.x - q.w); return off(m) < off(s.stripMarks[best]) ? n : best }, 0)
+          const s = space(), x = at(e), k = s.stripMarks.reduce((best, m, n) => { const off = (q: typeof m) => Math.max(0, q.x - x, x - q.x - q.w); return off(m) < off(s.stripMarks[best]) ? n : best }, 0)
           press.current = null
-          setAt(null)
+          setOver(null)
           return s.openYear(k)
         }
         down.current = false
         space().scrubEnd()
       }}
       onPointerCancel={() => { press.current = null; if (down.current) { down.current = false; space().scrubEnd() } }}
-      onPointerLeave={() => { if (!down.current) setAt(null) }}
+      onPointerLeave={() => { if (!down.current) setOver(null) }}
       onKeyDown={(e) => {
         const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 12, PageDown: -12 }[e.key]
         if (!d) return
@@ -102,7 +108,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
         s.travel(s.groups[g].hero)
       }}>
       <div class="strip-window" ref={win} />
-      <div class="strip-years" ref={years}>{marks.map((m, n) => { const c = clothOf(m.id), on = n === here; return <span key={m.id + m.x} class={on ? 'here' : ''} style={{ '--x': `${shift(m, n).toFixed(1)}px`, '--w': `${(on ? grown : m.w * squeeze).toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil }}>{on ? m.label : brief(m, tight)}</span> })}</div>
+      <div class="strip-years" ref={years}>{marks.map((m, n) => { const c = clothOf(m.id), on = n === here; return <span key={m.id + m.x} class={on ? 'here' : ''} style={{ '--x': `${shift(m, n).toFixed(1)}px`, '--w': `${size(m, n).toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil }}>{n === big ? m.label : brief(m, tight)}</span> })}</div>
       <div class={'strip-bubble' + (it ? ' on' : '')} ref={bubble}>
         {it && <div><img src={mediaUrl(it, 's')} alt="" style={it.rot ? { transform: `rotate(${it.rot}deg)` } : undefined} /><b>{when(titleOf(cat, it, cat.items.indexOf(it)), it.d, it.conf)}</b></div>}
       </div>

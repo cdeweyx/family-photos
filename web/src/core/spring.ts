@@ -122,6 +122,13 @@ export class Zoom extends Spring {
 
 export const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x)
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+/** Where `v` falls when the edges in `from` are drawn at `to`. */
+export function bend(v: number, from: number[], to: number[]): number {
+  if (!from.length || v <= from[0]) return v
+  let k = 1
+  while (k < from.length - 1 && v > from[k]) k++
+  return v > from[k] ? v : to[k - 1] + ((v - from[k - 1]) / Math.max(1e-6, from[k] - from[k - 1])) * (to[k] - to[k - 1])
+}
 export const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1)
   return t * t * (3 - 2 * t)

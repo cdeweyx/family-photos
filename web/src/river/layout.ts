@@ -130,8 +130,8 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
     const tall = air * Math.min(1, (upright ? 0.76 : 0.36) + (upright ? 0.24 : 0.48) * Math.pow(b.items.length / most, 0.5))
     const each = Math.min(small ? 22 : 34, Math.max(small ? 9 : 11, Math.sqrt((sw * tall) / Math.max(1, m)) * 0.84))
     const about = b.groups[0].about, first = (i: number) => (about?.has(i) ? 20 : 0) + worth(items[i])
-    // Never two of the same minute of film.
-    const again = (i: number, l: number[]) => items[i].k === 's' && l.some((j) => items[j].v === items[i].v && Math.abs(items[j].a! - items[i].a!) < 90)
+    // Never two from the same minute, on film or by the camera's own clock, or two of the same thing by name. The one on the cover counts.
+    const again = (i: number, l: number[]) => { const p = items[i]; return [front, ...l].some((j) => { const o = items[j]; return (!!p.name && p.name === o.name) || (p.k === 's' ? o.v === p.v && Math.abs(o.a! - p.a!) < 90 : p.d.includes('T') && o.d.includes('T') && Math.abs(o.t - p.t) * 1440 < 1.5) }) }
     const lead = new Set([...rest].sort((p, q) => first(q) - first(p)).reduce<number[]>((l, i) => (l.length < Math.min(7, Math.round(1.4 + tall / (sw * 0.95))) && !again(i, l) ? [...l, i] : l), []))
     let l = 0
     const large: { i: number; y: number; w: number; h: number; near: number }[] = []

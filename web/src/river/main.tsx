@@ -1,7 +1,7 @@
 import { render } from 'preact'
 import './style.css'
 import { App } from './app.tsx'
-import { loadCatalog } from '../core/catalog.ts'
+import { loadCatalog, NONE } from '../core/catalog.ts'
 import { ART, base, edits, NAME } from './store.ts'
 
 const root = document.getElementById('app')!
@@ -17,8 +17,9 @@ Promise.all([loadCatalog(), fetch('/api/edits').then((r) => (r.ok ? r.json() : [
     base.value = cat
     render(<App />, root)
   },
-  () => {
-    render(<p class="broken">The pictures aren't answering. This page will open as soon as they do.</p>, root)
-    setInterval(() => void fetch('/lib/catalog.json', { method: 'HEAD' }).then((r) => r.ok && location.reload(), () => {}), 2500)
+  (e: Error) => {
+    render(<p class="broken">{e.message === NONE ? NONE : "The pictures aren't answering."} This page will open as soon as they do.</p>, root)
+    // Only once the whole of it can be read, so it never opens and breaks again.
+    setInterval(() => void loadCatalog().then(() => location.reload(), () => {}), 4000)
   },
 )

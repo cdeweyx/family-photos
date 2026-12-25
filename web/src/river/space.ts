@@ -1503,7 +1503,7 @@ export class Space {
     d[o + 19] = 1
     // A small mark on what moves. Tape too damaged to look at goes quiet and gray.
     if (it.dmg) d[o + 18] = -1
-    else if (it.k === 's' && !this.touring && (held > 0.5 || (this.home && this.layouts[0].lead![i] === 1)) && pts[p + 3] > 74) d[o + 18] = smooth(74, 110, pts[p + 3]) * (1 - smooth(PHOTO - 0.7, PHOTO - 0.2, this.z.x)) * (i === this.hover ? 1 - this.lens.x : 1)
+    else if (it.k === 's' && !this.touring && (held > 0.5 || (this.home && this.layouts[0].lead![i] === 1)) && pts[p + 3] > 56) d[o + 18] = smooth(56, 74, pts[p + 3]) * (1 - smooth(PHOTO - 0.7, PHOTO - 0.2, this.z.x)) * (i === this.hover ? 1 - this.lens.x : 1)
   }
 
   // ---- the open picture ----

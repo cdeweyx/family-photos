@@ -106,7 +106,7 @@ void main() {
     // A play mark in the corner.
     vec2 m = q - vec2(-size.x, size.y) * 0.5 - vec2(16.0, -15.0);
     float tri = max(-m.x - 3.4, abs(m.y) * 0.866 + m.x * 0.5 - 3.4) - 0.8;
-    c = mix(c, vec3(0.0), 0.34 * vLook.z * exp(-dot(m, m) / 170.0));
+    c = mix(c, vec3(0.0), 0.46 * vLook.z * exp(-dot(m, m) / 190.0));
     c = mix(c, vec3(0.97, 0.96, 0.94), clamp(0.5 - tri * dpr, 0.0, 1.0) * vLook.z);
   }
   if (vAir.z > 0.0) c = mix(c, vec3(0.985, 0.988, 0.99) * mix(1.0, vLook.y, 0.6), clamp(0.5 + box(q, size * 0.5, 0.0) * sharp, 0.0, 1.0));

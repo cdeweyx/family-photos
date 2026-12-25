@@ -15,6 +15,8 @@ const CAKE = new RegExp(`\\b${NUM} candles\\b`, 'gi')
 export const ageless = (title: string) => title.replace(PARTY, '').replace(COUNTED, '$1').replace(CAKE, (_, at: number) => (at ? 'candles' : 'Candles'))
 /** Words that would give away how old someone is, or when they were born. They still work in a search. */
 export const tellsAge = (words: string) => AGE.test(words)
+/** Written down by a computer from old tape, a swear is more often a word it got wrong. Neither belongs under a family's film. */
+export const unfit = (words: string) => /\b(f+u+c+k\w*|shit\w*|piss\w*|bitch\w*|asshole|crotch\w*|sex\w*|goddamn\w*)\b/i.test(words)
 /** A picture's date in words. One of a birthday says only its year, since the day would be somebody's birth date. */
 export const when = (title: string, d: string, conf?: number) => (/\b(birthday|bday|cake|candles)\b/i.test(title) ? d.slice(0, 4) : say(d.split('T')[0], conf))
 

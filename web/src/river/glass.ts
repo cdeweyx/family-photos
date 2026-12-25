@@ -31,7 +31,7 @@ uniform sampler2D room, words;
 uniform vec2 view, light;
 uniform vec4 shape[${PIECES}];      // middle and half size of each piece
 uniform float ink[${PIECES}];       // 0 frosted, 1 dark
-uniform vec4 lens; uniform float lensOn, pull;
+uniform vec4 lens; uniform float lensOn, wordsOn, pull;
 uniform vec4 page;                  // where the words sit: left, top, width, height
 uniform float dark, busy, solid, dpr, t;
 float box(vec2 p, vec2 b) { float r = min(b.x, b.y); r = min(r, 34.0); vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
@@ -86,7 +86,7 @@ void main() {
   vec3 deepc = mix(see(q + bend, 3.0), navy, mix(0.80, 0.96, solid) * (1.0 - 0.45 * max(ls, steep * inky)));
   c = mix(c, deepc, deep);
   // The words are under the glass: larger through the lens, and pulled at its rim.
-  if (lensOn > 0.0) {
+  if (wordsOn > 0.0) {
     vec2 at = mix(q, lens.xy + (q - lens.xy) / 1.07 - lg * ls * pull, inn);
     vec2 u = (at - page.xy) / page.zw;
     if (u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) {
@@ -309,8 +309,8 @@ export class Glass {
       if (this.hold !== null) { to[0] = clamp(this.hold - b.left - b.width / 2, -b.width / 2 + to[2] + pad, b.width / 2 - to[2] - pad); to[2] *= 1.05; to[3] += 3 }
       if (!L.at[2]) L.at = [...to]
       going = this.spring(L.at, L.v, to, dt, this.hold !== null ? 620 : 210, this.hold !== null ? 42 : 22, still) || going
-      this.write(held.main!, b)
     }
+    if (mr) this.write(held.main!, mr)
     if (L.on > 0 && L.on < 1) going = true
     const fast = Math.min(26, Math.abs(L.v[0]) * 0.022)
     // What's there to be drawn, and how much room it takes.
@@ -335,6 +335,7 @@ export class Glass {
       gl.uniform4f(body.u('lens'), main.at[0] + L.at[0], main.at[1] + L.at[1], L.at[2] + fast, Math.max(4, L.at[3] - fast * 0.2))
       gl.uniform1f(body.u('pull'), W < 700 ? 1.2 : 7)
       gl.uniform1f(body.u('lensOn'), main.at[3] > 14 ? smooth(0, 1, L.on) : 0)
+      gl.uniform1f(body.u('wordsOn'), main.at[3] > 14 && (mr || L.on > 0) ? 1 : 0)
       const pw = this.pen.canvas.width / gpu.dpr, ph = this.pen.canvas.height / gpu.dpr
       gl.uniform4f(body.u('page'), main.at[0] - pw / 2, main.at[1] - ph / 2, pw, ph)
       gl.uniform1f(body.u('dark'), o.dark)

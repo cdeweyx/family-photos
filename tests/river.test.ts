@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { Catalog, Item, Moment } from '../web/src/core/types.ts'
 import { close, everything, moments, single, years } from '../web/src/river/layout.ts'
 import { bound } from '../web/src/river/binding.ts'
-import { ageless, filed, tellsAge, timeline, when } from '../web/src/river/groups.ts'
+import { ageless, filed, tellsAge, timeline, unfit, when } from '../web/src/river/groups.ts'
 import { applyEdits, spanOf } from '../shared/apply.ts'
 import { buildIndex, find, says } from '../web/src/river/find.ts'
-import { Spring } from '../web/src/core/spring.ts'
+import { bend, Spring } from '../web/src/core/spring.ts'
 import { say, tapeName } from '../web/src/core/time.ts'
 
 const item = (n: number, d: string, extra: Partial<Item> = {}): Item => {
@@ -268,8 +268,28 @@ describe('ages', () => {
     expect(when("Sam's birthday", '1984-05-06', 4)).toBe('1984')
     expect(when('A walk in the woods', '1984-05-06', 4)).toBe('May 6, 1984')
   })
+  it('and a swear the computer thinks it heard is left out', () => {
+    for (const w of ['Oh shit', "It's pissing down"]) expect(unfit(w)).toBe(true)
+    for (const w of ['Middlesex County', 'What a mess', 'He kissed him on the cheek']) expect(unfit(w)).toBe(false)
+  })
   it('and words that give one away are left out', () => {
     for (const w of ['She turns 4 years old', "Sam's fourth birthday", 'Today is his birthday, March the 3rd', 'a two-year-old']) expect(tellsAge(w)).toBe(true)
     for (const w of ['Happy birthday to you', 'Turn around', 'We march in the parade']) expect(tellsAge(w)).toBe(false)
+  })
+})
+
+describe('the tabs along the bottom', () => {
+  // The middle one of three has grown from 10 wide to 30, and the others gave up the room.
+  const own = [0, 40, 40, 50, 50, 90], drawn = [0, 30, 30, 60, 60, 90]
+  it('are pressed where they are drawn', () => {
+    expect(bend(45, own, drawn)).toBe(45)
+    expect(bend(58, drawn, own)).toBeCloseTo(49.33, 1)
+    expect(bend(62, drawn, own)).toBeGreaterThan(50)
+    for (const v of [0, 7, 33, 47, 71, 90]) expect(bend(bend(v, own, drawn), drawn, own)).toBeCloseTo(v)
+  })
+  it('and leave what is past either end alone', () => {
+    expect(bend(-5, own, drawn)).toBe(-5)
+    expect(bend(120, own, drawn)).toBe(120)
+    expect(bend(5, [], [])).toBe(5)
   })
 })
