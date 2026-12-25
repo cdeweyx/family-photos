@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Catalog } from '../web/src/core/types.ts'
 import { bare, parts } from '../host/publish/jpeg.ts'
 import { madeUp, packUp, SIGHTS } from '../host/publish/madeup.ts'
-import { clear, make, online, type Places, type Site } from '../host/publish/make.ts'
+import { clear, make, online, rebound, type Places, type Site } from '../host/publish/make.ts'
 import { search } from '../host/publish/search.ts'
 import { Store } from '../host/publish/store.ts'
 import { worldOf } from '../shared/ask.ts'
@@ -180,6 +180,28 @@ describe('what goes up', () => {
     expect(s.files.filter((f) => f.address.includes('?z=')).every((f) => !!f.early === early.has(f.address.split('?z=')[1]))).toBe(true)
     expect(readdirSync(out)).toEqual([])
   }, 30_000)
+  it("puts a new page around the list that's up, without the library", async () => {
+    const live = async (f: string) => { const at = site.files.find((x) => x.address === f && x.what.startsWith('page/')); return at ? at.bytes() : null }, next = join(root, 'next')
+    // The same page again is the same release, so nothing would be sent.
+    expect((await rebound(live, dist)).release).toBe(site.release)
+    cpSync(dist, next, { recursive: true }); writeFileSync(join(next, 'index.html'), '<div id="app">new</div>')
+    const s = await rebound(live, next), got = async (f: string) => s.files.find((x) => x.address === f)!.bytes()
+    expect(s.release).not.toBe(site.release); expect(String(await got(''))).toContain('new'); expect(s.files.every((f) => f.what.startsWith(`page/${s.release}/`))).toBe(true)
+    for (const f of site.files.filter((x) => x.what.startsWith('page/') && x.address)) expect((await got(f.address)).equals(await f.bytes()), f.address).toBe(true)
+    await expect(rebound(async (f) => (f === 'lib/search/words.bin' ? null : f.startsWith('lib/search/') ? Buffer.from('1') : live(f)), next)).rejects.toThrow(/all of search/)
+    await expect(rebound(async (f) => (f === 'lib/media/micro-0.jpg' ? null : live(f)), next)).rejects.toThrow(/didn't give back/)
+  })
+  it('lays the tiny pictures out again when the new page wants its sheets another size', async () => {
+    const page = 1024, per = (page / 64) ** 2, n = cat.items.length, was = cat.micro, across = was.page / was.cell, per0 = across ** 2, sheets: Buffer[] = []
+    const cell = async (list: Buffer[], size: number, k: number) => sharp(list[Math.floor(k / (size / 64) ** 2)]).extract({ left: ((k % (size / 64) ** 2) % (size / 64)) * 64, top: Math.floor((k % (size / 64) ** 2) / (size / 64)) * 64, width: 64, height: 64 }).raw().toBuffer()
+    const first = await Promise.all(Array.from({ length: Math.ceil(n / per0) }, (_, i) => file(`lib/media/micro-${i}.jpg`))), cells = await Promise.all(cat.items.map((_, k) => cell(first, was.page, k)))
+    for (let from = 0; from < n; from += per) sheets.push(await sharp({ create: { width: page, height: page, channels: 3, background: '#000' } }).composite(cells.slice(from, from + per).map((input, k) => ({ input, raw: { width: 64, height: 64, channels: 3 as const }, left: (k % 16) * 64, top: Math.floor(k / 16) * 64 }))).jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toBuffer())
+    const other = JSON.stringify({ ...cat, micro: { stamp: 'other', pages: sheets.length, cell: 64, page } }), live = async (f: string) => { const m = /micro-(\d+)/.exec(f); return f === 'lib/catalog.json' ? Buffer.from(other) : m ? sheets[+m[1]] ?? null : (await site.files.find((x) => x.address === f && x.what.startsWith('page/'))?.bytes()) ?? null }
+    const s = await rebound(live, dist), list = JSON.parse(String(await s.files.find((f) => f.address === 'lib/catalog.json')!.bytes())) as Catalog, made = await Promise.all(Array.from({ length: list.micro.pages }, (_, i) => s.files.find((f) => f.address === `lib/media/micro-${i}.jpg`)!.bytes()))
+    expect(list.items).toEqual(cat.items); expect([list.micro.page, list.micro.pages, list.micro.stamp === 'other']).toEqual([was.page, was.pages, false])
+    for (let k = 0; k < n; k++) { const a = await cell(made, list.micro.page, k); let off = 0; for (let i = 0; i < a.length; i++) off += Math.abs(a[i] - cells[k][i]); expect(off / a.length, `picture ${k}`).toBeLessThan(2) }
+    await expect(rebound(async (f) => (f.includes('micro-') ? first[0] : live(f)), dist)).rejects.toThrow(/don't match the list/)
+  })
 })
 
 describe("where something sits never says when it was", () => {

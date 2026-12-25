@@ -168,10 +168,41 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
   for (const [f, b] of await built(o.dist)) page.set(f, b)
   const home = new Set([...raw.items.flatMap((i) => (i.v ? [i.id, i.v] : [i.id])), ...raw.people.map((q) => q.id)])
   for (const [f, b] of page) if (/^lib\/.*json$/.test(f)) for (const [w] of String(b).matchAll(/[a-z][0-9a-f]{10}(?:-\d{5})?/g)) if (home.has(w) || home.has(w.slice(0, 11))) throw new Error("The library's own name for a picture or a tape is still in what would go up. Nothing was published.")
-  const release = sha([...page].map(([f, b]) => f + sha(b)).sort().join()).slice(0, 12)
-  for (const [f, b] of page) files.push({ what: find(f === 'index.html' ? '' : f, new URLSearchParams(), release)?.name ?? named(f, ''), address: f === 'index.html' ? '' : f, kind: f.includes('micro-') ? 'Tiny-picture sheets' : f.startsWith('lib/search/') ? 'Search' : 'The page and its list', size: b.length, bytes: async () => b })
+  const { release, files: fresh } = bound(page)
+  files.push(...fresh)
   if (!o.dry) book.save(true)
   return { release, files, notes: t.notes, hidden: [...t.hidden, ...t.hidden.map(as)], films }
+}
+
+/** The page's own files under a release of their own, which is worked out from what's in them. */
+function bound(page: Map<string, Buffer>): { release: string; files: Made[] } {
+  const release = sha([...page].map(([f, b]) => f + sha(b)).sort().join()).slice(0, 12)
+  return { release, files: [...page].map(([f, b]): Made => {
+    const address = f === 'index.html' ? '' : f, at = find(address, new URLSearchParams(), release)
+    if (!at) throw new Error(`The site has no address like ${f}.`)
+    return { what: at.name, address, kind: f.includes('micro-') ? 'Tiny-picture sheets' : f.startsWith('lib/search/') ? 'Search' : 'The page and its list', size: b.length, bytes: async () => b }
+  }) }
+}
+/** A new page around the list that's already up. It never looks in the library, so it can go up while that's being worked on. `live` gives a file the site has now, or null when it has none.
+ *  Pictures, films and spoken words aren't in it: they stay where they are, and the list still points to them. */
+export async function rebound(live: (address: string) => Promise<Buffer | null>, dist?: string): Promise<{ release: string; files: Made[] }> {
+  const page = new Map<string, Buffer>(), have = async (f: string) => { const b = await live(f); if (!b) throw new Error(`The site didn't give back ${f}. Nothing was published.`); return b }
+  const list = await have('lib/catalog.json'), cat = JSON.parse(String(list)) as Catalog, { micro } = cat
+  for (const f of ['lib/settings.json', 'api/edits']) page.set(f, await have(f))
+  for (const f of ['search.json', 'pictures.bin', 'words.bin', 'words.txt'].map((f) => `lib/search/${f}`).concat(['name', 'name-phone', 'name-icon'].map((f) => `lib/${f}.svg`))) { const b = await live(f); if (b) page.set(f, b) }
+  const search = [...page.keys()].filter((f) => f.startsWith('lib/search/')).length
+  if (search && search < 4) throw new Error("The site didn't give back all of search. Nothing was published.")
+  let sheets = await Promise.all(Array.from({ length: micro.pages }, (_, n) => have(`lib/media/micro-${n}.jpg`)))
+  // The page may want its tiny pictures on sheets of another size. They're cut out of the ones that are up and laid out again.
+  if (micro.page !== PAGE || micro.cell !== CELL) {
+    if (micro.cell !== CELL) throw new Error('This page needs tiny pictures of another size, which only a whole ./publish can make. Nothing was published.')
+    sheets = await lay(await lift(sheets, micro.page, cat.items.length))
+    cat.micro = { stamp: sha(Buffer.concat(sheets)).slice(0, 12), pages: sheets.length, cell: CELL, page: PAGE }
+    page.set('lib/catalog.json', Buffer.from(JSON.stringify(cat)))
+  } else page.set('lib/catalog.json', list)
+  sheets.forEach((b, n) => page.set(`lib/media/micro-${n}.jpg`, b))
+  for (const [f, b] of await built(dist)) page.set(f, b)
+  return bound(page)
 }
 
 /** Deletes films from this Mac that are safely in storage, biggest first, until there's enough room. `stored` has to say yes for each one. */
@@ -201,8 +232,21 @@ async function sheet(items: Item[], lib: string): Promise<Buffer[]> {
     const tiny = sharp(join(lib, 'media', it.r ? `r/s/${it.id}.jpg` : `s/${it.id}.jpg`)), turned = it.rot ? sharp(await tiny.rotate(it.rot).toBuffer()) : tiny
     cells[n] = await turned.resize(CELL, CELL, { fit: 'fill' }).toColourspace('srgb').removeAlpha().raw().toBuffer()
   })
+  return lay(cells)
+}
+/** The tiny pictures back off the sheets they're on, in order. */
+async function lift(sheets: Buffer[], page: number, count: number): Promise<Buffer[]> {
+  const across = page / CELL, per = across ** 2, row = CELL * 3, raw = await Promise.all(sheets.map((b) => sharp(b).removeAlpha().raw().toBuffer({ resolveWithObject: true })))
+  if (sheets.length !== Math.ceil(count / per) || raw.some(({ info }) => info.width !== page || info.height !== page || info.channels !== 3)) throw new Error("The sheets of tiny pictures don't match the list. Nothing was published.")
+  return Array.from({ length: count }, (_, n) => {
+    const k = n % per, { data } = raw[Math.floor(n / per)], cell = Buffer.alloc(CELL * row)
+    for (let y = 0; y < CELL; y++) data.copy(cell, y * row, ((Math.floor(k / across) * CELL + y) * page + (k % across) * CELL) * 3, ((Math.floor(k / across) * CELL + y) * page + (k % across) * CELL) * 3 + row)
+    return cell
+  })
+}
+async function lay(cells: Buffer[]): Promise<Buffer[]> {
   const out: Buffer[] = [], across = PAGE / CELL, row = CELL * 3
-  for (let from = 0; from < items.length; from += PER) {
+  for (let from = 0; from < cells.length; from += PER) {
     const page = Buffer.alloc(PAGE * PAGE * 3)
     cells.slice(from, from + PER).forEach((c, k) => { for (let y = 0; y < CELL; y++) c.copy(page, ((Math.floor(k / across) * CELL + y) * PAGE + (k % across) * CELL) * 3, y * row, (y + 1) * row) })
     out.push(bare(await sharp(page, { raw: { width: PAGE, height: PAGE, channels: 3 } }).jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toBuffer()))

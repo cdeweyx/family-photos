@@ -2,6 +2,7 @@
 # Puts Family Photos online, for people with the password. Run it from anywhere: it finds its own folder.
 #   ./publish --dry-run     say what would go up, and how big it is. Sends nothing
 #   ./publish               send what changed
+#   ./publish page          send a new page around the list that's already up, without reading the library (page --dry-run sends nothing)
 #   ./publish convert       make the films and large pictures ahead of time. Takes hours, sends nothing
 #   ./publish down          take it offline in seconds (down --erase also deletes the online copies)
 #   ./publish up            put it back
