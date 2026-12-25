@@ -77,7 +77,7 @@ const hunt = async (w) => {
     await shot(p, 'found'); await s(() => window.space.go(window.space.centerItem(), 0)); await p.waitForTimeout(2500)
   }
 }
-{ const f = await hunt(none); check('what is hidden never comes up', !f.set || f.n === every, `${f.n}`) await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(2500) }
+{ const f = await hunt(none); check('what is hidden never comes up', !f.set || f.n === every, `${f.n}`); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(2500) }
 { const typed = [word, none].filter((w) => sent.some((x) => decodeURIComponent(x).toLowerCase().includes(w.toLowerCase()))); check('nothing typed is in an address or leaves the browser', !typed.length && !(await p.evaluate((w) => location.href.includes(w), word))) }
 p.off('request', note)
 await p.waitForTimeout(2500); await shot(p, 'search')
