@@ -8,8 +8,8 @@ const MORE = 200
 const TRY = typeof location === 'undefined' ? 1 : Number(new URLSearchParams(location.search).get('seam')) || 1
 /** Only an iPhone or iPad says yes to the first. From the Home Screen there's no bar. */
 export const IPHONE = typeof CSS !== 'undefined' && CSS.supports('-webkit-touch-callout', 'none') && Math.min(innerWidth, innerHeight) < 700 && matchMedia('(display-mode: browser)').matches
-/** How much of the room is below the window: some on an iPhone held upright, and none anywhere else. */
-export const sink = (w = innerWidth, h = innerHeight) => (IPHONE && TRY !== 3 && w < 700 && h > w ? MORE : 0)
+/** How much of the room is below the window: some on an iPhone held upright, and none anywhere else. A keyboard can leave a window wider than it's tall, so it asks which way up the phone is. */
+export const sink = () => (IPHONE && TRY !== 3 && innerWidth < 700 && matchMedia('(orientation: portrait)').matches ? MORE : 0)
 
 /** Before anything's drawn, since Safari holds on to the first color it finds at an edge. */
 export function lengthen() {
@@ -21,11 +21,16 @@ export function lengthen() {
   size()
   addEventListener('resize', size)
   history.scrollRestoration = 'manual'
-  // Safari moves the page to keep the box you type in clear of the keyboard. That's left alone until you've finished.
-  const back = () => { if (scrollY && !document.activeElement?.matches('input')) scrollTo(0, 0) }
+  // The page is longer than the window only for Safari's sake, so it always sits at its top.
+  const eye = window.visualViewport, near = () => (eye?.scale ?? 1) > 1.01
+  // Safari moves the page to keep the box you type in clear of the keyboard, and you may have zoomed in to read. Neither is touched until you've finished.
+  const back = () => { if ((scrollY || (eye?.offsetTop ?? 0) > 0.5) && !near() && !document.activeElement?.matches('input')) scrollTo(0, 0) }
   addEventListener('scroll', back, { passive: true })
   addEventListener('pageshow', back)
-  addEventListener('focusout', () => setTimeout(back, 60))
-  // The small albums in Play are the one thing a finger scrolls.
-  addEventListener('touchmove', (e) => { if (e.cancelable && !(e.target as Element).closest?.('.little, input')) e.preventDefault() }, { passive: false })
+  addEventListener('resize', back)
+  // The keyboard takes a moment to go, and the window's only its full size again after it.
+  eye?.addEventListener('resize', back)
+  addEventListener('focusout', () => { for (const t of [60, 400]) setTimeout(back, t) })
+  // Nothing a finger does moves or bounces it. The small albums in Play are the one thing that scrolls, and they only go sideways.
+  addEventListener('touchmove', (e) => { if (e.cancelable && !near() && !(e.target as Element).closest?.('.little, input')) e.preventDefault() }, { passive: false })
 }

@@ -62,6 +62,7 @@ html.long { height: auto; overflow: visible; }
 .long #app { height: 100%; overflow: visible; background: none; }
 .long .stage { position: absolute; inset: 0 0 auto; height: calc(100dvh + var(--sink)); }
 .long.pinned .stage { position: fixed; }
+.long input { touch-action: pan-x; }
 .long:has(.showing) { background: #07090d; }
 
 /* ---- The name, and the way back ---- */
