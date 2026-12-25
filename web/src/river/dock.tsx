@@ -14,7 +14,8 @@ import { cover } from './layout.ts'
 import { end, play } from './play.ts'
 import { cue } from './said.ts'
 import { SMALL } from './small.ts'
-import { TOP, isLow, offer, seats } from './seats.ts'
+import { TOP, offer, seats } from './seats.ts'
+import { lying } from '../core/size.ts'
 import * as Icon from './icons.tsx'
 
 export const up = signal(false)
@@ -98,7 +99,7 @@ function Bar({ cat }: { cat: Catalog }) {
     const left = q.current.trim() ? list.filter((m) => m.on) : []
     if (q.current.trim() && k < 0) {
       // What you're typing: any names it could be in one row, and under them the way to what's been found.
-      const low = isLow(innerWidth, innerHeight), r = Math.min(at[0]?.r ?? 40, innerWidth / Math.max(3, left.length) / 2.9), dx = low ? Math.min(104, (innerWidth - 40) / left.length) : r * 2 + (innerWidth < 700 ? 22 : 56), y = Math.max(innerHeight * 0.44 - 52, low ? TOP + r : 0)
+      const low = lying(), r = Math.min(at[0]?.r ?? 40, innerWidth / Math.max(3, left.length) / 2.9), dx = low ? Math.min(104, (innerWidth - 40) / left.length) : r * 2 + (innerWidth < 700 ? 22 : 56), y = Math.max(innerHeight * 0.44 - 52, low ? TOP + r : 0)
       left.forEach((m, i) => Object.assign(m, { x: innerWidth / 2 + (i - (left.length - 1) / 2) * dx, y, r }))
       s.flock.hole = [innerWidth / 2, innerHeight * 0.44 + 6, Math.max(innerWidth < 700 ? 118 : 160, (left.length * dx) / 2), left.length ? r + 84 : 40]
       return document.documentElement.style.setProperty('--also', `${(left.length ? y + r + 62 : innerHeight * 0.44 - 24).toFixed(0)}px`)
@@ -209,16 +210,25 @@ function Bar({ cat }: { cat: Catalog }) {
     {WAYS.map((w) => <button key={w.id} data-way={w.id} data-word="1" aria-pressed={at === w.id} onClick={() => choose(w)}>{w.one}</button>)}
   </div>
   const start = <button class="play" ref={go as never} aria-label="Sit back and let it play" onClick={() => play()}><Icon.Play /><span>Play</span></button>
+  /** It's an icon alone on a phone, so it goes dark for as long as a finger's on it. Safari says so late, or not at all, so it's kept here. */
+  const hold = (e: PointerEvent) => {
+    const b = (e.target as Element).closest('button.find')
+    if (!b) return
+    const off = () => { b.classList.remove('down'); s.wake(); for (const k of ['pointerup', 'pointercancel']) removeEventListener(k, off) }
+    for (const k of ['pointerup', 'pointercancel']) addEventListener(k, off)
+    b.classList.add('down')
+    s.wake()
+  }
   // It's kept away from while you're inside a book.
   const away = level.value >= 0.5 && !asking, touched = (e: PointerEvent) => { mouse.current = e.pointerType === 'mouse' }
   return (
     <>
-      {/* On a phone, looking for something and what you found have the top row to themselves. */}
-      {small && (asking || set) && <div class={'corner' + (asking ? ' asking' : '')} ref={(el) => s.glass.setCorner(el)} inert={away} onPointerDownCapture={touched}>{asking ? field : chip}</div>}
+      {/* On a phone, Search and Play are in the top corner, and the four words have the foot of the page to themselves. Looking for something takes the whole top row. */}
+      {small && <div class={'corner' + (asking ? ' asking' : '')} ref={(el) => s.glass.setCorner(el)} inert={away} onPointerDownCapture={(e) => { touched(e); hold(e) }}>{asking ? field : <>{chip || search}{start}</>}</div>}
       {!(small && asking) && <nav ref={(el) => s.glass.setDock(el)} inert={away} class={'dock' + (asking ? ' asking' : '')} aria-label="Choose what to look at, and which books it's in" onPointerDownCapture={touched}>
-        {small ? !set && search : asking ? field : chip || search}
+        {!small && (asking ? field : chip || search)}
         {four}
-        {start}
+        {!small && start}
       </nav>}
       <div class={'marbles' + (asking ? ' on' : '')} inert={!asking} role="group" aria-label="People, occasions and places">
         {balls.map((m, k) => words[k] && <button key={words[k].text + k} ref={(el) => { m.el = el }} style={{ '--r': `${m.r}px` }}

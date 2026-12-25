@@ -5,4 +5,4 @@ const phone = typeof matchMedia === 'undefined' ? null : matchMedia('(max-width:
 export const SMALL = signal(!!phone?.matches)
 phone?.addEventListener('change', () => (SMALL.value = phone.matches))
 /** How far the ledge stands over the foot of the stage, upright and on its side: just clear of what you steer with. */
-export const LIFT = [76, 22]
+export const LIFT = [44, 16]

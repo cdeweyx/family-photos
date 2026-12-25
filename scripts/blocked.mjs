@@ -34,7 +34,7 @@ const quiet = (what, a, z) => { check(`${what}: a film plays with nothing clicke
 
 const cat = await (await fetch(url + '/lib/catalog.json')).json(), film = cat.items.findIndex((x) => x.k === 's' && x.pl && !x.quiet)
 {
-  const { p, seen } = await open('', [[5000, '.dock .play'], [10000, '.little button', 8], [15500, 'look', 'a'], [17500, 'look', 'z']])
+  const { p, seen } = await open('', [[5000, ':is(.dock, .corner) .play'], [10000, '.little button', 8], [15500, 'look', 'a'], [17500, 'look', 'z']])
   await wait(19500); quiet('Play', seen.a, seen.z)
   const at = async (name) => { await p.evaluate((n) => window.look(n), name); await wait(100); return seen[name] }
   await p.mouse.move(700, 500); await p.mouse.move(760, 520, { steps: 4 }); await wait(700)

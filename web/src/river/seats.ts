@@ -1,17 +1,17 @@
 // Where the marbles sit while you're looking for something. Pure functions, so they can be tested without a screen.
 
+import { lying } from '../core/size.ts'
+
 /** On a phone on its side: where the search field ends, and what two lines of a name take under a marble. */
 export const TOP = 58
 const NAME = 45
 
-/** A phone on its side, a small one too. It's wide enough not to be an upright phone with its keyboard open. */
-export const isLow = (W: number, H: number) => W >= 560 && H < 500
 /** How many people, places and occasions there's room for. On its side a phone has two rows: people, and what everyone does every year. */
-export const offer = (W: number, H: number) => (isLow(W, H) ? [Math.min(8, Math.floor((W - 40) / 74)), 0, Math.min(6, Math.floor((W - 40) / 104))] : [8, 4, W < 700 ? 4 : 6])
+export const offer = (W: number, H: number) => (lying(W, H) ? [Math.min(8, Math.floor((W - 40) / 74)), 0, Math.min(6, Math.floor((W - 40) / 104))] : [8, 4, W < 700 ? 4 : 6])
 
 /** Rows that fill the middle of the wheel: people, then what everyone does every year, then where. `kinds` is how many there are of each. */
 export function seats(kinds: number[], W: number, H: number) {
-  if (isLow(W, H)) {
+  if (lying(W, H)) {
     // Both rows and their names go between the search field and the bottom edge. A shorter phone has smaller marbles, still large enough to touch.
     const use = kinds.filter(Boolean), n = use.length, room = H - TOP - 6, r = Math.min(31, Math.max(22, (room - n * NAME - 8) / (n * 2)))
     const spare = Math.max(0, room - n * (r * 2 + NAME)), gap = Math.min(26, spare / 2), top = TOP + (spare - gap * (n - 1)) / 2 + r

@@ -21,6 +21,7 @@ import { address, follow, kept, listenBack } from './back.ts'
 import { base, by, cat as shown, center, chrome, full, HOSTED, level, live, muted, narrowed, open, playing, ready, tell, toast } from './store.ts'
 import { sink } from '../core/under.ts'
 import { SMALL } from './small.ts'
+import { narrow } from '../core/size.ts'
 import * as Icon from './icons.tsx'
 
 const failed = signal(false)
@@ -67,7 +68,7 @@ export function App() {
         // Not while it's telling you about a photo you're saving, or needs another tap.
         if (document.querySelector('.save.telling')) return void (idle = window.setTimeout(still, 1300))
         // Once your hands are still, there's only the picture.
-        if (open.value >= 0 && (innerWidth >= 700 || level.value > 4.2 || full.value) && !show.value && !document.querySelector('.one :focus-visible, .top :focus-visible') && !(HOVERS && document.querySelector('.one :hover, .top > :hover'))) chrome.value = false
+        if (open.value >= 0 && (!narrow() || level.value > 4.2 || full.value) && !show.value && !document.querySelector('.one :focus-visible, .top :focus-visible') && !(HOVERS && document.querySelector('.one :hover, .top > :hover'))) chrome.value = false
       }, level.value > 4.2 ? 1300 : full.value ? 2600 : 5200)
     }
     space.onAir = (on, ask) => { up.value = on; choosing.value = on && ask }
@@ -226,7 +227,7 @@ function WayBack() {
   if (!s || full.value || z < 0.5) return null
   const all = narrowed.value ? 'All of These' : WAYS.find((w) => w.id === by.value)!.all, book = s.bookOf(at)
   const [say, go] = z > 4.2 ? ['Zoom Out', () => s.back()]
-    : z >= PHOTO - 0.25 && s.backTo() > 0.5 ? [innerWidth > 700 ? `Back to ${book}` : book.length > 10 ? 'The Album' : book, () => s.back()]
+    : z >= PHOTO - 0.25 && s.backTo() > 0.5 ? [!narrow() ? `Back to ${book}` : book.length > 10 ? 'The Album' : book, () => s.back()]
     : [all, () => (z >= PHOTO - 0.25 ? s.back() : s.go(s.centerItem(), 0, { remember: false }))] as const
   return <button class="way-back" ref={ref as never} onClick={go} aria-label={/^(Back|All|Every|Zoom)/.test(say) ? undefined : `Back to ${book}`}><Fragment key={say}><Icon.Left /><span class="say">{say}</span></Fragment></button>
 }

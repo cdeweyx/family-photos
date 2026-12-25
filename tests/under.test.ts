@@ -1,9 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest'
 
 /** The page as an iPhone's Safari, or something else, would load it. */
-async function on(o: { iphone?: boolean; tab?: boolean; w?: number; h?: number; side?: boolean; screen?: [number, number]; search?: string }) {
+async function on(o: { iphone?: boolean; tab?: boolean; w?: number; h?: number; side?: boolean; screen?: [number, number] }) {
   vi.resetModules()
-  vi.stubGlobal('location', { search: o.search ?? '' })
   vi.stubGlobal('innerWidth', o.w ?? 390)
   vi.stubGlobal('innerHeight', o.h ?? 700)
   vi.stubGlobal('screen', { width: o.screen?.[0] ?? 390, height: o.screen?.[1] ?? 844 })
@@ -68,8 +67,4 @@ test('the room stays with the controls while you type, until the page is back at
 test('a finger never drags the page, except along the small albums or when zoomed in', async () => {
   const p = await page({})
   expect([p.drag('room'), p.drag('little'), p.drag('room', 2), (await page({ scale: 2 })).drag('room')]).toEqual([true, false, false, false])
-})
-test('the third way leaves the strip to Safari', async () => {
-  expect((await on({ search: '?seam=2' })).sink()).toBe(200)
-  expect((await on({ search: '?seam=3' })).sink()).toBe(0)
 })

@@ -16,6 +16,7 @@ import type { Lent, Reel } from './reel.ts'
 import { rnd } from './air.ts'
 import { type Held, letGo } from '../core/textures.ts'
 import { even } from '../core/under.ts'
+import { lying, narrow } from '../core/size.ts'
 import { LIFT } from './small.ts'
 
 export const PHOTO = 4
@@ -342,8 +343,8 @@ export class Space {
     this.R = h
     this.H = h + sink
     this.shelf.even = even()
-    this.top = w < 700 ? 112 : h < 500 ? 62 : 84
-    this.bottom = w < 700 ? 92 : h < 500 ? 52 : 104
+    this.top = narrow(w, h) ? 112 : lying(w, h) ? 62 : 84
+    this.bottom = narrow(w, h) ? 92 : lying(w, h) ? 52 : 104
     this.gpu.resize(w, this.H, dpr)
     if (this.groups.length) {
       this.layout()
@@ -352,13 +353,16 @@ export class Space {
     this.wake()
   }
   get stageH() { return this.R - this.top - this.bottom }
+  /** A phone held upright, and one on its side (core/size.ts). */
+  get narrow() { return narrow(this.W, this.R) }
+  get lying() { return lying(this.W, this.R) }
   get midY() { return this.top + this.stageH / 2 }
 
   private layout() {
     // An open picture hangs in the middle, clear of what's over it, under it and at its sides.
-    const phone = this.W < 700, low = !phone && this.H < 500, over = phone ? 78 : low ? 60 : 96, under = phone ? 76 : low ? 14 : 100, side = phone ? 18 : this.W < 1000 ? 84 : 112
+    const phone = this.narrow, low = this.lying, over = phone ? 78 : low ? 60 : 96, under = phone ? 76 : low ? 14 : 100, side = phone ? 18 : this.W < 1000 ? 84 : 112
     const fullH = this.R - over - under
-    const s = { head: this.head, lift: phone ? LIFT[0] : low ? LIFT[1] : undefined, w: this.W, h: this.stageH, pad: phone ? 16 : 40, film: low ? 62 : 0, fullW: this.W - side * 2, fullH, top: over + fullH / 2 - this.midY }
+    const s = { head: phone ? 0 : this.head, low, lift: phone ? LIFT[0] : low ? LIFT[1] : undefined, w: this.W, h: this.stageH, pad: phone ? 16 : 40, film: low ? 62 : 0, fullW: this.W - side * 2, fullH, top: over + fullH / 2 - this.midY }
     this.layouts = layAll(this.items, this.groups, s)
     this.stripL = thread(this.items, this.groups, s)
     this.photo = this.layouts[PHOTO].rect.slice()
@@ -580,10 +584,10 @@ export class Space {
   }
   private level() { return clamp(Math.floor(this.z.x + 1e-6), 0, PHOTO) }
   /** How far an open book stands from the left of the page. */
-  private get inset() { return this.W < 700 ? 16 : 40 }
+  private get inset() { return this.narrow ? 16 : 40 }
   private bounds(l: number): [number, number] {
     const L = this.layouts[l]
-    const edge = l === 0 ? (L.width > this.W ? ledgeEdge(this.W) : 0) : l >= PHOTO ? this.W / 2 : this.W * 0.06
+    const edge = l === 0 ? (L.width > this.W ? ledgeEdge(this.narrow) : 0) : l >= PHOTO ? this.W / 2 : this.W * 0.06
     if (L.width + edge * 2 <= this.W) return [(L.width - this.W) / 2, (L.width - this.W) / 2]
     if (l === PHOTO) {
       const a = this.order[0], b = this.order[this.order.length - 1]
@@ -603,7 +607,7 @@ export class Space {
   /** The open picture's place: on the wall, or as big as the screen. */
   private expose() {
     const alone = this.fill.x, base = this.layouts[PHOTO].rect, { photo, W, R: H } = this
-    const pad = W < 700 ? 0 : 22, mid = H / 2 - this.midY
+    const pad = this.narrow ? 0 : 22, mid = H / 2 - this.midY
     for (const j of this.order) {
       const o = j * 4, w = base[o + 2], h = base[o + 3]
       const f = alone > 0 ? 1 + (Math.max(1, Math.min((H - pad * 2) / h, (W - pad * 2) / w)) - 1) * alone : 1
@@ -615,7 +619,7 @@ export class Space {
   }
   /** How wide a picture is once it has the whole room. */
   widthAlone(i: number) {
-    const b = this.layouts[PHOTO].rect, w = b[i * 4 + 2], h = b[i * 4 + 3], pad = this.W < 700 ? 0 : 22
+    const b = this.layouts[PHOTO].rect, w = b[i * 4 + 2], h = b[i * 4 + 3], pad = this.narrow ? 0 : 22
     return w * Math.max(1, Math.min((this.R - pad * 2) / h, (this.W - pad * 2) / w))
   }
   /** Works out every tile's place for this instant. */
@@ -1584,7 +1588,7 @@ export class Space {
       gpu.tiles(a, gpu.count)
     }
     if (open >= 0) this.drawOpen(open, now, pts, vn)
-    if (home) this.glass.reflect(W, H, this.floorY, (W < 981 ? 0.24 : 0.42) * (1 - smooth(0, 0.4, z)) * (1 - smooth(0.1, 0.6, this.air.x)))
+    if (home) this.glass.reflect(W, H, this.floorY, this.narrow ? 220 : 62, (this.narrow ? 0.55 : W < 981 ? 0.24 : 0.42) * (1 - smooth(0, 0.4, z)) * (1 - smooth(0.1, 0.6, this.air.x)))
     if (this.glass.frame({ W, H, z, dt, now, dark: 0, busy: this.air.x, chrome: this.chrome.to, still: this.reduced, pointer: this.pointer })) this.fading = true
     this.reel?.draw(now)
 
