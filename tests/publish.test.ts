@@ -219,14 +219,15 @@ describe("where something sits never says when it was", () => {
     for (const x of c.moments) expect(new Set(c.items.slice(x.from, x.to).map((i) => /^\d{4}$/.test(i.d))).size).toBe(1)
     for (const list of [m, other]) for (const i of raw.items.slice(list.from, list.to)) expect(c.items.find((x) => x.id === i.id)!.d).toMatch(/^\d{4}$/)
   })
-  it('says no season or holiday in a birthday, and gives it no holiday for a book', () => {
+  it('says nothing about a birthday but whose it is, and puts it in no book but the one of birthdays', () => {
     const raw = library(), m = raw.moments[5], mine = raw.items.slice(m.from, m.to)
-    raw.places![0].items.push(mine[0].id); raw.places![0].front = mine[0].id; raw.places![0].label = 'Christmas at Fernhill'
+    raw.places![0].items.push(mine[0].id); raw.places![0].front = mine[0].id; mine[0].name = "Otis's birthday at the lake"; mine[0].notes = ['See you next year.']
     mine[0].cap = 'Cake on the porch. It was two days after Halloween. Everyone sang.'; mine[1].name = 'A Winter Party'; m.title = "Otis's Christmas Birthday"; mine[2].tags = ['cake', 'October']
     const c = trim(raw, edits(), none).cat, get = (id: string) => c.items.find((i) => i.id === id)!
     expect(c.places![0].items).not.toContain(mine[0].id); expect(c.places![0].front).toBeUndefined()
     expect(c.traditions!.find((l) => l.key === 'birthday')!.items).toContain(mine[0].id)
-    expect(get(mine[0].id).cap).toBe('Cake on the porch. Everyone sang.'); expect(get(mine[1].id).name).toBeUndefined(); expect(c.moments.find((x) => x.hero === m.hero)!.title).toBe('Birthday'); expect(get(mine[2].id).tags).toEqual(['cake'])
+    for (const x of mine) { const i = get(x.id); expect([i.cap, i.story, i.said, i.notes, i.tags]).toEqual([undefined, undefined, undefined, undefined, undefined]) }
+    expect([get(mine[0].id).name, get(mine[1].id).name]).toEqual(["Otis's birthday", undefined]); expect(c.moments.find((x) => x.hero === m.hero)!.title).toBe('Birthday')
     // Anywhere else those words are fine.
     const q = raw.moments[9], calm = raw.items.slice(q.from, q.to); for (const i of calm) i.cap = 'The week before Halloween.'; expect(trim(raw, edits(), none).cat.items.find((i) => i.id === calm[0].id)!.cap).toBe('The week before Halloween.')
   })
@@ -250,14 +251,17 @@ describe("where something sits never says when it was", () => {
     // With no birthday and no age about, numbers are only numbers.
     expect(heard(['Two boats.', 'Three more over there.', 'We go home in October.'])).toEqual(['Two boats.', 'Three more over there.', 'We go home in October.'])
   })
-  it('drops a birthday from a book only when the book could date it', () => {
-    const raw = library(), m = raw.moments[5], id = raw.items[m.from].id, other = raw.moments[8], books = () => trim(raw, edits(), none).cat.places!.filter((l) => l.items.includes(id)).length
-    raw.places = [{ key: 'pond', label: 'The Pond', items: [id, raw.items[other.from].id] }]
-    expect(books()).toBe(1)
-    for (const i of raw.items.slice(other.from, other.to)) { i.d = '1990-06-18'; i.cap = 'A lawn.' }
-    expect(books()).toBe(0)
-    raw.places = [{ key: 'winter', label: 'Winter at the Pond', items: [id] }]
-    expect(books()).toBe(0)
+  it("splits a long moment with a birthday in it, so nothing ties the party to what's around it", () => {
+    const raw = library(), m = raw.moments[8], list = raw.items.slice(m.from, m.to), film = raw.items.find((i) => i.k === 's')!
+    // One tape of a whole summer: a ball game, a vacation and a party, with some minutes between them.
+    list.forEach((i, n) => { delete (i as { flip?: 1 }).flip; Object.assign(i, { k: 's', v: film.v, a: 300 + n * 40, b: 330 + n * 40, pt: 305 + n * 40, d: '2003-06/2003-08', cap: ['A ball game.', 'A vacation.', 'Otis has a birthday.'][n] }) })
+    const go = (ids = list) => { const c = trim({ ...raw, items: raw.items.map((i) => ids[list.indexOf(i)] ?? i) }, edits(), none).cat; return c }
+    const c = go(), mine = c.moments.filter((x) => c.items.slice(x.from, x.to).some((i) => list.some((l) => l.id === i.id)))
+    expect(mine).toHaveLength(3)
+    for (const x of mine) { const [i] = c.items.slice(x.from, x.to); expect(x.to - x.from).toBe(1); expect(i.d).toBe('2003'); expect([i.v, i.at]).toEqual(['m1', 0]) }
+    // The other way round on the tape, it comes out in the same places.
+    const places = (c: Catalog) => list.map((l) => c.items.findIndex((i) => i.id === l.id))
+    expect(places(go([...list].reverse()))).toEqual(places(c))
   })
   it('gives a birthday one year, even when it could be either side of New Year', () => {
     const raw = moved(BIRTHDAY, '1990-12-30'), m = raw.moments.find((x) => x.title === BIRTHDAY)!
@@ -397,8 +401,8 @@ describe('taking turns', () => {
   /** A clock that only moves when someone waits, and things that happen at a time. */
   const start = (at: Record<number, () => void> = {}) => {
     rmSync(dir, { recursive: true, force: true }); mkdirSync(dir)
-    const s = { t: 1e6, why: '' }, plan = Object.entries(at).map(([k, f]) => [1e6 + Number(k) * 1000, f] as const)
-    return { s, turns: new Turns(dir, () => {}, true, { now: () => s.t, trouble: () => s.why, sleep: async (ms) => { s.t += ms; for (const [when, f] of plan) if (when > s.t - ms && when <= s.t) f() } }), secs: () => (s.t - 1e6) / 1000 }
+    const s = { t: 1e6, why: '', free: 1e12 }, plan = Object.entries(at).map(([k, f]) => [1e6 + Number(k) * 1000, f] as const)
+    return { s, turns: new Turns(dir, () => {}, true, { now: () => s.t, trouble: () => s.why, free: () => s.free, sleep: async (ms) => { s.t += ms; for (const [when, f] of plan) if (when > s.t - ms && when <= s.t) f() } }), secs: () => (s.t - 1e6) / 1000 }
   }
   it('keeps the turn for 20 minutes without resting because of its own file, then leaves it for a while', async () => {
     const { s, turns, secs } = start()
@@ -421,10 +425,15 @@ describe('taking turns', () => {
     const { s, turns, secs } = start({ 10: () => { expect(there('pause')).toBe(false); s.why = '' } })
     await turns.ready(); s.why = 'short on memory'; await turns.ready(); expect(secs()).toBe(360)
   })
+  it('stops and gives the turn back when the disk is nearly full', async () => {
+    const { s, turns } = start()
+    await turns.ready(); s.free = 29e9
+    await expect(turns.ready()).rejects.toThrow('Less than 30 GB'); expect(there('pause')).toBe(false)
+  })
   it('clears its own file after being stopped, and stays out of the way of the turn it runs in', async () => {
     start(); writeFileSync(pause, 'conversion'); new Turns(dir, () => {}, true); expect(there('pause')).toBe(false)
     writeFileSync(pause, 'milan'); process.env.FAMILY_TURN = 'milan'
-    try { await new Turns(dir, () => {}, false, { now: () => 0, trouble: () => '', sleep: () => { throw new Error('waited') } }).ready() } finally { delete process.env.FAMILY_TURN }
+    try { await new Turns(dir, () => {}, false, { now: () => 0, trouble: () => '', free: () => 6e9, sleep: () => { throw new Error('waited') } }).ready() } finally { delete process.env.FAMILY_TURN }
     expect([readFileSync(pause, 'utf8'), readdirSync(dir).includes('resting')]).toEqual(['milan', false]); void resting
   })
 })

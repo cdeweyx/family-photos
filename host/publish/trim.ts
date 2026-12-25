@@ -80,8 +80,8 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
   for (const e of edits) if (e.type === 'hide' && e.hidden && !byId.has(e.item)) throw new Error("A hidden picture isn't in the catalog any more. Look at it before publishing.")
 
   // ---- Words. Nobody's age, and nobody's date of birth.
-  const title = (s?: string, party = false) => { const t = plain(ageless(s ?? '')).replace(TAIL, '').replace(/\s+/g, ' ').trim(); if (tellsAge(t)) { tally('titles that told an age'); return undefined } if (reaches(t)) { tally('titles with an address or a number'); return undefined } if (party && SEASON.test(t)) { tally("birthday titles that told the time of year"); return /(?:[\p{L}]+['’]s )?birthday/iu.exec(t)?.[0].replace(/^./, (c) => c.toUpperCase()) } return t || undefined }
-  const prose = (s?: string, party = false) => (s && plain(s))?.replace(TAIL, '').split(/(?<=[.!?])(\s+)/).reduce<string[]>((out, bit, i, all) => { if (i % 2) return out; if (tellsAge(bit) || unfit(bit)) tally('sentences left out'); else if (party && SEASON.test(bit)) tally('birthday sentences that told the time of year'); else if (reaches(bit)) tally('sentences with an address or a number'); else out.push(bit, all[i + 1] ?? ''); return out }, []).join('').trim() || undefined
+  const title = (s?: string, cut = false) => { const t = plain(ageless(s ?? '')).replace(TAIL, '').replace(/\s+/g, ' ').trim(); if (tellsAge(t)) { tally('titles that told an age'); return undefined } if (reaches(t)) { tally('titles with an address or a number'); return undefined } if (cut && SEASON.test(t)) { tally('titles that told the time of year where a date was cut'); return undefined } return t || undefined }
+  const prose = (s?: string, cut = false) => (s && plain(s))?.replace(TAIL, '').split(/(?<=[.!?])(\s+)/).reduce<string[]>((out, bit, i, all) => { if (i % 2) return out; if (tellsAge(bit) || unfit(bit)) tally('sentences left out'); else if (cut && SEASON.test(bit)) tally('sentences that told the time of year where a date was cut'); else if (reaches(bit)) tally('sentences with an address or a number'); else out.push(bit, all[i + 1] ?? ''); return out }, []).join('').trim() || undefined
   const clean = (list: Line[], party: boolean) => {
     const bad = telling(list, party).map((b, i) => b || unfit(list[i][2]) || SCHOOL.test(list[i][2]))
     bad.forEach((b) => b && tally('spoken lines left out'))
@@ -91,38 +91,46 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
 
   // ---- Birthdays keep only their year, as they do on the page.
   const parties = new Set((cat.traditions ?? []).filter((l) => SUNG.test(l.label) || SUNG.test(l.key)).flatMap((l) => l.items)), day = (d: string) => (/^\d{4}-\d\d-\d\d(?:T|$)/.test(d) ? d.slice(0, 10) : '')
-  const isParty = (it: Item) => said(it).some((s) => TURNED.test(s)) || PARTY.test(it.name ?? '') || parties.has(it.id) || SUNG.test([it.cap, it.story, it.said, ...(it.tags ?? []), ...(it.notes ?? [])].join(' '))
-  const partyMoment = new Set(cat.moments.filter((m) => PARTY.test(m.title ?? '') || tellsAge(m.title ?? '') || TURNED.test(m.title ?? '') || cat.items.slice(m.from, m.to).some(isParty)).map((m) => m.id)), days = new Set<string>()
+  const atOne = (it: Item) => said(it).some((s) => TURNED.test(s)) || PARTY.test(it.name ?? '') || parties.has(it.id) || SUNG.test([it.cap, it.story, it.said, ...(it.tags ?? []), ...(it.notes ?? [])].join(' '))
+  const partyMoment = new Set(cat.moments.filter((m) => PARTY.test(m.title ?? '') || tellsAge(plain(m.title ?? '')) || TURNED.test(m.title ?? '') || cat.items.slice(m.from, m.to).some(atOne)).map((m) => m.id)), days = new Set<string>()
   // Nor does a picture taken on a birthday we know of, whatever it's of.
   const births = new Set(cat.people.flatMap((p) => [p.born, p.bornGuess]).filter((b): b is string => b?.length === 10).map((b) => b.slice(5)))
   for (const m of cat.moments) if (partyMoment.has(m.id)) for (const it of cat.items.slice(m.from, m.to)) if (day(it.d)) days.add(day(it.d))
   // One year, the one its album has. "2003/2004" would say it was around New Year. A date that was never more than a stretch of years stays as it is.
   const albums = filed(cat.moments), yearOnly = (d: string, m: Moment) => { if (YEAR.test(d)) return d; const [a, b = a] = d.split('/').map((x) => Number(x.slice(0, 4))); return String(Math.min(b, Math.max(a, albums.get(m.id)!))) }
 
-  // One picture without its day beside others with theirs says the day anyway, so a moment keeps every date or none. So does a moment of that year with a birthday's own title.
-  const told = (it: Item) => dates(it) || (it.k === 's' && telling(spoken(it.id)).includes(true)), on = (it: Item) => days.has(day(it.d)) || births.has(day(it.d).slice(5))
-  const party = new Set(cat.moments.filter((m) => partyMoment.has(m.id) || cat.items.slice(m.from, m.to).filter(showable).some(on)).map((m) => m.id)), names = new Set<string>()
-  const named = (m: Moment, it: Item, s?: string) => `${it.d.slice(0, 4)} ${ageless(s ?? '').toLowerCase().trim()}`, titles = (m: Moment) => cat.items.slice(m.from, m.to).filter(showable).flatMap((it) => [m.title, it.name].filter(Boolean).map((s) => named(m, it, s)))
-  for (const m of cat.moments) if (party.has(m.id)) for (const n of titles(m)) names.add(n)
-  const blind = new Set(cat.moments.filter((m) => party.has(m.id) || cat.items.slice(m.from, m.to).filter(showable).some(told) || titles(m).some((n) => names.has(n))).map((m) => m.id))
+  // One picture without its day beside others with theirs says the day anyway, so a moment keeps every date or none.
+  const told = (it: Item) => dates(it) || (it.k === 's' && telling(spoken(it.id)).includes(true)), on = (it: Item) => days.has(day(it.d)) || births.has(day(it.d).slice(5)), of = (m: Moment) => cat.items.slice(m.from, m.to).filter(showable)
+  const party = new Set(cat.moments.filter((m) => partyMoment.has(m.id) || of(m).some(on)).map((m) => m.id)), blind = new Set(cat.moments.filter((m) => party.has(m.id) || of(m).some(told)).map((m) => m.id))
+  // Any word can say when a birthday was: a hayride, a vacation, "see you next year". So one keeps no words at all, only whose it is.
+  const whose = (s?: string) => /(?:[\p{L}]+['’]s )?\b(?:birthday|bday)\b/iu.exec(plain(ageless(s ?? '')))?.[0].replace(/^./, (c) => c.toUpperCase())
 
   // A camcorder can burn the date into the picture itself. With the day left out everywhere else, that scene has to stay home.
   const why = new Map(raw.items.map((it) => [it.id, it.ev])), stamped = (it: Item) => !!why.get(it.id)?.some((e) => /burned into the picture/i.test(e))
 
   const parts: { list: Item[]; m: Omit<Moment, 'id' | 'from' | 'to'>; party: boolean }[] = [], lines = new Map<string, Line[]>(), cuts: Cut[] = []
   for (const m of cat.moments) {
-    const all = cat.items.slice(m.from, m.to).filter(showable), list = all.filter((it) => !blind.has(m.id) || !stamped(it)), mine: Item[] = [], isCut = blind.has(m.id), tapes = new Map<string, { v: string; from: number }>()
-    for (let i = list.length; i < all.length; i++) tally('films held back, since the date is burned into the picture')
-    if (!list.length) continue
+    const isCut = blind.has(m.id), split = party.has(m.id), whole = split && [m.title ?? ''].some((s) => PARTY.test(s) || tellsAge(plain(s)) || TURNED.test(s)), all = of(m), kept = all.filter((it) => !isCut || !stamped(it))
+    for (let i = kept.length; i < all.length; i++) tally('films held back, since the date is burned into the picture')
+    // A moment can be a whole summer of one tape. Then a birthday in it would sit among the pools and ball games it happened between, so only what's from one known day stays together.
+    // The scenes right before and after are most likely the same party, whether or not anyone in them says so.
+    const at = kept.flatMap((it, i) => (atOne(it) || on(it) ? [i] : []))
+    const units = new Map<string, Item[]>()
+    for (const it of kept) { const k = split ? day(it.d) || it.id : ''; units.set(k, [...(units.get(k) ?? []), it]) }
+    for (const list of units.values()) {
+    const isParty = split && (whole || list.some((it) => { const i = kept.indexOf(it); return at.some((n) => Math.abs(n - i) <= (it.k === 's' && kept[n].v === it.v ? 2 : 0)) }))
+    const mine: Item[] = [], tapes = new Map<string, { v: string; from: number }>()
     let touched = false
     for (const it of list) {
       const out = { ...pick(it, ITEM), ev: [], src: '' } as Item
-      out.name = title(it.name, isCut)
-      out.cap = prose(it.cap, isCut)
-      out.story = prose(it.story, isCut)
-      out.tags = it.tags?.map(plain).filter((t) => !tellsAge(t) && !reaches(t) && !(isCut && SEASON.test(t)))
-      out.notes = it.notes?.map((n) => prose(n, isCut)).filter((n): n is string => !!n)
-      if (it.d.length > 4 && blind.has(m.id)) { out.d = yearOnly(it.d, m); [out.t, out.t2] = spanOf(out.d); touched = true; tally('dates cut to the year, for birthdays and ages') }
+      if (isParty) { out.name = whose(it.name); tally('birthday pictures and films with no words but whose it is') } else {
+        out.name = title(it.name, isCut)
+        out.cap = prose(it.cap, isCut)
+        out.story = prose(it.story, isCut)
+        out.tags = it.tags?.map(plain).filter((t) => !tellsAge(t) && !reaches(t) && !(isCut && SEASON.test(t)))
+        out.notes = it.notes?.map((n) => prose(n, isCut)).filter((n): n is string => !!n)
+      }
+      if (it.d.length > 4 && isCut) { out.d = yearOnly(it.d, m); [out.t, out.t2] = spanOf(out.d); touched = true; tally('dates cut to the year, for birthdays and ages') }
       if (it.k === 's') {
         // The film is its own file, so its clock starts at nothing. Which tape it's from and how far along stays home: the scenes on either side would say when it was.
         // `v` and `at` are only for telling two scenes of one minute apart, so they count from the first scene of the moment.
@@ -130,7 +138,7 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
         tapes.set(it.v!, tape)
         Object.assign(out, { v: tape.v, a: 0, b: round(it.b! - at), at: Math.round(at - tape.from), ...(it.pt !== undefined && { pt: round(it.pt - at) }) })
         cuts.push({ item: it.id, tape: it.v!, from: at, to: it.b!, combed: !!it.comb })
-        const heard = clean(spoken(it.id), isCut).map(([a, b, s]): Line => [round(Math.max(0, a - at)), round(b - at), s])
+        const heard = (isParty ? [] : clean(spoken(it.id), isCut)).map(([a, b, s]): Line => [round(Math.max(0, a - at)), round(b - at), s])
         if (heard.length) { lines.set(it.id, heard); out.said = heard.map((l) => l[2]).join(' ') }
       }
       for (const k of ['tags', 'notes'] as const) if (!out[k]?.length) delete out[k]
@@ -138,9 +146,10 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
     }
     const hero = byId.get(m.hero)
     // A moment's title was written for its best picture. If that one's hidden, the words about it go too.
-    const words = hidden.has(m.hero) ? undefined : title(m.title, isCut)
+    const words = hidden.has(m.hero) || (split && !list.includes(hero!)) ? undefined : isParty ? whose(m.title) : title(m.title, isCut)
     if (hidden.has(m.hero) && m.title) tally('titles written for a hidden picture')
-    parts.push({ list: mine, party: party.has(m.id), m: { ...pick(m, ['t', 't2', 'conf']), ...(touched && { t: Math.min(...mine.map((i) => i.t)), t2: Math.max(...mine.map((i) => i.t2)) }), hero: hero && list.includes(hero) ? m.hero : '', ...(words && { title: words }) } as Omit<Moment, 'id' | 'from' | 'to'> })
+    parts.push({ list: mine, party: isParty, m: { ...pick(m, ['t', 't2', 'conf']), ...(touched && { t: Math.min(...mine.map((i) => i.t)), t2: Math.max(...mine.map((i) => i.t2)) }), hero: hero && list.includes(hero) ? m.hero : '', ...(words && { title: words }) } as Omit<Moment, 'id' | 'from' | 'to'> })
+    }
   }
 
   // ---- Order. The library keeps a year-only picture in the middle of its year. A cut one goes there too, and among those the order is a shuffle that always comes out the same,
@@ -150,7 +159,7 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
   for (const p of loose.reverse()) { const at = order.findIndex((o) => vague(o) ? mid(o) >= mid(p) : mid(o) > mid(p)); order.splice(at < 0 ? order.length : at, 0, p) }
   const items: Item[] = [], moments: Moment[] = [], atParty = new Set<string>()
   for (const p of order) { const from = items.length; items.push(...p.list); if (p.party) for (const i of p.list) atParty.add(i.id); moments.push({ ...p.m, id: `m${moments.length + 1}`, from, to: items.length } as Moment) }
-  const place = new Map(items.map((it, i) => [it.id, i])), listed = new Map(items.map((it) => [it.id, it]))
+  const place = new Map(items.map((it, i) => [it.id, i]))
 
   // ---- A scene that runs into a hidden one would show some of it.
   for (const c of cuts) for (const h of hidden) { const it = byId.get(h)!; if (it.k === 's' && it.v === c.tape && it.a! < c.to - 0.05 && it.b! > c.from + 0.05) throw new Error('A film runs into a hidden one. Nothing was published.') }
@@ -163,10 +172,10 @@ export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[]
     return { id: p.id, name: p.name, faces, hero: num.get(p.hero) ?? '', ...(p.front && shown.has(p.front) && { front: p.front }) } as Person
   }).filter((p) => p.faces.length)
   // A book whose name can't be said without an age has no name left to go by, so it stays home.
-  // A book of one trip or one holiday would say when a birthday was, so it isn't in any with a holiday's name, or with dated pictures from the same year.
+  // A book of one trip, one house or one holiday would say when a birthday was, so it's only in the book of birthdays.
   const lanes = (all?: NonNullable<Catalog['places']>) => all?.flatMap((l) => {
-    const label = title(l.label), own = SUNG.test(l.label) || SUNG.test(l.key), year = (i: string) => listed.get(i)!.d.slice(0, 4), dated = new Set(l.items.filter((i) => shown.has(i) && !YEAR.test(listed.get(i)!.d)).map(year)), holiday = SEASON.test(l.label) || SEASON.test(l.key)
-    const items = l.items.filter((i) => shown.has(i) && (own || !atParty.has(i) || (!holiday && !dated.has(year(i))))).sort((a, b) => place.get(a)! - place.get(b)!)
+    const label = title(l.label), own = SUNG.test(l.label) || SUNG.test(l.key)
+    const items = l.items.filter((i) => shown.has(i) && (own || !atParty.has(i))).sort((a, b) => place.get(a)! - place.get(b)!)
     return label && items.length && !tellsAge(l.key.replace(/[-_]/g, ' ')) ? [{ key: l.key, label, items, ...(l.front && items.includes(l.front) && { front: l.front }) }] : []
   })
   notes.push(`${items.length} shown, ${hidden.size} hidden, ${cat.items.length - items.length - (count['films held back, since the date is burned into the picture'] ?? 0) - [...hidden].filter((h) => !byId.get(h)!.dup && !byId.get(h)!.bad).length} copies and damaged ones left out`)
