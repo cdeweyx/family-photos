@@ -47,7 +47,7 @@ export class Turns {
       if (why) this.checkAt = this.mac.now() + AGAIN
       this.done(why || 'leaving the turn to someone else')
     }
-    for (; ; await this.mac.sleep(5_000)) {
+    for (; ; await this.mac.sleep(1_000)) {
       const who = this.owner(), now = this.mac.now()
       // The turn this very run was started in isn't a reason to wait.
       if (who && who !== process.env.FAMILY_TURN) { this.other = true; this.rest(`${who} has the turn`); continue }
