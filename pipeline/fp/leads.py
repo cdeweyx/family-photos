@@ -5,7 +5,8 @@ Choices live in the library (analysis/leads.json), never here:
   openers [{id, month?}], play {year: [item ids]}, weak [item ids],
   fronts {person id, place name or occasion key: item id},
   drops {place name or occasion key: [item ids]}, for pictures that aren't about it after all,
-  titles {moment or item id: what that picture shows, where the first title named something else in it}
+  titles {moment or item id: what that picture shows, where the first title named something else in it},
+  ends {scene id: second of its video}, for a film that runs a few frames into the next one
 """
 from fp.paths import ANALYSIS, read_json
 
@@ -36,6 +37,10 @@ def choose(cat, picks=None):
     for i, title in picks.get("titles", {}).items():
         if i in by:
             by[i]["name"], by[i]["ns"] = title, "looking"
+    for i, end in picks.get("ends", {}).items():
+        # Only ever shorter, and never so short that its still is outside it.
+        if i in by and by[i].get("a", end) < end < by[i].get("b", 0) and by[i].get("pt", 0) <= end:
+            by[i]["b"] = end
     # A moment is known by its first picture, so a choice only counts while its picture is still inside.
     for m in cat["moments"]:
         lead = picks.get("moments", {}).get(m["id"])
