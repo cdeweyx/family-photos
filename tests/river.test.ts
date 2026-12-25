@@ -75,6 +75,13 @@ describe('layouts', () => {
     expect(l.rect[3]).toBeGreaterThan(l.rect[7])
     expect(l.rect[5] + l.rect[7] / 2).toBeLessThanOrEqual(stage.fullH / 2 - 59)
   })
+  it('always cuts a book at the edge when there are more than fit', () => {
+    const many = made(Array.from({ length: 16 }, (_, i): [string, number] => [`${1966 + i}-05-01`, 3])), g = timeline(many)
+    for (const w of [360, 375, 390, 430, 744, 820, 834]) {
+      const l = everything(many.items, g, { ...stage, w, h: 900, pad: w < 700 ? 16 : 40 }), edge = w < 700 ? 10 : 32
+      if (l.width > w) expect(l.boxes!.some((b) => b.x + edge < w - 12 && b.x + b.w + edge > w)).toBe(true)
+    }
+  })
   it('keeps years in order from left to right', () => {
     const x = (i: number) => all.years.rect[i * 4]
     expect(x(0)).toBeLessThan(x(10))

@@ -43,6 +43,8 @@ export class Flock {
     this.seat = lit && Int32Array.from(lit, (v) => (v ? ++this.seats : 0))
     this.stir()
   }
+  /** Someone's looking for something, and this isn't it. */
+  quiet(i: number) { return !!this.seat && !this.seat[i] }
   /** Room the pictures leave for words: middle and half its size on the screen. They step around it, so nothing is ever written over a face. */
   hole: [number, number, number, number] | null = null
   private room: [number, number, number, number] = [0, 0, 0, 0]
@@ -190,7 +192,7 @@ export class Flock {
       // What the hand does: they open out around it, face you, and are carried a little by the air it moves.
       let q = Math.max(0.05, 1 - d / EYE), X = ex + (x - ex) / q, Y = ey + (y - ey) / q
       const P = this.push, near = h.on > 0.01 ? Math.exp(-(((X - h.x) ** 2 + (Y - h.y) ** 2) / (reach * reach))) * h.on : 0
-      this.open[i] += (near * loose - this.open[i]) * ease
+      this.open[i] += ((this.quiet(i) ? 0 : near * loose) - this.open[i]) * ease
       const bloom = this.open[i]
       if (calm && (near > 0.02 || Math.abs(P[k]) + Math.abs(P[k + 1]) + Math.abs(P[k + 2]) + Math.abs(P[k + 3]) > 0.05)) {
         const light = (0.5 + rnd(i, 20)) * near
