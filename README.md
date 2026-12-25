@@ -20,11 +20,11 @@ Only code lives here. The originals stay in their own folder and are never chang
 - **Scroll or drag** to move along. **Pinch, or hold Command and scroll,** to go closer.
 - **By year, person, place or occasion** puts the same pictures in different albums.
 - **Look for Anything** sends every picture up into the air. Type, or choose someone, somewhere or something, and only those come down.
-- **Play** runs through the years by itself, from the first one on.
+- **Play** opens an album and goes through it by itself, then the next one. The arrows at the sides are one picture back or on. The small albums along the bottom change the year.
 
 | Key | What it does |
 |---|---|
-| Arrows | Move along, closer and farther |
+| Arrows | Move along, closer and farther. In Play, left and right are one picture, up and down are one album |
 | Escape | Back out one step |
 | Space | Pause or play |
 | `P` | Play |

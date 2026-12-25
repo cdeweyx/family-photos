@@ -43,6 +43,8 @@ await p.keyboard.press('ArrowDown'); await wait(reduced ? 60 : 500); await p.key
 check('back, in the middle of a change, stays with the album it was leaving', await until((r) => r && r.k === 3 && r.want === 3 && r.open > 0.97))
 await p.keyboard.press('ArrowUp'); check('up arrow is the album before', await settled(2, 0))
 
+// The keys brought the controls, and a tap would only send them away again.
+if (phone) for (let n = 0; n < 60 && (await s(() => document.querySelector('.show').classList.contains('near'))); n++) await wait(100)
 await tap(W / 2, H * 0.4); await wait(350)
 if (phone) { check('a tap brings the controls', await s(() => document.querySelector('.show').classList.contains('near'))); await p.locator('.show .hold').tap(); await wait(300) }
 check('it pauses', (await now()).paused)

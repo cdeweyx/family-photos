@@ -249,7 +249,7 @@ export class Reel {
     if (k === this.want) { if (k === this.k && this.n) { this.p.response = 0.7; this.step(-this.n) } return }
     this.want = k
     this.entry = end ? this.albums[k].stops.length - 1 : 0
-    this.open.response = auto ? 1.45 : 0.7
+    this.open.response = auto ? 1.6 : 0.85
     this.at.response = auto ? 0.95 : 0.42 + 0.05 * Math.min(8, Math.abs(k - this.at.x))
     this.beat = auto ? 0.75 : 0.42
     this.slow = auto
@@ -347,7 +347,7 @@ export class Reel {
       if (open.x < SHUT) this.turnTo(this.want)
     } else {
       at.to = this.k
-      if (open.to < 1 && Math.abs(at.x - this.k) < 0.05 && (out.x > 0.86 || this.page >= 0) && (this.beat -= dt) <= 0) { open.to = 1; open.response = this.slow ? 1.9 : 1.35 }
+      if (open.to < 1 && Math.abs(at.x - this.k) < 0.05 && (out.x > 0.86 || this.page >= 0) && (this.beat -= dt) <= 0) { open.to = 1; open.response = this.slow ? 2 : 1.45 }
     }
     let moving: boolean
     if (s.reduced) moving = this.still(dt)
@@ -415,8 +415,8 @@ export class Reel {
   /** An album in the middle of the room: how big, and where. */
   private stage(k: number, d: number) {
     const { W, H } = this.s, b = this.box(k), tall = (b.y + b.h - b.lid) / b.w, w0 = Math.min(W * (W < 700 ? 0.56 : 0.34), (H * (H < 500 ? 0.62 : 0.5)) / tall), far = Math.min(1, Math.abs(d)), w = w0 * lerp(1, 0.72, far), h = w * tall
-    // The ones on either side come in with the lights going down, and step aside when this one opens.
-    const wide = lerp(2.1, 1, smooth(0.3, 1, this.out.x)) + 1.5 * smooth(SHUT, 0.6, this.open.x), gap = Math.max(w0 * 1.22, Math.min(W * 0.31, w0 * 1.5))
+    // The ones on either side draw back a little when this one opens.
+    const wide = 1 + 0.3 * smooth(SHUT, 0.5, this.open.x), gap = Math.max(w0 * 1.22, Math.min(W * 0.31, w0 * 1.5))
     return { x: W / 2 + d * gap * wide - w / 2, top: H * 0.47 - h / 2, w, h, lit: lerp(1, 0.36, far) }
   }
   private standing(k: number): Standing & { yaw: number; turn: number; cx: number; f: number } {
@@ -426,11 +426,13 @@ export class Reel {
       const b = s.books[this.albums[k].band], e = clamp(this.out.x, 0, 1.2)
       if (b) { x = lerp(b.x, x, e); top = lerp(b.top, top, e); w = lerp(b.w, w, e); h = lerp(b.h, h, e); rise = lerp(b.rise, 0, e) }
     }
-    const u = 0.93 * clamp((o - SHUT) / (0.62 - SHUT), 0, 1), turn = u > 0 ? smooth(0.03, 0.94, u) : 0, big = 1 + 0.3 * smooth(SHUT, 1, o)
-    // Open, it's twice as wide, so the fold comes to the middle.
+    const u = 0.93 * clamp((o - SHUT) / (0.52 - SHUT), 0, 1), turn = u > 0 ? smooth(0.03, 0.94, u) : 0, big = 1 + 0.3 * smooth(SHUT, 1, o)
+    // Open, it's twice as wide, so the fold comes to the middle. Then the page does, and its picture lifts straight off it.
     const cx0 = x + w / 2, cy = top + h / 2
-    w *= big; h *= big; x = cx0 - w / 2 - (w * turn) / 2; top = cy - h / 2
-    const f = w / box.w, gone = Math.max(mine ? smooth(0.68, 0.92, o) : 0, k === this.k ? 1 - this.bound.x : 0)
+    w *= big; h *= big; x = cx0 - w / 2 - (w * turn * (1 + smooth(0.56, 0.96, o))) / 2; top = cy - h / 2
+    const f = w / box.w, far = Math.abs(k - this.at.x)
+    // The others are only there while it's shut, and never as far out as the arrows.
+    const gone = mine ? Math.max(smooth(0.74, 0.94, o), 1 - this.bound.x) : Math.max(smooth(1.06, 1.4, far), smooth(SHUT, 0.4, this.open.x), 1 - smooth(0.6, 1, this.out.x))
     return { box: { ...box, thick: (box.thick ?? 14) * f }, inside: s.layouts[1].boxes![this.albums[k].band], on: 1, still: true, u, x, w, top, h, rise, gone, opening: mine && u > 0, lit, yaw: tilt(rise) * (1 - turn), turn, cx: x + w / 2 + w * turn, f }
   }
   /** The print in the window of a cover, wherever the cover is. Null once it's facing away. */
@@ -461,7 +463,7 @@ export class Reel {
       const { cur } = this.s, n = i * 4, e = smooth(0, 1, o)
       return { ...between({ x: cur[n], y: cur[n + 1], w: Math.max(8, cur[n + 2]), h: Math.max(8, cur[n + 3]), d: 0, ry: 0 }, full, e), e }
     }
-    const b = this.standing(this.k), e = smooth(0.5, 1, o), at = between(this.leaf(i, b), full, e)
+    const b = this.standing(this.k), e = smooth(0.56, 1, o), at = between(this.leaf(i, b), full, e)
     // It comes up toward you before it settles.
     at.d += Math.sin(Math.PI * e) * 90
     return { ...at, e }
@@ -497,11 +499,12 @@ export class Reel {
       const { e, ...r } = this.path(i, open.x), d = j - x, main = j === Math.round(x)
       if (!main && open.x < 0.6) continue
       const inside = this.page !== i
-      let cut = 0
+      let cut = 0, lies = 0
       if (inside && open.x < 0.9) {
         // It's under the cover until the cover has swung past it.
         const b = this.standing(this.k), q = b.turn * Math.PI, ca = Math.cos(b.yaw), sa = Math.sin(b.yaw)
         const seen = (x: number, d: number) => s.W / 2 + (b.cx + x * ca + d * sa - s.W / 2) / (1 - (d * ca - x * sa) / EYE)
+        lies = 0.5 * smooth(0.6, 0.95, b.turn)
         cut = clamp((seen(-b.w / 2 + Math.cos(q) * b.w, Math.sin(q) * b.w + (b.box.thick ?? 0) / 2) - (r.x - r.w / 2)) / r.w, 0, 1)
       }
       if (cut >= 1) continue
@@ -512,7 +515,7 @@ export class Reel {
       if (main) this.drawn = { ...r }
       // Behind another picture on its page, it goes in under it.
       const under = this.page === i && s.layouts[1].alpha[i] < 0.5 && s.z.to < 3 ? smooth(0, 0.3, e) : 1
-      this.print(i, r, this.page === i ? 0 : e, now, { light: 1 - 0.5 * Math.min(1, Math.abs(d)), alpha: under, cut, paper: this.page === i ? 1 - e : 0, big: true })
+      this.print(i, r, this.page === i ? 0 : e, now, { light: 1 - 0.5 * Math.min(1, Math.abs(d)), alpha: under, cut, paper: this.page === i ? 1 - e : 0, big: true, lies })
     }
     gpu.eye = eye
     if (this.curtain.x < 0.999) this.shade(1 - this.curtain.x)
@@ -536,7 +539,7 @@ export class Reel {
     if (a || b || more) s.wake()
   }
   /** One picture: the best copy that has come, over the ones before it. `e` is how far it is from its window to all of itself. */
-  private print(i: number, r: Place, e: number, now: number, o: { light: number; alpha: number; cut?: number; paper?: number; big?: boolean }) {
+  private print(i: number, r: Place, e: number, now: number, o: { light: number; alpha: number; cut?: number; paper?: number; big?: boolean; /** Its shadow on the page. */ lies?: number }) {
     const { s } = this, { gpu } = s, it = s.items[i], { mid, large } = gpu.tex, h = o.big ? this.shots.get(i) : undefined
     const crop = o.big ? undefined : s.cropOf(i)
     const first = gpu.count
@@ -560,6 +563,7 @@ export class Reel {
       d[n + 20] = tl + x0 * tw; d[n + 21] = tt + y0 * th; d[n + 22] = 1 - (tl + x1 * tw); d[n + 23] = 1 - (tt + y1 * th)
       d[n + 24] = r.d; d[n + 26] = r.ry
       d[n + 30] = o.big && this.page === i ? 0 : Math.max(0.9, 0.028 * Math.sqrt(r.w * r.h)) * (1 - smooth(0.1, 0.8, e))
+      if (o.lies) d[n + 31] = o.lies * (1 - smooth(0.2, 0.8, e))
       return n
     }
     const torn = it.comb ? TORN : [0, 0, 0, 0]
