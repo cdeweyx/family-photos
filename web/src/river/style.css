@@ -64,7 +64,7 @@ html.long { height: auto; overflow: visible; }
 .long body { position: relative; height: calc(100dvh + var(--sink)); overflow: visible; background: none; }
 .long #app { height: 100%; overflow: visible; background: none; }
 .long .stage { position: absolute; inset: 0 0 auto; height: calc(100dvh + var(--sink)); }
-.long.pinned .stage { position: fixed; }
+.long:is(.pinned, .typing) .stage, .long.typing .marbles { position: fixed; }
 .long input { touch-action: pan-x; }
 .long:has(.showing) { background: #07090d; }
 
@@ -281,6 +281,8 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 @media (min-width: 700px) and (max-width: 860px) and (min-height: 500px) { .top { padding: 14px 40px 0; } }
 /* These were fixed to the whole window, or to its foot. */
 .long :is(.marbles, .show) { position: absolute; inset: 0 0 auto; height: 100dvh; }
+/* It slides past the bottom edge on its way out, so it's kept under nine tenths of the width. */
+@media (max-width: 699px) { .long .dock { max-width: min(420px, 89vw); } }
 .long .strip { position: absolute; bottom: auto; top: calc(100dvh - 64px); }
 @media (prefers-reduced-transparency: reduce) { :root { --glass: #fff; } .show-out, .pic, .show-keys { background: var(--navy); backdrop-filter: none; } }
 @media (prefers-reduced-motion: reduce) {

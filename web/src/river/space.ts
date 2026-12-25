@@ -15,7 +15,7 @@ import { cuts, lamp, opensAt } from './stops.ts'
 import type { Lent, Reel } from './reel.ts'
 import { rnd } from './air.ts'
 import { type Held, letGo } from '../core/textures.ts'
-import { IPHONE } from '../core/under.ts'
+import { even } from '../core/under.ts'
 
 export const PHOTO = 4
 // One room, the same pale wall however close you are. It goes a shade deeper behind an open picture. Only Play turns the lights off (reel.ts).
@@ -340,6 +340,7 @@ export class Space {
     this.W = w
     this.R = h
     this.H = h + sink
+    this.shelf.even = even()
     this.top = w < 700 ? 112 : h < 500 ? 62 : 84
     this.bottom = w < 700 ? 92 : h < 500 ? 52 : 104
     this.gpu.resize(w, this.H, dpr)
@@ -1643,9 +1644,9 @@ export class Space {
   private get near() { return smooth(PHOTO - 0.9, PHOTO - 0.05, this.z.x) }
   /** The wall follows that in its own time, so a move that skips the way there never makes it jump. */
   private deep = 0
-  /** On an iPhone it never deepens: what's behind the clock and Safari's bar is one color, and this meets it. */
+  /** On an iPhone held upright it never deepens: what's behind the clock and Safari's bar is one color, and this meets it. */
   private shade(): [number, number, number] {
-    const n = IPHONE ? 0 : this.deep, f = (k: number) => lerp(WALL[k], DEEP[k], n)
+    const n = this.shelf.even ? 0 : this.deep, f = (k: number) => lerp(WALL[k], DEEP[k], n)
     return [f(0), f(1), f(2)]
   }
   /** The white paper a picture is printed on. */
@@ -1756,7 +1757,7 @@ export class Space {
         const it = this.items[i]
         const mine = this.full
         // As much of it as this screen can show, with some room to go closer. A whole one is up to 80 MB on the graphics card.
-        const most = Math.round(Math.max(this.W, this.H) * gpu.dpr * 1.25)
+        const most = Math.round(Math.max(this.W, this.R) * gpu.dpr * 1.25)
         mine.job = gpu.tex.dec.get({ url: mediaUrl(it, 'l'), w: most, h: most, mips: 1, rot: it.rot ?? 0, fit: 'none' }, (b) => {
           mine.job = 0
           mine.less = !!b && Math.max(b[0].width, b[0].height) === most

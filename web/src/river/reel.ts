@@ -61,7 +61,7 @@ class Shot {
     this.it = s.items[i]
     if (this.it.k === 's') this.film(front, lent)
     // As sharp as this screen can show, and a little over for the slow push in.
-    else this.job = s.gpu.tex.dec.get({ url: mediaUrl(this.it, 'l'), w: Math.ceil(s.W * s.gpu.dpr * 1.09), h: Math.ceil(s.H * s.gpu.dpr * 1.09), mips: 1, rot: this.it.rot ?? 0, fit: 'none' }, (b) => {
+    else this.job = s.gpu.tex.dec.get({ url: mediaUrl(this.it, 'l'), w: Math.ceil(s.W * s.gpu.dpr * 1.09), h: Math.ceil(s.R * s.gpu.dpr * 1.09), mips: 1, rot: this.it.rot ?? 0, fit: 'none' }, (b) => {
       this.job = 0
       if (b && !this.gone) this.stop = s.gpu.picture(b[0], (t) => { this.tex = t; this.stop = null; this.since = performance.now() / 1000; s.wake() })
       s.wake()
