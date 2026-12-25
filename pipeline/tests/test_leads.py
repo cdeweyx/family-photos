@@ -19,11 +19,11 @@ def test_a_front_that_is_gone_is_dropped():
 
 def test_a_picture_that_isnt_about_it_leaves_the_book_and_a_title_says_what_leads():
     cat = made()
-    cat["moments"] = [{"id": "m1", "from": 0, "to": 2, "hero": "a", "title": "Tiger and rhino"}, {"id": "m2", "from": 2, "to": 3, "hero": "c"}]
+    cat["moments"] = [{"id": "m1", "from": 0, "to": 2, "hero": "a", "title": "Robot and kite"}, {"id": "m2", "from": 2, "to": 3, "hero": "c"}]
     cat["places"][0]["items"] = ["a", "b"]
-    cat = choose(cat, {"drops": {"Lake": ["b"]}, "titles": {"m1": "Rhino", "b": "Tiger asleep"}})
-    assert cat["places"][0]["items"] == ["a"] and cat["moments"][0]["title"] == "Rhino" and not cat["moments"][1].get("title")
-    assert cat["items"][1]["name"] == "Tiger asleep" and cat["items"][1]["ns"] 
+    cat = choose(cat, {"drops": {"Lake": ["b"]}, "titles": {"m1": "Kite", "b": "Robot upside down"}})
+    assert cat["places"][0]["items"] == ["a"] and cat["moments"][0]["title"] == "Kite" and not cat["moments"][1].get("title")
+    assert cat["items"][1]["name"] == "Robot upside down" and cat["items"][1]["ns"] 
 
 
 def test_a_film_can_end_sooner_but_never_later_or_before_its_still():
