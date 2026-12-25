@@ -18,7 +18,7 @@ export interface Places { library: string; originals: string; /** Where this kee
 /** One file that goes up. `what` is its name before it's scrambled. */
 export interface Made { what: string; address: string; kind: Kind; size: number; bytes(): Promise<Buffer>; /** Not made yet, so the size is a guess. */ guess?: boolean }
 export type Kind = 'Small and medium pictures' | 'Large pictures' | 'Films' | 'Flipbooks' | 'Tiny-picture sheets' | 'Spoken words' | 'The page and its list'
-export interface Site { release: string; files: Made[]; notes: string[]; films: { secs: number; todo: number } }
+export interface Site { release: string; files: Made[]; notes: string[]; /** Ids that stay home, for checking they did. */ hidden: string[]; films: { secs: number; todo: number } }
 /** The long edge of the largest picture online. */
 const LARGE = 2560, CELL = 64, PAGE = 2048, PER = (PAGE / CELL) ** 2
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex')
@@ -136,7 +136,7 @@ export async function make(p: Places, o: { dry?: boolean; say?: (s: string) => v
   const release = sha([...page].map(([f, b]) => f + sha(b)).sort().join()).slice(0, 12)
   for (const [f, b] of page) files.push({ what: find(f === 'index.html' ? '' : f, new URLSearchParams(), release)?.name ?? named(f, ''), address: f === 'index.html' ? '' : f, kind: f.includes('micro-') ? 'Tiny-picture sheets' : 'The page and its list', size: b.length, bytes: async () => b })
   if (!o.dry) book.save(true)
-  return { release, files, notes: t.notes, films }
+  return { release, files, notes: t.notes, hidden: t.hidden, films }
 }
 
 /** Waits its turn before each film or large picture: while a file called "pause" sits in the folder, while the Mac is short on memory, or while it's busy. Other work makes that file, waits for the film in progress, and deletes it after.

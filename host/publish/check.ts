@@ -1,7 +1,7 @@
 // Looks at the live site from outside, first as a stranger and then as family. Runs after every publish.
 import type { Files } from './store.ts'
 
-export async function check(o: { address: string; password: string; sample: string[]; store?: Files }): Promise<string[]> {
+export async function check(o: { address: string; password: string; sample: string[]; /** Ids that are hidden, which must not be there for anyone. */ hidden: string[]; store?: Files }): Promise<string[]> {
   const wrong: string[] = [], kinds = o.sample.map((s) => s.replace(/[0-9a-f]{10}.*/, '…'))
   const ask = (path: string, init: RequestInit = {}) => fetch(`${o.address}/${path}`, { redirect: 'manual', ...init })
   const stranger = async (why: string, headers: Record<string, string> = {}) => {
@@ -23,6 +23,14 @@ export async function check(o: { address: string; password: string; sample: stri
     if (!/^private/.test(r.headers.get('cache-control') ?? '')) wrong.push(`${kinds[i]} isn't marked private`)
     await r.body?.cancel()
   }
+  // What's hidden isn't there, even for family: not a file of it, and not a word in the lists the page, Play and search work from.
+  const z = /z=(\w+)/.exec(o.sample.join(' '))?.[1]
+  for (const id of o.hidden) for (const path of [`original/${id}`, ...['s', 'm', 'flip', 'r/s', 'r/m', 'r/l'].map((k) => `lib/media/${k}/${id}.jpg`), `lib/said/${id}.json`]) for (const end of [`?z=${z}`, '']) {
+    const inside = await ask(path + end, { headers: { cookie } }), outside = await ask(path + end)
+    if (inside.status !== 404 || outside.status !== 401) wrong.push(`A hidden picture's address answered ${inside.status} signed in and ${outside.status} signed out`)
+    await Promise.all([inside.body?.cancel(), outside.body?.cancel()])
+  }
+  for (const path of o.sample.filter((s) => /json|edits/.test(s))) { const said = await (await ask(path, { headers: { cookie } })).text(); if (o.hidden.some((id) => said.includes(id))) wrong.push('A hidden picture is still in a list') }
   // Now that a signed-in visit has been past every cache on the way, a stranger tries again.
   await stranger('Right after a signed-in visit')
   await form({ out: '1' }, { cookie })

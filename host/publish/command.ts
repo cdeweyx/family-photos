@@ -94,7 +94,7 @@ const jobs: Record<string, () => Promise<void>> = {
     const keep = new Set([pointer, ...files.map((f) => f.name)]), gone = await sweep(to, keep, fake ? new Set(before) : undefined)
     writeFileSync(sentBefore, JSON.stringify([...keep]))
     // One address of each kind, for ./publish check.
-    writeFileSync(join(p.out, 'last.json'), JSON.stringify({ sample: [...new Map(s.files.map((f) => [f.kind + f.address.replace(/[0-9a-f]{10}.*/, ''), f.address])).values()] }))
+    writeFileSync(join(p.out, 'last.json'), JSON.stringify({ sample: [...new Map(s.files.map((f) => [f.kind + f.address.replace(/[0-9a-f]{10}.*/, ''), f.address])).values()], hidden: s.hidden }))
     console.log(`Took away ${gone.toLocaleString()} old files. The new ones are showing.`)
     if (!process.env.FAMILY_STORAGE) await jobs.check()
   },
@@ -141,7 +141,7 @@ const jobs: Record<string, () => Promise<void>> = {
   async check() {
     const p = await places(), last = join(p.out, 'last.json')
     if (!existsSync(last)) stop('Nothing has been published yet.')
-    const wrong = await check({ address: ADDRESS, password: password(), sample: JSON.parse(readFileSync(last, 'utf8')).sample, store: await store() })
+    const wrong = await check({ address: ADDRESS, password: password(), sample: JSON.parse(readFileSync(last, 'utf8')).sample, hidden: JSON.parse(readFileSync(last, 'utf8')).hidden, store: await store() })
     const open = wrangler(['r2', 'bucket', 'dev-url', 'get', BUCKET], undefined, true)
     if (/enabled/i.test(open) && !/disabled|not enabled/i.test(open)) wrong.push('The storage has a public address. Turn it off now.')
     if (wrong.length) stop(`Something's wrong. Take it down with ./publish down.\n${wrong.map((w) => `- ${w}`).join('\n')}`)
