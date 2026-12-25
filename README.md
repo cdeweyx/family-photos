@@ -1,6 +1,6 @@
 # Family Photos
 
-A private way to wander through decades of family photos and home videos. It runs only on this Mac.
+A private way to wander through decades of family photos and home videos. It runs on this Mac, and a copy for the family can go online behind a password.
 
 ```sh
 ./start          # start it and open it: http://127.0.0.1:1969
@@ -52,6 +52,20 @@ done
 ```
 
 What was chosen or written by hand (names, dates, titles, covers) isn't remade. `docs/library.md` marks which files those are.
+
+## Putting it online
+
+`./publish` makes a copy for the family at photos.conordewey.com, behind one password. It only reads the library. `docs/hosting.md` says what goes up, what stays home and how it's locked.
+
+```sh
+./publish --dry-run     # what would go up, and how big. Sends nothing
+./publish               # send what changed (the first time: --real)
+./publish down          # take it offline in seconds. down --erase also deletes the online copies
+./publish up            # put it back
+./publish password      # change the password, and sign everyone out
+```
+
+To try it on this Mac with a made-up family: `node host/local.ts`, then `node scripts/hosted.mjs http://127.0.0.1:8787 "paper boats"`.
 
 ## Working on it
 

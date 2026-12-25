@@ -1,6 +1,6 @@
 #!/bin/sh
 # Refuse family media and catalog data, even when force-added.
-bad=$(git diff --cached --name-only --diff-filter=ACMR | grep -iE '(^|/)(library|media)/|\.(jpe?g|png|webp|avif|heic|gif|tiff?|mp4|mov|m4a|wav|mp3|xlsx|sqlite[^/]*|db|vtt|srt)$|\.catalog\.json$' || true)
+bad=$(git diff --cached --name-only --diff-filter=ACMR | grep -iE '(^|/)(library|media|site|built)/|\.(jpe?g|png|webp|avif|heic|gif|tiff?|mp4|mov|m4a|wav|mp3|xlsx|sqlite[^/]*|db|vtt|srt)$|\.catalog\.json$' || true)
 [ -z "$bad" ] && exit 0
 echo "Family media or catalog data can't be committed:" >&2
 echo "$bad" >&2

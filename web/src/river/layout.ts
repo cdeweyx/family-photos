@@ -135,7 +135,7 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
     const each = Math.min(small ? 22 : 34, Math.max(small ? 9 : 11, Math.sqrt((sw * tall) / Math.max(1, m)) * 0.84))
     const about = b.groups[0].about, first = (i: number) => (about?.has(i) ? 20 : 0) + worth(items[i])
     // Never two from the same minute, on film or by the camera's own clock, or two of the same thing by name. The one on the cover counts.
-    const again = (i: number, l: number[]) => { const p = items[i]; return [front, ...l].some((j) => { const o = items[j]; return (!!p.name && p.name === o.name) || (p.k === 's' ? o.v === p.v && Math.abs(o.a! - p.a!) < 90 : p.d.includes('T') && o.d.includes('T') && Math.abs(o.t - p.t) * 1440 < 1.5) }) }
+    const again = (i: number, l: number[]) => { const p = items[i]; return [front, ...l].some((j) => { const o = items[j]; return (!!p.name && p.name === o.name) || (p.k === 's' ? o.v === p.v && Math.abs((o.at ?? o.a!) - (p.at ?? p.a!)) < 90 : p.d.includes('T') && o.d.includes('T') && Math.abs(o.t - p.t) * 1440 < 1.5) }) }
     // One from each moment, and only then a second from any of them.
     const count = Math.min(7, Math.round(1.4 + tall / (sw * 0.95))), moment = new Map(b.groups.flatMap((g, n) => g.items.map((i) => [i, n]))), ranked = rest.filter((i) => items[i].star !== -1).sort((p, q) => first(q) - first(p))
     const lead = new Set([false, true].reduce<number[]>((all, twice) => ranked.reduce((l, i) => (l.length < count && !l.includes(i) && !again(i, l) && (twice || !l.some((j) => moment.get(j) === moment.get(i))) ? [...l, i] : l), all), []))

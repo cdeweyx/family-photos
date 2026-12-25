@@ -33,6 +33,8 @@ export interface Item {
   a?: number
   /** Online each scene is a file of its own, so `a` is 0 there and this is when it started on the tape. */
   at?: number
+  /** Online only: which version of its files this is. */
+  z?: string
   b?: number
   flip?: 1
   /** Which frame of the flipbook is the still, when it's one of them. */

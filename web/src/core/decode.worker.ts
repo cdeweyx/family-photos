@@ -14,7 +14,7 @@ self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
   const { n, url, w, h, mips, rot, fit } = e.data
   try {
     const res = await fetch(url)
-    if (!res.ok) throw new Error(String(res.status))
+    if (!res.ok) { dead.delete(n); return self.postMessage({ n, status: res.status }) }
     const blob = await res.blob()
     if (dead.delete(n)) return self.postMessage({ n, dead: true })
     let src: ImageBitmap = await createImageBitmap(blob, { colorSpaceConversion: 'default' })

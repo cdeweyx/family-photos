@@ -15,8 +15,9 @@ import { Dock, choosing, seek, up, useGlass } from './dock.tsx'
 import { Show } from './show.tsx'
 import { end, leave, pause, play, show, step, turn } from './play.ts'
 import { listenIn } from './said.ts'
+import { asked as stillIn } from '../core/shut.ts'
 import { address, follow, listenBack } from './back.ts'
-import { by, cat as shown, center, chrome, full, level, live, muted, narrowed, open, playing, ready, tell, toast } from './store.ts'
+import { by, cat as shown, center, chrome, full, HOSTED, level, live, muted, narrowed, open, playing, ready, tell, toast } from './store.ts'
 import * as Icon from './icons.tsx'
 
 const failed = signal(false)
@@ -88,7 +89,7 @@ export function App() {
       if (!el) return
       muted.value = space.muted
       el.onplay = () => (playing.value = true)
-      el.onerror = () => { if (live.space?.video !== el) return; playing.value = false; tell("This film won't play. Its file may have moved, or be waiting in iCloud.") }
+      el.onerror = () => { if (live.space?.video !== el) return; playing.value = false; void stillIn(); tell(HOSTED.value ? "This film won't play right now. Try it again in a minute." : "This film won't play. Its file may have moved, or be waiting in iCloud.") }
       el.onpause = () => (playing.value = false)
     }
     space.onPlaying = (on) => (playing.value = on)
@@ -148,6 +149,7 @@ export function App() {
       <div class="top" inert={!!show.value}>
         <Name onClick={() => goHome(cat)} />
         <WayBack />
+        {HOSTED.value && level.value < 0.5 && !up.value && <form class="sign-out" method="post" action="/"><input type="hidden" name="out" value="1" /><button>Sign Out</button></form>}
       </div>
       <Dock cat={cat} />
       {full.value && o >= 0 && <Shut />}

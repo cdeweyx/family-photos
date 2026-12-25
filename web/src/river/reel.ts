@@ -2,6 +2,7 @@
 // Everything here is a few springs. Whatever you press only gives them somewhere else to go, so any move can be turned around at any point.
 import { Spring, clamp, lerp, smooth } from '../core/spring.ts'
 import { mediaUrl, videoUrl } from '../core/catalog.ts'
+import { asked } from '../core/shut.ts'
 import { ROOM, rgb } from '../core/look.ts'
 import type { Item } from '../core/types.ts'
 import { EYE } from './air.ts'
@@ -77,7 +78,7 @@ class Shot {
       el.addEventListener('loadedmetadata', () => { if (Math.abs(el.currentTime - this.from) > 0.5) el.currentTime = this.from })
       // Its first frame is ready to be seen before it moves.
       for (const e of ['loadeddata', 'seeked']) el.addEventListener(e, () => { this.fresh = true; s.wake() })
-      el.addEventListener('error', () => { this.broken = true })
+      el.addEventListener('error', () => { this.broken = true; if (!this.gone) void asked() })
     }
     this.long = Math.min(it.b! - this.from, 14)
     void linesFor(it).then((l) => { this.long = endOf(it, this.from, l) - this.from })
