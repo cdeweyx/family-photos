@@ -26,7 +26,7 @@ A Cloudflare Worker answers every request. It checks the sign-in first, and only
 
 `trim.ts` starts from nothing and copies in only listed fields, for only what the page shows. Hidden pictures, copies and damaged ones never go up, and the sheets of tiny pictures are drawn again without them.
 
-- **Stays home:** folder and file names, reasons for dates, birth dates, guesses about people, anyone without a name, the place written on a moment (only the names of the Places books go), the edits, whole tapes, and anything a camera wrote into a picture.
+- **Stays home:** folder and file names, reasons for dates, birth dates, guesses about people, anyone without a name, the names of people outside the family in titles and captions (listed in `names-left-out.json`, beside the file key), the place written on a moment (only the names of the Places books go), the edits, whole tapes, and anything a camera wrote into a picture.
 - **Birthdays keep only their year.** Titles lose the number, and sentences or spoken lines that tell an age are left out. A picture or film whose words told an age keeps only its year too.
 - **Addresses and numbers stay home.** A title, sentence or spoken line with a street address, phone number, email address, or anything like a card, account or social security number is left out.
 - **Sizes are the ones online.** The list says how big the file here is, not the original, so zooming stops where the picture runs out.
