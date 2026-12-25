@@ -30,6 +30,7 @@ A Cloudflare Worker answers every request. It checks the sign-in first, and only
 - **Birthdays keep only their year.** Titles lose the number, and sentences or spoken lines that tell an age are left out. A picture or film whose words told an age keeps only its year too.
 - **Addresses and numbers stay home.** A title, sentence or spoken line with a street address, phone number, email address, or anything like a card, account or social security number is left out.
 - **Sizes are the ones online.** The list says how big the file here is, not the original, so zooming stops where the picture runs out.
+- **Save Photo** hands over the largest picture that's already up, which the page can load anyway. It has no address of its own, and it asks whether the sign-in still counts before every save.
 - **Films** are cut to one file a scene, so the parts of a tape that aren't shown aren't there to find.
 - **Search** goes up when `library/search/` has its four files, and the page goes by words when it doesn't. Anything not shown is dropped from them here, and a film's seconds have to fall inside its own scene. It stops if they're older than the library: a shown picture they don't have, or one the library no longer has.
 - **It stops** if an edit can't be read, a shown film runs into a hidden one, or a last look (`audit`) finds something that shouldn't be there.
