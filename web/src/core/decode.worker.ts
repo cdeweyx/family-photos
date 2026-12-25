@@ -29,7 +29,13 @@ self.onmessage = async (e: MessageEvent<Job | { cancel: number }>) => {
       src = c.transferToImageBitmap()
     }
     // Plain pixels, not bitmaps: they can go to the graphics card a strip at a time, and Safari takes them far faster.
-    if (fit === 'none') { const one = plain(src); return self.postMessage({ n, levels: [one] }, { transfer: [one.data.buffer] }) }
+    if (fit === 'none') {
+      // Whole, and no larger than it's asked for.
+      const k = w ? Math.min(1, w / src.width, h / src.height) : 1
+      if (k < 0.98) { const b = await createImageBitmap(src, { resizeWidth: Math.round(src.width * k), resizeHeight: Math.round(src.height * k), resizeQuality: 'high' }); src.close(); src = b }
+      const one = plain(src)
+      return self.postMessage({ n, levels: [one] }, { transfer: [one.data.buffer] })
+    }
     const levels: ImageBitmap[] = []
     let from = src
     for (let i = 0; i < mips; i++) {
