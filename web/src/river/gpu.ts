@@ -1,6 +1,7 @@
 // Draws every tile in one go. Each tile picks the sharpest picture that has arrived, and fades it in over the last.
 import type { Catalog } from '../core/types.ts'
 import { Textures } from '../core/textures.ts'
+import type { Pixels } from '../core/decode.worker.ts'
 import { EYE } from './air.ts'
 
 const FLOATS = 32
@@ -379,18 +380,35 @@ export class Gpu {
     gl.bindTexture(gl.TEXTURE_2D, now.tex)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1)
   }
-  /** A texture for one big picture, with mips so it stays clean while it shrinks. */
-  picture(src: ImageBitmap): Solo {
-    const { gl } = this
+  /** One big picture, with mips so it stays clean while it shrinks. It goes over a strip at a time, and `done` has it once it's whole. */
+  picture(src: Pixels, done: (s: Solo) => void) {
+    const { gl } = this, { width: w, height: h } = src
     const tex = gl.createTexture()!
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, tex)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src)
-    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.RGBA8, w, h)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    return { tex, w: src.width, h: src.height }
+    this.filling.push({ src, row: 0, solo: { tex, w, h }, done })
+  }
+  private filling: { src: Pixels; row: number; solo: Solo; done: (s: Solo) => void }[] = []
+  /** The next strips of whichever big pictures are on their way. True while there's more to come. */
+  fill() {
+    const { gl } = this, f = this.filling[0]
+    if (!f) return false
+    const { data, width, height } = f.src, n = this.tex.can.rows(width, height - f.row)
+    if (n > 0) {
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D, f.solo.tex)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, f.row, width, n, gl.RGBA, gl.UNSIGNED_BYTE, data, f.row * width * 4)
+      if ((f.row += n) >= height) {
+        gl.generateMipmap(gl.TEXTURE_2D)
+        this.filling.shift()
+        f.done(f.solo)
+      }
+    }
+    return true
   }
   video(old: Solo | null, el: HTMLVideoElement): Solo {
     const { gl } = this

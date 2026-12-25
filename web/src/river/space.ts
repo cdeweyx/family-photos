@@ -1338,9 +1338,11 @@ export class Space {
       }
     }
     if (this.glass.marbles.length) mid.unshift(...this.glass.marbles.map((m) => m.item))
+    tex.can.fresh()
     let loading = tex.mid.want(mid, now)
     loading = tex.large.want(large, now) || loading
     loading = tex.flip.want(flip, now) || loading
+    loading = gpu.fill() || loading
 
     const open = z > PHOTO - 0.5 && this.order.length ? this.centerItem() : -1
     const nowOpen = z > PHOTO - 0.03 && this.z.to >= PHOTO ? open : -1
@@ -1543,11 +1545,11 @@ export class Space {
         const mine = this.full
         mine.job = gpu.tex.dec.get({ url: mediaUrl(it, 'l'), w: 0, h: 0, mips: 1, rot: it.rot ?? 0, fit: 'none' }, (b) => {
           mine.job = 0
-          if (b && this.full === mine) {
-            mine.now = gpu.picture(b[0])
+          if (b && this.full === mine) gpu.picture(b[0], (s) => {
+            if (this.full !== mine) return gpu.drop(s)
+            mine.now = s
             mine.since = performance.now() / 1000
-          }
-          b?.forEach((x) => x.close())
+          })
           // Until the full one comes, the smaller one stays up.
           if (!b && this.full === mine) setTimeout(() => { if (this.full === mine) { this.full = { ...mine, i: -1 }; this.wake() } }, 4000)
           this.wake()
@@ -1628,8 +1630,14 @@ export class Space {
     full.asked = true
     gpu.tex.dec.get({ url: mediaUrl(it, 'm', false), w: 0, h: 0, mips: 1, rot: it.rot ?? 0, fit: 'none' }, (b) => {
       // It fades in from wherever the hand already is.
-      if (b && this.full === full) { full.before = gpu.picture(b[0]); const to = this.bare.to; this.bare.set(0); this.bare.to = to } else full.asked = false
-      b?.forEach((x) => x.close())
+      if (b && this.full === full) gpu.picture(b[0], (s) => {
+        if (this.full !== full) return gpu.drop(s)
+        full.before = s
+        const to = this.bare.to
+        this.bare.set(0)
+        this.bare.to = to
+      })
+      else full.asked = false
       this.wake()
     })
   }

@@ -2,10 +2,18 @@ import type { Job, Pixels } from './decode.worker.ts'
 import type { Catalog, Item } from './types.ts'
 import { flipUrl, mediaUrl } from './catalog.ts'
 
-type Done = (levels: ImageBitmap[] | null) => void
-/** Safari takes several milliseconds to hand a bitmap to the graphics card, and almost none for plain pixels. */
-const RAW = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium/.test(navigator.userAgent)
-const shut = (l: (ImageBitmap | Pixels)[]) => l.forEach((b) => 'close' in b && b.close())
+type Done = (levels: Pixels[] | null) => void
+/** How much may go to the graphics card in one frame, shared by every size of picture. More than this at once and the frame is late. */
+export class Allowance {
+  left = 0
+  fresh() { this.left = 4e6 }
+  /** How many rows of `width` pixels still fit, up to `want`. */
+  rows(width: number, want: number) {
+    const n = Math.min(want, Math.floor(this.left / (width * 4)))
+    this.left -= n * width * 4
+    return n
+  }
+}
 
 /** A few workers share the decoding. */
 export class Decoder {
@@ -34,16 +42,15 @@ export class Decoder {
     const j = this.waiting.get(n)
     if (j) this.workers[j.w].postMessage({ cancel: n })
   }
-  private finish(m: { n: number; levels?: ImageBitmap[] }, i: number) {
+  private finish(m: { n: number; levels?: Pixels[] }, i: number) {
     this.load[i]--
     const j = this.waiting.get(m.n)
     this.waiting.delete(m.n)
-    if (j) j.done(m.levels ?? null)
-    else if (m.levels) shut(m.levels)
+    j?.done(m.levels ?? null)
   }
 }
 
-interface PoolSpec { cell: [number, number]; grid: [number, number]; layers: number; mips: number; inflight: number; perFrame: number; url: (it: Item) => string | null; rot: boolean }
+interface PoolSpec { cell: [number, number]; grid: [number, number]; layers: number; mips: number; inflight: number; url: (it: Item) => string | null; rot: boolean }
 
 /** A texture array cut into equal cells, holding whichever pictures were wanted most recently. */
 export class Pool {
@@ -59,14 +66,16 @@ export class Pool {
   private failed = new Map<number, { n: number; at: number }>()
   /** When the next of those still wanted is due, in milliseconds, or 0. */
   get due() { let at = 0; for (const f of this.failed.values()) at = at ? Math.min(at, f.at) : f.at; return at }
-  private ready: { item: number; levels: (ImageBitmap | Pixels)[] }[] = []
+  private ready: { item: number; levels: Pixels[]; slot: number; level: number; row: number }[] = []
   private frame = 0
   private free: number[]
   private gl: WebGL2RenderingContext
   private dec: Decoder
   private items: Item[]
+  private can: Allowance
   readonly spec: PoolSpec
-  constructor(gl: WebGL2RenderingContext, dec: Decoder, items: Item[], spec: PoolSpec) {
+  constructor(gl: WebGL2RenderingContext, dec: Decoder, can: Allowance, items: Item[], spec: PoolSpec) {
+    this.can = can
     this.gl = gl
     this.dec = dec
     this.items = items
@@ -112,14 +121,13 @@ export class Pool {
       if (!url) continue
       started++
       const id = this.items[it].id
-      const job = this.dec.get({ url, w: this.spec.cell[0], h: this.spec.cell[1], mips: this.spec.mips, rot: this.spec.rot ? this.items[it].rot ?? 0 : 0, fit: 'stretch', raw: RAW }, (levels) => {
+      const job = this.dec.get({ url, w: this.spec.cell[0], h: this.spec.cell[1], mips: this.spec.mips, rot: this.spec.rot ? this.items[it].rot ?? 0 : 0, fit: 'stretch' }, (levels) => {
         // One that was called off on the way isn't one that didn't come.
         const wanted = this.pending.get(it) === job
         if (wanted) this.pending.delete(it)
         if (levels) this.failed.delete(it)
-        if (levels && this.items[it]?.id === id) this.ready.push({ item: it, levels })
-        else if (levels) shut(levels)
-        else if (wanted) { const n = (this.failed.get(it)?.n ?? 0) + 1; this.failed.set(it, { n, at: performance.now() + Math.min(60000, 1000 * 2 ** n) }) }
+        if (levels && this.items[it]?.id === id) this.ready.push({ item: it, levels, slot: -1, level: 0, row: 0 })
+        else if (!levels && wanted) { const n = (this.failed.get(it)?.n ?? 0) + 1; this.failed.set(it, { n, at: performance.now() + Math.min(60000, 1000 * 2 ** n) }) }
       })
       this.pending.set(it, job)
     }
@@ -138,7 +146,7 @@ export class Pool {
     for (const job of this.pending.values()) this.dec.cancel(job)
     this.pending.clear()
     this.failed.clear()
-    this.ready.forEach((r) => shut(r.levels))
+    for (const r of this.ready) if (r.slot >= 0) { this.used[r.slot] = 0; this.free.push(r.slot) }
     this.ready = []
   }
   forget(item: number) {
@@ -149,26 +157,29 @@ export class Pool {
     this.free.push(s)
   }
   private upload(now: number) {
-    const { gl, spec } = this
-    if (!this.ready.length) return
-    const t0 = performance.now()
+    const { gl, spec, ready } = this
+    if (!ready.length || this.can.left <= 0) return
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex)
-    for (let n = 0; this.ready.length && n < spec.perFrame && performance.now() - t0 < 3; n++) {
-      const { item, levels } = this.ready.shift()!
-      if (this.slotOf[item] < 0) {
-        const slot = this.take()
-        if (slot >= 0) {
-          const [gx, gy] = spec.grid
-          const layer = Math.floor(slot / (gx * gy))
-          const cx = slot % gx, cy = Math.floor(slot / gx) % gy
-          levels.forEach((b, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, i, (cx * spec.cell[0]) >> i, (cy * spec.cell[1]) >> i, layer, b.width, b.height, 1, gl.RGBA, gl.UNSIGNED_BYTE, ('data' in b ? b.data : b) as ImageBitmap))
-          this.slotOf[item] = slot
-          this.itemIn[slot] = item
-          this.used[slot] = this.frame
-          this.since[item] = now
-        }
+    const [gx, gy] = spec.grid
+    while (ready.length) {
+      const r = ready[0]
+      if (r.slot < 0) {
+        if (this.slotOf[r.item] >= 0 || (r.slot = this.take()) < 0) { ready.shift(); continue }
+        // Nobody else gets this place while it's being filled.
+        this.used[r.slot] = Infinity
       }
-      shut(levels)
+      const layer = Math.floor(r.slot / (gx * gy)), cx = r.slot % gx, cy = Math.floor(r.slot / gx) % gy
+      while (r.level < r.levels.length) {
+        const i = r.level, { data, width, height } = r.levels[i], n = this.can.rows(width, height - r.row)
+        if (n <= 0) return
+        gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, i, (cx * spec.cell[0]) >> i, ((cy * spec.cell[1]) >> i) + r.row, layer, width, n, 1, gl.RGBA, gl.UNSIGNED_BYTE, data, r.row * width * 4)
+        if ((r.row += n) >= height) { r.level++; r.row = 0 }
+      }
+      ready.shift()
+      this.slotOf[r.item] = r.slot
+      this.itemIn[r.slot] = r.item
+      this.used[r.slot] = this.frame
+      this.since[r.item] = now
     }
   }
   private take(): number {
@@ -193,6 +204,7 @@ export class Textures {
   large: Pool
   flip: Pool
   readonly dec = new Decoder()
+  readonly can = new Allowance()
   microReady: Promise<void>
   constructor(gl: WebGL2RenderingContext, cat: Catalog, small = false) {
     const { page, pages, stamp, cell } = cat.micro
@@ -214,9 +226,9 @@ export class Textures {
     // The page opens even when one of these won't come. It keeps asking, and the sharper pictures arrive on their own.
     const again = (i: number, wait: number) => void setTimeout(() => load(i).then(smooth, () => again(i, Math.min(60000, wait * 2))), wait)
     this.microReady = Promise.all(Array.from({ length: pages }, (_, i) => load(i).catch(() => again(i, 1000)))).then(smooth)
-    this.mid = new Pool(gl, this.dec, cat.items, { cell: [320, 320], grid: [6, 6], layers: small ? 6 : 14, mips: 4, inflight: 24, perFrame: 10, url: (it) => mediaUrl(it, 's'), rot: true })
-    this.large = new Pool(gl, this.dec, cat.items, { cell: [1280, 1280], grid: [1, 1], layers: small ? 9 : 30, mips: 4, inflight: 4, perFrame: 1, url: (it) => mediaUrl(it, 'm'), rot: true })
-    this.flip = new Pool(gl, this.dec, cat.items, { cell: [1152, 576], grid: [1, 1], layers: small ? 10 : 48, mips: 2, inflight: 4, perFrame: 2, url: (it) => (it.flip ? flipUrl(it) : null), rot: false })
+    this.mid = new Pool(gl, this.dec, this.can, cat.items, { cell: [320, 320], grid: [6, 6], layers: small ? 6 : 14, mips: 4, inflight: 24, url: (it) => mediaUrl(it, 's'), rot: true })
+    this.large = new Pool(gl, this.dec, this.can, cat.items, { cell: [1280, 1280], grid: [1, 1], layers: small ? 9 : 30, mips: 4, inflight: 4, url: (it) => mediaUrl(it, 'm'), rot: true })
+    this.flip = new Pool(gl, this.dec, this.can, cat.items, { cell: [1152, 576], grid: [1, 1], layers: small ? 10 : 48, mips: 2, inflight: 4, url: (it) => (it.flip ? flipUrl(it) : null), rot: false })
   }
   reorder(items: Item[], was: number[]) {
     for (const p of [this.mid, this.large, this.flip]) p.reorder(items, was)
