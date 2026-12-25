@@ -5,7 +5,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, stat
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Catalog } from '../web/src/core/types.ts'
 import { bare, parts } from '../host/publish/jpeg.ts'
 import { madeUp, packUp, SIGHTS } from '../host/publish/madeup.ts'
@@ -16,8 +16,16 @@ import { worldOf } from '../shared/ask.ts'
 import { search as ask, type Eyes } from '../shared/finder.ts'
 import { Pictures, type Pack } from '../shared/pictures.ts'
 import { pieces, split } from '../shared/small.ts'
-import { Turns } from '../host/publish/turns.ts'
+import { Turns, type Mac } from '../host/publish/turns.ts'
 import { audit, reaches, readEdits, tellsAge, telling, trim, ailing, ails, without, type Line } from '../host/publish/trim.ts'
+
+// Making a film or a large picture waits for as long as this Mac is busy, five minutes at the least. That's right for real tapes, but here it stopped the setup whenever other work pushed the load up.
+// So everything in here is made on a Mac that's never busy. If something would still wait, it fails at once and says so.
+vi.mock('../host/publish/turns.ts', async (real) => {
+  const all = await real<typeof import('../host/publish/turns.ts')>()
+  const calm: Mac = { now: Date.now, trouble: () => '', free: () => 1e12, sleep: async () => { throw new Error('Nothing in this test should wait for a turn.') } }
+  return { ...all, Turns: class extends all.Turns { constructor(dir: string, say: (s: string) => void, takes = false, on = calm) { super(dir, say, takes, on) } } }
+})
 
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex')
 const root = mkdtempSync(join(tmpdir(), 'made-up-')), dist = join(root, 'dist')
