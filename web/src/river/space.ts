@@ -1209,8 +1209,9 @@ export class Space {
     this.dim.to = this.touring ? 1 : 0
     moving = this.dim.step(dt) || moving
     moving = this.air.step(dt) || moving
+    this.rising = this.air.x < 0.002 ? 1 : lerp(this.rising, this.air.to > 0.5 ? 1 : 0, 1 - Math.exp(-dt * 12))
     // The last one's up, so it turns over right there. Past the top nothing moves, and it would only hang.
-    if (this.next && this.air.x > 0.99) { const f = this.next; this.next = null; this.air.set(1); f() }
+    if (this.next && this.air.x > 0.975) { const f = this.next; this.next = null; this.air.set(1); f(); if (!this.reduced) this.air.v = -0.9 }
     // Once a page is open there's nobody left in the air to come back to.
     if (this.air.x > 0 && this.z.x > 0.97 && !this.next && this.z.to >= 1 && this.z.to < PHOTO) { this.air.set(0); this.onAir(false, false) }
 
@@ -1233,6 +1234,10 @@ export class Space {
       this.cam.to = clamp(this.cam.x, a, b)
     }
   }
+
+  /** How far the books have gone, 0 to 1. On the way up they stay until their pictures have left, and on the way down they're standing before one lands. */
+  private rising = 0
+  private away() { return smooth(lerp(0.5, 0.31, this.rising), lerp(0.84, 0.53, this.rising), this.air.x) }
 
   private draw(now: number, dt: number) {
     const { gpu, cur, alpha, W, H, items } = this
@@ -1260,7 +1265,7 @@ export class Space {
     }
     // Books are drawn first, on their own, so the screen itself is only ever gone over once.
     const floor = (this.floorY = this.midY + this.offY.x * (1 - clamp(z, 0, 1)) + (this.layouts[0].floor ?? 0) * (1 + clamp(z, 0, 1) * 2))
-    if (this.shelf.prepare(this.books, [W, H], this.eye, floor, smooth(0.25, 0.7, this.air.x))) this.fading = true
+    if (this.shelf.prepare(this.books, [W, H], this.eye, floor, this.away())) this.fading = true
     gpu.begin(this.ground)
     this.shelf.wall(this.ground, 1 - this.dim.x, W / H)
     this.shelf.draw()
@@ -1413,7 +1418,7 @@ export class Space {
       this.books = on < 0.01 ? [] : v.boxes.map(({ a, b }, k) => { const top = v.y(a.lid, b.lid); return { box: a, inside: inside[k], u: 1, x: v.x(a.x, b.x), w: v.size(a.w, b.w), top, h: v.y(a.y, b.y) + v.size(a.h, b.h) - top, rise: 0, gone: 0, opening: false, on } })
       return
     }
-    const gone = smooth(0.25, 0.7, this.air.x) * (1 - smooth(0.2, 0.9, clamp(this.z.x, 0, 1))), which = this.bandOfItem[this.pin.i]
+    const gone = this.away() * (1 - smooth(0.2, 0.9, clamp(this.z.x, 0, 1))), which = this.bandOfItem[this.pin.i]
     if (this.stand.size !== v.boxes.length || v.boxes.some((b) => !this.stand.has(b.a.id))) for (const k of [...this.stand.keys()]) if (!v.boxes.some((b) => b.a.id === k)) this.stand.delete(k)
     this.books = v.boxes.map(({ a, b, rise }, k) => {
       const lid = v.y(a.lid, b.lid), h = v.y(a.y + a.h, b.y + b.h) - lid, x = v.x(a.x, b.x), w = v.size(a.w, b.w)

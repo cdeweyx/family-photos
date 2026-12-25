@@ -90,7 +90,7 @@ One light for everything: high on the left. `sun` in `web/src/river/glass.ts` is
 - **One search.** `/` works the same everywhere: from inside an album everything comes out and goes up. A finished word means that word ("car" isn't a card), a half-typed one finds what it could become. What's said in a film, and a tape's notes, count only when no picture shows the word.
 - **Words on glass** stay at 4.5:1 or better over the busiest pictures. The glass takes on more navy or more white as it needs to. With reduced transparency it's nearly solid.
 - **Nothing gets lost on the way down.** When most of what matched has no book that way, it lands by year instead.
-- **Loose prints.** A picture with no book in this set (nobody's face in it, or a search left it out) isn't hidden. It drifts far behind the rest, almost the color of the wall and out of focus, so it reads as depth.
+- **Loose prints.** A picture with no book in this set (nobody's face in it, or a search left it out) isn't hidden. It rises past the top of the room with the others and waits there, so the wall behind the books stays clean. It comes back down when the books change again.
 - **Who's shown as a person.** Only people the family has named, anywhere: albums, marbles, search, and what a screen reader says. Other faces stay in the data and are never shown, not even as a description.
 - **Whose book.** A picture with several people goes to the named person with the largest face. A face with no name never wins. A picture with nobody named in it stays with the loose prints.
 - **Every cover is picked by eye** (`analysis/leads.json`): bright, upright, one clear subject, and about the thing it stands for. After a search, the front is one that plainly shows what was asked for.
