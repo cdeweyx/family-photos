@@ -328,6 +328,14 @@ describe("where something sits never says when it was", () => {
     film.ev = []; const plain = trim(raw, edits(), (id) => (id === film.id ? heard : [])).cat.items.find((x) => x.id === film.id)!
     expect([plain.d.length, plain.cap, plain.said]).toEqual([4, 'A dog waits by the door.', 'Look at the kite.'])
   })
+  it("says a school's name another way everywhere, spoken words and hand-made edits included, and stops if it's still there", () => {
+    const raw = library(), m = raw.moments[7], it = raw.items[m.from], film = raw.items.find((i) => i.k === 's')!, never = ['Blue Heron', 'Pondside baseball'], swaps = [['at Blue Heron Elementary', 'at school'], ['Pondside baseball', 'Baseball']] as [string, string][]
+    m.title = 'Pondside baseball'; it.name = 'Picnic at Blue Heron Elementary'; it.cap = 'A blue heron stands in a pond.'; it.notes = ['Kites at Blue Heron Elementary']; raw.places = [{ key: 'p', label: 'Lunch at Blue Heron Elementary', items: [it.id] }]
+    const go = (w: typeof swaps, heard = 'Here we are at Blue Heron Elementary.') => trim(raw, edits(), (id) => (id === film.id ? [[film.a!, film.a! + 1, heard]] : []), undefined, undefined, [], [], w), t = go(swaps), got = t.cat.items.find((i) => i.id === it.id)!
+    expect([t.cat.moments.find((x) => t.cat.items.slice(x.from, x.to).includes(got))!.title, got.name, got.cap, got.notes, t.cat.places![0].label]).toEqual(['Baseball', 'Picnic at school', 'A blue heron stands in a pond.', ['Kites at school'], 'Lunch at school'])
+    expect(t.lines.get(film.id)![0][2]).toBe('Here we are at school.'); expect(raw.items[m.from].name).toBe('Picnic at Blue Heron Elementary')
+    expect(audit(JSON.stringify(t.cat), raw, [], [], [], never)).toEqual([]); expect(audit(JSON.stringify(go([]).cat), raw, [], [], [], never).length).toBeGreaterThan(3); expect(audit(JSON.stringify(go(swaps, 'The Blue  Heron play.').cat), raw, [], [], [], never)).toEqual([`something that's never to go up is in "said"`])
+  })
   it('calls a kindergarten a school', () => {
     const raw = library(); raw.items[0].name = 'Kindergarten Graduation'; raw.items[0].cap = 'A preschool stage. Two kindergartners wave.'
     const i = trim(raw, edits(), none).cat.items.find((x) => x.id === raw.items[0].id)!
