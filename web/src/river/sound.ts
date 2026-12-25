@@ -12,6 +12,9 @@ export function wake() {
   if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
 }
 
+/** Nobody has clicked yet, and this browser won't have sound until they do. Chrome lets a film start and then stops it dead when its sound comes up, so it's asked first. */
+export const blocked = () => ctx?.state !== 'running' && navigator.userActivation?.hasBeenActive === false
+
 export class FilmSound {
   private el: HTMLVideoElement
   private out: GainNode | null = null
