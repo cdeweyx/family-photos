@@ -3,9 +3,12 @@
 import { clamp } from '../core/spring.ts'
 
 let ctx: AudioContext | null = null
+/** Starting the Mac's sound takes a fifth of a second and stops everything while it does, so it happens while the page loads and never under a press. */
+export function warm() { try { ctx ??= new AudioContext() } catch { /* No sound to be had. The films still play. */ } }
 /** Browsers only allow sound after a click or a key, so this has to be called from one. */
 export function wake() {
-  ctx ??= new AudioContext()
+  warm()
+  if (!ctx) return
   if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
 }
 

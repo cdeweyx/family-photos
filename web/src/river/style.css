@@ -187,6 +187,8 @@ body:not(.tabbed) .what:focus-visible { outline: none; }
 .veil.on { opacity: 1; transition: opacity 0.5s ease-in-out; }
 .card { position: absolute; inset: 0; width: 100%; height: 100%; translate: 0 101%; visibility: hidden; }
 .card.on { translate: 0 0; visibility: visible; transition: translate 0.62s cubic-bezier(0.2, 0.75, 0.2, 1); }
+/* The first of each is there from the moment it's made, so it needs telling where it comes from. */
+@starting-style { .card.on { translate: 0 101%; } .veil.on { opacity: 0; } }
 .card.gone { translate: 0 -101%; animation: lift 0.7s cubic-bezier(0.6, 0, 0.3, 1); }
 @keyframes lift { from { translate: 0 0; visibility: visible; } to { translate: 0 -101%; visibility: visible; } }
 
