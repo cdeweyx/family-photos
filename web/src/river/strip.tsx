@@ -38,7 +38,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
   const [aim, setAim] = useState(-1), aimed = useRef(0)
   if (aim >= 0) aimed.current = aim
   /** The row grows under a finger and settles when it lifts. `slip` is how far the growth is from the finger, for a press that was meant for the tab next door. */
-  const row = useRef({ grown: new Spring(0, 0.3), x: 0, tab: -1, slip: 0, rest: -1, frame: 0, t: 0, drawn: [] as number[] })
+  const row = useRef({ grown: new Spring(0, 0.3), x: 0, tab: -1, slip: 0, rest: -1, frame: 0, t: 0, drawn: [] as number[], full: null as ReturnType<typeof swell> | null })
   const cover = useRef<HTMLDivElement>(null), name = useRef<HTMLElement>(null), half = useRef(0)
   /** Every cover is fetched as soon as there's a row to slide along, so none is ever waited for. */
   const [covers, setCovers] = useState(false)
@@ -96,13 +96,17 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
     if (!el || el.children.length * 2 !== to.length) return void (r.frame = 0)
     if (held || moving) {
       if (!press.current) r.slip = Math.abs(r.slip) < 0.004 ? 0 : r.slip * Math.exp(-dt * 24)
-      const s = swell(to, r.x, among(to, r.x) + r.slip)
+      // Once it has lifted, the row settles from exactly how it was, whatever the row does next.
+      const s = held || !r.full ? swell(to, r.x, among(to, r.x) + r.slip) : r.full
+      r.full = s
       r.drawn = to.map((v, n) => lerp(v, s.spans[n], g))
       el.classList.add('grown')
       for (let n = 0; n < s.near.length; n++) {
         const { style } = el.children[n] as HTMLElement, up = n === r.rest ? 1 : 0
         style.setProperty('--x', `${r.drawn[n * 2].toFixed(2)}px`)
         style.setProperty('--w', `${(r.drawn[n * 2 + 1] - r.drawn[n * 2]).toFixed(2)}px`)
+        // Squeezed, a year is written smaller, so both its numbers still fit.
+        style.setProperty('--s', `${clamp(r.drawn[n * 2 + 1] - r.drawn[n * 2] - 4, 10, 17).toFixed(1)}px`)
         style.setProperty('--h', `${lerp(32 + 4 * up, 32 + 30 * s.near[n], g).toFixed(2)}px`)
         style.setProperty('--up', `${(-4 * up * (1 - g)).toFixed(2)}px`)
       }
@@ -111,6 +115,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
     // Settled: the same places the page would give them, so the next change starts from there.
     r.frame = 0
     r.drawn = []
+    r.full = null
     for (let n = 0; n * 2 < to.length; n++) { const { style } = el.children[n] as HTMLElement; style.setProperty('--x', `${to[n * 2].toFixed(1)}px`); style.setProperty('--w', `${(to[n * 2 + 1] - to[n * 2]).toFixed(1)}px`) }
     el.classList.remove('grown')
     if (last.current >= 0) setBig(last.current)
@@ -118,7 +123,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
   const follow = (x: number) => {
     const r = row.current
     r.x = x
-    cover.current!.style.transform = `translate3d(${clamp(x, 100, innerWidth - 100)}px,0,0)`
+    cover.current!.style.transform = `translate3d(${clamp(x, 80, innerWidth - 80)}px,0,0)`
     place()
   }
   const place = () => { const x = Math.min(half.current + 14, innerWidth / 2); name.current!.style.transform = `translate3d(${clamp(row.current.x, x, innerWidth - x)}px,0,0) translateX(-50%)` }
@@ -193,7 +198,7 @@ export function Strip({ cat, handle }: { cat: Catalog; handle: { current: StripH
       }}>
       <div class={'strip-veil' + (aim >= 0 ? ' on' : '')} />
       <div class="strip-window" ref={win} />
-      <div class="strip-years" ref={years}>{marks.map((m, n) => { const c = clothOf(m.id), on = n === (aim >= 0 ? aim : here); return <span key={m.id + m.x} class={on ? 'here' : ''} style={{ '--x': `${shift(m, n).toFixed(1)}px`, '--w': `${size(m, n).toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil }}>{aim >= 0 ? (YEAR.test(m.label) ? (n === aim ? m.label : brief(m, tight)) : '') : n === big ? m.label : brief(m, tight)}</span> })}</div>
+      <div class="strip-years" ref={years}>{marks.map((m, n) => { const c = clothOf(m.id), on = n === (aim >= 0 ? aim : here); return <span key={m.id + m.x} class={on ? 'here' : ''} style={{ '--x': `${shift(m, n).toFixed(1)}px`, '--w': `${size(m, n).toFixed(1)}px`, '--cloth': c.base, '--foil': c.foil }}>{aim >= 0 ? (YEAR.test(m.label) ? (n === aim && !live.space?.reduced ? m.label : brief(m, tight)) : '') : n === big ? m.label : brief(m, tight)}</span> })}</div>
       <div class={'strip-bubble' + (it ? ' on' : '')} ref={bubble}>
         {it && <div><img src={mediaUrl(it, 's')} alt="" style={it.rot ? { transform: `rotate(${it.rot}deg)` } : undefined} /><b>{when(titleOf(cat, it, cat.items.indexOf(it)), it.d, it.conf)}</b></div>}
       </div>
