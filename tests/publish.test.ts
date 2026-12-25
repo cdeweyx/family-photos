@@ -244,11 +244,11 @@ describe('taking turns', () => {
     const s = { t: 1e6, why: '' }, plan = Object.entries(at).map(([k, f]) => [1e6 + Number(k) * 1000, f] as const)
     return { s, turns: new Turns(dir, () => {}, true, { now: () => s.t, trouble: () => s.why, sleep: async (ms) => { s.t += ms; for (const [when, f] of plan) if (when > s.t - ms && when <= s.t) f() } }), secs: () => (s.t - 1e6) / 1000 }
   }
-  it('keeps the turn for 20 minutes without resting because of its own file, then leaves it a minute', async () => {
+  it('keeps the turn for 20 minutes without resting because of its own file, then leaves it for a while', async () => {
     const { s, turns, secs } = start()
     await turns.ready(); expect([readFileSync(pause, 'utf8'), there('resting')]).toEqual(['conversion', false])
     s.t += 19 * 60_000; await turns.ready(); expect(secs()).toBe(19 * 60)
-    s.t += 2 * 60_000; await turns.ready(); expect(secs()).toBe(22 * 60)
+    s.t += 2 * 60_000; await turns.ready(); expect(secs()).toBe(27 * 60)
     turns.done(); expect([there('pause'), there('resting')]).toEqual([false, true])
   })
   it('lets one waiting chat go first, and goes right after it', async () => {

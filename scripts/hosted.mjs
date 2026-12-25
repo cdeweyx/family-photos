@@ -1,9 +1,10 @@
 // Goes through the hosted site as a family member would: the password, a picture, a film, signing out, and coming back the next day.
 //   node host/local.ts                                             (the made-up family, on this Mac)
-//   node scripts/hosted.mjs http://127.0.0.1:8787 "paper boats" [webkit] [phone] [slow] [shots=<folder>]
+//   node scripts/hosted.mjs http://127.0.0.1:8787 "paper boats" [webkit] [phone] [slow] [find=<word>] [shots=<folder>]
+// The password can be a file, as @<path>, so a real one is never on the command line.
 import * as pw from 'playwright'
-import { mkdirSync } from 'node:fs'
-const [url, password, ...rest] = process.argv.slice(2), has = (x) => rest.includes(x), engine = has('webkit') ? 'webkit' : 'chromium', phone = has('phone'), shots = rest.find((x) => x.startsWith('shots='))?.slice(6)
+import { mkdirSync, readFileSync } from 'node:fs'
+const [url, given, ...rest] = process.argv.slice(2), password = given.startsWith('@') ? readFileSync(given.slice(1), 'utf8').trim() : given, word = rest.find((x) => x.startsWith('find='))?.slice(5) ?? 'hills', has = (x) => rest.includes(x), engine = has('webkit') ? 'webkit' : 'chromium', phone = has('phone'), shots = rest.find((x) => x.startsWith('shots='))?.slice(6)
 if (shots) mkdirSync(shots, { recursive: true })
 const b = await pw[engine].launch(engine === 'chromium' ? { channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {})
 const look = phone ? { ...pw.devices[engine === 'webkit' ? 'iPhone 15' : 'Pixel 7'] } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }
@@ -47,6 +48,18 @@ await p.waitForFunction((end) => { const v = window.space.video; return !v.seeki
 await p.waitForTimeout(700); await shot(p, 'film')
 check('its length matches the file', await s(() => { const i = window.space.items[window.space.open], d = window.space.video.duration; return i.a === 0 && i.b < d && d - i.b < 0.4 }), await s(() => `${window.space.items[window.space.open].b} of ${window.space.video.duration}`))
 await p.waitForFunction(() => window.space.video.currentTime < 4, null, { timeout: 15000 }).then(() => check('then starts over', true), () => check('then starts over', false))
+// Back home, then Play and the search.
+await s(() => window.space.go(window.space.centerItem(), 0)); await p.waitForTimeout(2500)
+await p.click('.dock .play')
+await p.waitForFunction(() => window.space.reel?.open.x > 0.97, null, { timeout: 15000 }).then(() => check('Play opens an album', true), () => check('Play opens an album', false))
+await p.keyboard.press('ArrowRight'); await p.waitForFunction(() => window.space.reel?.n === 1, null, { timeout: 15000 }).then(() => check('and goes on to the next picture', true), () => check('and goes on to the next picture', false))
+await p.waitForTimeout(1500); await shot(p, 'play'); await p.keyboard.press('Escape'); await p.waitForFunction(() => !window.space.reel, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(1500)
+const every = await s(() => window.space.order.length)
+if (await p.$('.dock button.find')) await p.click('.dock button.find')
+await p.waitForSelector('.dock .find input', { timeout: 15000 }); await p.waitForTimeout(3600); await p.click('.dock .find input'); await p.keyboard.type(word, { delay: 40 }); await p.waitForTimeout(1500); await p.keyboard.press('Enter')
+await p.waitForFunction((every) => document.querySelector('.find.set') && window.space.order.length < every, every, { timeout: 20000 }).catch(() => {})
+{ const n = await s(() => window.space.order.length); check('a search brings its pictures down', n > 0 && n < every, `${n} of ${every}`) }
+await p.waitForTimeout(2500); await shot(p, 'search')
 // The next day: a closed browser that kept its cookies, and a link someone sent.
 const kept = await c.storageState(), next = await b.newContext({ ...look, storageState: kept }), q = await next.newPage(); watch(q)
 await q.goto(`${url}/#${ids.last}`); await q.waitForFunction(() => window.space?.open >= 0, null, { timeout: 60000 }).catch(() => {})
@@ -56,11 +69,11 @@ await next.close()
 expect401 = true
 await c.clearCookies(); await s(() => sessionStorage.clear())
 // What's already on the screen stays. The first picture it doesn't have yet is what finds out.
-for (let i = 3; i < 110 && !(await p.$('#password')); i += 8) { await s((i) => window.space?.go(i, 4), i).catch(() => {}); await p.waitForTimeout(700) }
+for (let i = 3; i < 110 && !(await p.$('#password')); i += 8) { await s((i) => window.space?.go(window.space.order[i % window.space.order.length], 4), i).catch(() => {}); await p.waitForTimeout(700) }
 await p.waitForSelector('#password', { timeout: 5000 }).then(() => check('a sign-in that ended goes to the password page', true), () => check('a sign-in that ended goes to the password page', false))
 const at = p.url().split('#')[1]
 await p.fill('#password', password); await p.click('.open'); await p.waitForFunction(() => window.space?.open >= 0, null, { timeout: 60000 }).catch(() => {})
-check('and signing in again goes back to the same picture', !!at && (await s(() => window.space?.items[window.space.open]?.id)) === at)
+check('and signing in again goes back to the same picture', !!at && (await s(() => window.space?.items[window.space.open]?.id)) === at, `${at} then ${await s(() => window.space?.items[window.space.open]?.id)}`)
 await s(() => window.space.go(window.space.centerItem(), 0)); await p.waitForTimeout(1800)
 await p.click('.sign-out button'); await p.waitForSelector('#password'); check('Sign Out goes to the password page', true)
 await p.goBack().catch(() => {}); await p.waitForTimeout(1500); check('and Back shows nothing', !!(await p.$('#password')) && !(await p.$('main.app')))
