@@ -12,7 +12,7 @@ import { cleanEdit } from '../shared/edits.ts'
 const PORT = Number(process.env.FAMILY_PORT ?? 1969)
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'audio/webm', '.m4a': 'audio/mp4', '.bin': 'application/octet-stream', '.onnx': 'application/octet-stream',
   '.wasm': 'application/wasm', '.ico': 'image/x-icon',
 }

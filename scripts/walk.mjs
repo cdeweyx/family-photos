@@ -71,6 +71,12 @@ check('and only those come down', (await s(() => new Set(window.space.order).siz
 check('focus stays on the glass', /^Showing/.test((await at()) ?? ''), await at())
 check('everything can come back', await reach(/^Show everything again$/)); await key('Enter', 1, 4500)
 check('and does', await s(() => !document.querySelector('.find.set')) && (await s(() => window.space.order.length)) > lit)
+// By what a picture shows, not by its words. The numbers it needs may not be there in a scratch library.
+if (await s(() => fetch('/lib/search/search.json').then((r) => r.ok))) {
+  await key('/', 1, 2600); await p.keyboard.type('children playing outside', { delay: 20 }); await wait(1500)
+  check('pictures are found by what they show', await s(() => parseInt(document.querySelector('.also .bring')?.textContent?.replace(/\D/g, '') || '0', 10)) > 0)
+  await key('Escape', 2, 1500)
+}
 await key('/', 1, 2600); check('a marble can be reached', await reach(/^Birthdays$|^Christmas$/)); await key('Enter', 1, 6000)
 check('and brings its pictures down', await s(() => !!document.querySelector('.find.set')))
 await reach(/^Show everything again$/); await key('Enter', 1, 4500)

@@ -160,11 +160,11 @@ describe('search', () => {
   /** Two rows a film, one a picture. Every number in a row is that picture's place in the library, so it's plain whose they are. */
   const pack = (ids: string[], change: (p: { items: string[]; rows: number[]; times: (number | null)[]; [k: string]: unknown }) => void = () => {}) => {
     const raw = new Map((JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog).items.map((i, n) => [i.id, { ...i, n }])), rows = ids.flatMap((id, i) => (raw.get(id)?.k === 's' ? [i, i] : [i]))
-    const s = { shape: { dim: 4, heads: 1, layers: 1, long: 16, letters: 8, space: 4, parts: { word: { at: 0, n: 8, bits: 4 }, '0.n1.w': { at: 4, n: 1 } }, note: 'made-up' }, scale: 0.01, items: ids, rows, times: rows.map((r, n) => { const it = raw.get(ids[r]); return it?.k === 's' ? (rows[n - 1] === r ? 6 : 2) : null }), usual: ids.map((_, i) => i / 100), path: '/Users/made-up' }
+    const s = { shape: { dim: 4, heads: 1, layers: 1, long: 16, letters: 0, space: 4, parts: { word: { at: 0, n: 8, bits: 4 }, '0.n1.w': { at: 4, n: 1 } }, note: 'made-up' }, scale: 0.01, items: ids, rows, times: rows.map((r, n) => { const it = raw.get(ids[r]); return it?.k === 's' ? (rows[n - 1] === r ? 6 : 2) : null }), usual: ids.map((_, i) => i / 100), path: '/Users/made-up' }
     change(s)
     rmSync(join(lib, 'search'), { recursive: true, force: true }); mkdirSync(join(lib, 'search'), { recursive: true })
     writeFileSync(join(lib, 'search/search.json'), JSON.stringify(s)); writeFileSync(join(lib, 'search/pictures.bin'), Buffer.concat(rows.map((r) => Buffer.alloc(4, raw.get(ids[r])?.n ?? 0))))
-    writeFileSync(join(lib, 'search/words.txt'), 'lake\nkite'); writeFileSync(join(lib, 'search/words.bin'), Buffer.alloc(8, 1))
+    writeFileSync(join(lib, 'search/words.txt'), 'lake\nkite\n0ing\n01984\n0a'); writeFileSync(join(lib, 'search/words.bin'), Buffer.alloc(8, 1))
     return raw
   }
   const all = () => (JSON.parse(readFileSync(join(p.library, 'catalog.json'), 'utf8')) as Catalog).items.map((i) => i.id)
@@ -183,7 +183,7 @@ describe('search', () => {
     up.rows.forEach((r, n) => { const it = raw.get(up.items[r])!; expect(dots[n * 4]).toBe(it.n); if (it.k === 's') expect([2, 6]).toContain(up.times[n]); else expect(up.times[n]).toBeNull() })
     up.items.forEach((id, i) => expect(up.usual[i]).toBe(all().reverse().indexOf(id) / 100))
     expect(dots.includes(raw.get(secret)!.n)).toBe(false)
-    expect((await get('words.txt')).toString()).toBe('lake\nkite')
+    expect((await get('words.txt')).toString()).toBe('lake\nkite\n0ing\n01984\n0a')
   }, 60_000)
   it('stops when they no longer fit the library', async () => {
     const go = () => make({ ...p, library: lib }, { dist, dry: true }), ids = all()
@@ -244,11 +244,11 @@ describe('taking turns', () => {
     const s = { t: 1e6, why: '' }, plan = Object.entries(at).map(([k, f]) => [1e6 + Number(k) * 1000, f] as const)
     return { s, turns: new Turns(dir, () => {}, true, { now: () => s.t, trouble: () => s.why, sleep: async (ms) => { s.t += ms; for (const [when, f] of plan) if (when > s.t - ms && when <= s.t) f() } }), secs: () => (s.t - 1e6) / 1000 }
   }
-  it('keeps the turn for 20 minutes without resting because of its own file, then leaves it a minute', async () => {
+  it('keeps the turn for 20 minutes without resting because of its own file, then leaves it for a while', async () => {
     const { s, turns, secs } = start()
     await turns.ready(); expect([readFileSync(pause, 'utf8'), there('resting')]).toEqual(['conversion', false])
     s.t += 19 * 60_000; await turns.ready(); expect(secs()).toBe(19 * 60)
-    s.t += 2 * 60_000; await turns.ready(); expect(secs()).toBe(22 * 60)
+    s.t += 2 * 60_000; await turns.ready(); expect(secs()).toBe(27 * 60)
     turns.done(); expect([there('pause'), there('resting')]).toEqual([false, true])
   })
   it('lets one waiting chat go first, and goes right after it', async () => {
@@ -261,9 +261,9 @@ describe('taking turns', () => {
     writeFileSync(pause, 'thimphu'); turns.done(); expect(readFileSync(pause, 'utf8')).toBe('thimphu')
     await turns.ready(); expect(secs()).toBe(300)
   })
-  it('gives the turn back while the Mac is struggling, and looks again in 5 minutes', async () => {
+  it('gives the turn back while the Mac is struggling, and looks again after the others had their chance', async () => {
     const { s, turns, secs } = start({ 10: () => { expect(there('pause')).toBe(false); s.why = '' } })
-    await turns.ready(); s.why = 'short on memory'; await turns.ready(); expect(secs()).toBe(300)
+    await turns.ready(); s.why = 'short on memory'; await turns.ready(); expect(secs()).toBe(360)
   })
   it('clears its own file after being stopped, and stays out of the way of the turn it runs in', async () => {
     start(); writeFileSync(pause, 'conversion'); new Turns(dir, () => {}, true); expect(there('pause')).toBe(false)

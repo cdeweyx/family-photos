@@ -10,7 +10,7 @@ import { RAISE, lift, tilt, type Standing } from './books.ts'
 import type { Solo } from './gpu.ts'
 import { rim } from './layout.ts'
 import { linesFor } from './said.ts'
-import { FilmSound } from './sound.ts'
+import { blocked, FilmSound } from './sound.ts'
 import { TORN, type Space } from './space.ts'
 import { HOLD, cuts, endOf, lamp, startOf } from './stops.ts'
 
@@ -95,10 +95,11 @@ class Shot {
     if (on && !this.on) {
       this.on = true
       this.sound ??= new FilmSound(el, it.db, !!it.mono)
+      if (!this.s.muted && blocked()) { el.muted = true; this.s.silenced() }
       void el.play().then(() => { if (this.on && !this.s.muted) void this.sound!.to(1, 700) }, (e: Error) => {
         if (this.gone || e.name !== 'NotAllowedError') return
         el.muted = true
-        this.s.onSilenced()
+        this.s.silenced()
         void el.play().catch(() => { this.broken = true })
       })
     } else if (!on && this.on) {

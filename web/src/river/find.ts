@@ -2,10 +2,10 @@
 import type { Catalog, Item } from '../core/types.ts'
 import { dayToDate, yearOf } from '../core/time.ts'
 
-const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
-const words = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/['’]s?\b/g, '').match(/[a-z0-9]+/g) ?? []
+export const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+export const words = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/['’]s?\b/g, '').match(/[a-z0-9]+/g) ?? []
 /** Beaches, beach and beachy all meet at one stem. Crude on purpose. */
-export const stem = (w: string) => (w.length > 4 ? w.replace(/(ies)$/, 'y').replace(/(sses|shes|ches|xes)$/, (m) => m.slice(0, -2)).replace(/([^s])s$/, '$1').replace(/(ing|ed)$/, '') : w.length > 3 ? w.replace(/([^s])s$/, '$1') : w)
+export const stem = (w: string) => (w.length > 4 ? w.replace(/(ies)$/, 'y').replace(/(sses|shes|ches|xes)$/, (m) => m.slice(0, -2)).replace(/([^s])s$/, '$1').replace(/([bdgmnprt])\1(ing|ed)$/, '$1').replace(/(ing|ed)$/, '') : w.length > 3 ? w.replace(/([^s])s$/, '$1') : w)
 
 type Words = Map<string, Set<number>>
 export interface Index { text: Words; said: Words; years: Map<number, Set<number>> }
@@ -46,7 +46,7 @@ export function buildIndex(cat: Catalog): Index {
 /** Whether its own words say so: a cake on the porch isn't a beach, though it was a day there. */
 export const says = (it: Item, q: string) => { const has = new Set(words(`${it.name ?? ''} ${it.cap ?? ''}`).map(stem)); return words(q).every((w) => SKIP.has(w) || has.has(stem(w))) }
 
-const SKIP = new Set(['the', 'a', 'an', 'of', 'in', 'on', 'at', 'and', 'with', 'to', 'from', 'my', 'our'])
+export const SKIP = new Set(['the', 'a', 'an', 'of', 'in', 'on', 'at', 'and', 'with', 'to', 'from', 'my', 'our'])
 
 /** Every word has to match somewhere. The last one can be half typed, until it's a word of its own: "car" isn't a card. Without `spoken`, only what a picture shows counts,
  *  not what someone says in it: "snow" is said on plenty of green lawns. */

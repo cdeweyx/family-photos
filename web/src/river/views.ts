@@ -54,12 +54,12 @@ export function bindBy(cat: Catalog, way: Way) {
 /** When what's kept has no books the way they were, it goes by year. This is how they were, so it can go back. */
 export const instead = signal<Way | null>(null)
 
-/** Which pictures match, without moving any: they light up in the air while you type. */
-export function light(cat: Catalog, keep: Keep | null): number {
+/** Which pictures match, without moving any: they light up in the air while you type. With an `order`, the first ones sit nearest the middle. */
+export function light(cat: Catalog, keep: Keep | null, order?: number[]): number {
   const s = live.space!
   if (!keep) { s.flock.light(null); s.wake(); return 0 }
   const lit = Uint8Array.from(cat.items, (it, i) => Number(showable(it) && keep(it, i))), n = lit.reduce((a, v) => a + v, 0)
-  s.flock.light(n ? lit : null)
+  s.flock.light(n ? lit : null, order)
   s.wake()
   return n
 }
