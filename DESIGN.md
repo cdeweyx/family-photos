@@ -9,7 +9,7 @@
 **The other rule.** The pictures do the talking. No titles, dates, counts or descriptions over them, and no button that isn't a way through them. The one exception is Save photo, which is off the picture.
 **One room.** The wall is the same pale blue on the ledge, in the air and around an open picture. It never flips.
 **Attributes.** Quiet (never loud or childish). Well made (never glossy or fake-worn). Light on its feet (the fun is in how things move, not in how they're decorated).
-**Name.** The family's own, from `library/settings.json`. Without one it says "Family Photos".
+**Name.** The family's own, from `library/settings.json`. Without one it says "Family Photos". The browser's title is that name and "Photo Album" (`web/src/core/title.ts`), the same in every view. A phone's Home Screen gets the name alone.
 **Borrowed from.** Cloth-bound albums: dyed book cloth, gilt page edges, a window in the cover, a stamped title, a silk ribbon.
 **The loud thing.** The pictures. Nothing the interface draws competes with them.
 

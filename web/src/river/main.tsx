@@ -2,6 +2,7 @@ import { render } from 'preact'
 import './style.css'
 import { App } from './app.tsx'
 import { loadCatalog, NONE } from '../core/catalog.ts'
+import { titleOf } from '../core/title.ts'
 import { lengthen } from '../core/under.ts'
 import { warm } from './sound.ts'
 import { ART, base, edits, HOSTED, NAME } from './store.ts'
@@ -15,7 +16,12 @@ const art = fetch('/lib/name.svg').then((r) => r.ok && /svg/.test(r.headers.get(
 const font = Promise.all(['Goudy', 'Hanken'].map((f) => document.fonts.load(`400 20px ${f}`))).catch(() => {})
 Promise.all([loadCatalog(), fetch('/api/edits').then((r) => (r.ok ? r.json() : [])).catch(() => []), settings, art, font]).then(
   ([cat, rows, mine, drawn]) => {
-    if (mine.name) document.title = NAME.value = String(mine.name)
+    if (mine.name) {
+      const name = (NAME.value = String(mine.name))
+      document.title = titleOf(name)
+      // A phone's Home Screen has no room for the title, so it's offered the name alone: Apple's word for it, then Android's.
+      for (const k of ['apple-mobile-web-app-title', 'application-name']) document.head.append(Object.assign(document.createElement('meta'), { name: k, content: name }))
+    }
     ART.value = drawn
     HOSTED.value = !!mine.hosted
     if (drawn) document.querySelector<HTMLLinkElement>('link[rel=icon]')!.href = '/lib/name-icon.svg'
