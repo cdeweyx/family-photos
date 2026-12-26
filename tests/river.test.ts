@@ -13,6 +13,7 @@ import { among, swell } from '../web/src/river/swell.ts'
 import { lying, narrow } from '../web/src/core/size.ts'
 import { TOP, offer, seats } from '../web/src/river/seats.ts'
 import { say, tapeName } from '../web/src/core/time.ts'
+import { titleOf } from '../web/src/core/title.ts'
 
 const item = (n: number, d: string, extra: Partial<Item> = {}): Item => {
   const [t, t2] = spanOf(d)
@@ -521,4 +522,9 @@ describe('looking for something on a short phone held upright', () => {
     }
     expect(offer(320, 454)).toEqual([8, 0, 4]); expect(offer(375, 548)).toEqual([8, 4, 4])
   })
+})
+
+it("makes the browser's title from the family's name, with the apostrophe where it belongs", () => {
+  expect(titleOf('The Made-Up Vales')).toBe("The Made-Up Vales' Photo Album")
+  expect(titleOf('The Vale Family')).toBe("The Vale Family's Photo Album")
 })
