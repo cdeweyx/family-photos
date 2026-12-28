@@ -1,89 +1,84 @@
-# Family Photos
+<p align="center">
+  <img src="https://github.com/cdeweyx/family-photos/raw/main/docs/readme/spine.svg#gh-light-mode-only" width="320" alt="Family Photos">
+  <img src="https://github.com/cdeweyx/family-photos/raw/main/docs/readme/spine.svg#gh-dark-mode-only" width="320" alt="Family Photos">
+</p>
 
-A private way to wander through decades of family photos and home videos. It runs on this Mac, and a copy for the family can go online behind a password.
+<p align="center">Private albums for photos and home movies.</p>
 
-```sh
-./start          # start it and open it: http://127.0.0.1:1969
-./start stop     # stop it
-./start status   # is it running?
-```
+<p align="center">
+  <a href="#albums">Albums</a> ·
+  <a href="#try-it">Try it</a> ·
+  <a href="#privacy">Privacy</a> ·
+  <a href="#development">Development</a>
+</p>
 
-It needs Node 24 or newer, pnpm, and a `library/` folder (below). The first start installs packages and builds the page.
+<p align="center">
+  <img src="https://github.com/cdeweyx/family-photos/raw/main/docs/readme/cover.svg#gh-light-mode-only" width="100%" alt="An illustrated 1992 album with a sailboat on the cover, surrounded by six loose prints.">
+  <img src="https://github.com/cdeweyx/family-photos/raw/main/docs/readme/cover.svg#gh-dark-mode-only" width="100%" alt="An illustrated 1992 album with a sailboat on the cover, surrounded by six loose prints.">
+</p>
 
-The site keeps running after the chat or workspace that started it is gone. macOS still counts it as part of the app it was started from, so quitting that app (Terminal, or whatever ran the command) can stop it. The log in `$TMPDIR/family-photos.log` says when it started and what stopped it.
+Say your family spent every summer at the same lake. Open 1992 for one summer’s photos. Go back to All Years (All on small screens), choose Place, then open the lake’s album to see trips across the years.
 
-Only code lives here. The originals stay in their own folder and are never changed. Everything made from them (thumbnails, restored slides, transcripts, the catalog) goes in `library/`, which git ignores. `docs/library.md` says what's in it.
+## Albums
 
-## Finding your way
+Family Photos opens on a shelf of albums, one for each year. Choose Year, Person, Place or Occasion to see the same prints settle into different albums.
 
-- **It opens on every album,** with their pictures over them. Click an album to open it, and a picture to see it large.
-- **Scroll or drag** to move along. **Pinch, or hold Command and scroll,** to go closer.
-- **By year, person, place or occasion** puts the same pictures in different albums.
-- **Search** sends every picture up into the air. Type, or choose someone, somewhere or something, and only those come down. On a phone it's the round button at the top right, beside Play.
-- **Save photo,** beside an open photo, downloads it on a computer or an Android. On an iPhone or iPad it opens the share sheet, where Save Image puts it in Photos. The file has no place, date or camera in it.
-- **Play** opens an album and goes through it by itself, then the next one. The arrows at the sides are one picture back or on. The small albums along the bottom change the year.
+- **Browse.** Drag or scroll along the shelf. Open an album, then a photo or a scene from a home movie. Pinch to zoom, or hold Command and scroll.
+- **Search.** Type a year, a place or something you remember seeing. Search also looks for words people said in home movies.
+- **Play.** Photos and movie clips fill the screen. The next album opens automatically when the current one ends. Move the pointer or tap the screen to show the controls. The side arrows step through pictures. Choose a cover along the bottom to jump to another album.
+- **Compare.** Press and hold a restored photo to see the original scan.
+- **Save.** Choose Save photo to download a copy. On an iPhone or iPad, choose Save Image if the share sheet opens.
 
-| Key | What it does |
-|---|---|
-| Arrows | Move along, closer and farther. In Play, left and right are one picture, up and down are one album |
-| Escape | Back out one step |
-| Space | Pause or play |
-| `P` | Play |
-| `/` | Search |
-| `O` (hold) | The original scan of a restored picture. Pressing and holding the picture does the same |
-| `M` | Sound |
+<details>
+<summary>Keyboard shortcuts</summary>
 
-The site only shows. Names, birthdays, dates and stories are added in chat and saved in `library/edits.jsonl` and `library/stories/`. **Those two can't be made again, so back them up.** Only people with a name there appear as people, and birthdays and ages are never shown.
+| Key | Action |
+| --- | --- |
+| Left / Right | Move back or forward |
+| Up / Down | Zoom in or out. During Play, Up goes to the previous album and Down to the next |
+| Escape | Go back one step or leave Play |
+| / | Open Search |
+| P | Start or leave Play |
+| Space | Pause or resume a movie or slideshow |
+| M | Mute or unmute |
+| Hold O | Show the original scan of a restored photo |
 
-## Rebuilding the library
+</details>
 
-The pipeline is Python, in `pipeline/`. It reads the originals from `~/Documents/personal/family-photos` (or `FAMILY_ORIGINALS`) and never writes there. Each step skips what's already done, so any of them can be stopped and run again.
+## Try it
 
-```sh
-cd pipeline && uv sync
-uv run python -m fp.catalog     # what the app loads: run this after any other step
-```
-
-From nothing, run them in this order. It takes many hours, mostly for the films, and needs `ffmpeg`, the Xcode command line tools and a Mac with Apple silicon.
-
-```sh
-for step in photos video.all vision embed tags similar restore faces people captions about catalog loudness catalog; do
-  uv run python -m fp.$step || break
-done
-```
-
-A book of a place is made for any place with four pictures or more, up to nine books. To leave one out, list every picture in it under `drops` in `library/analysis/leads.json`, by the place's full name (`{"drops": {"Lakeside Park, Farland": ["p0123…"]}}`), and run `fp.catalog` again. A place with nothing left has no book, and one with a few left still does, so list them all. The pictures stay in their years and in search.
-
-Search needs two more, and again when pictures are added. From nothing it also needs its small text model (`pipeline/SEARCH.md`):
-
-```sh
-uv run python -m fp.video.vectors          # what's in the films
-uv run python -m fp.small pack             # what the site loads
-```
-
-What was chosen or written by hand (names, dates, titles, covers) isn't remade. `docs/library.md` marks which files those are.
-
-## Putting it online
-
-`./publish` makes a copy for the family at photos.conordewey.com, behind one password. It only reads the library. `docs/hosting.md` says what goes up, what stays home and how it's locked.
-
-```sh
-./publish --dry-run     # what would go up, and how big. Sends nothing
-./publish               # send what changed (the first time: --real)
-./publish down          # take it offline in seconds. down --erase also deletes the online copies
-./publish up            # put it back
-./publish password      # change the password, and sign everyone out
-```
-
-To try it on this Mac with a made-up family: `node host/local.ts`, then `node scripts/hosted.mjs http://127.0.0.1:8787 "paper boats"`.
-
-## Working on it
+The local demo builds albums for a fictional family. You’ll need Node.js 24 or newer, pnpm and FFmpeg with `ffprobe`.
 
 ```sh
 pnpm install
-node server/main.ts             # the server, port 1969
-pnpm dev                        # the page with live reload, port 5199
-pnpm check                      # types and tests
+node host/local.ts
 ```
 
-After cloning, run `git config core.hooksPath .githooks` so the media check runs on every commit.
+Open the address the terminal prints and enter the demo password it shows.
+
+Choose Search, type `balloon` and press Enter. Open the matching clip. It starts partway through, where the demo marks a match. You’ll see a video test pattern.
+
+Press Control-C in the terminal to stop the demo.
+
+## Privacy
+
+The originals stay on the Mac. The pipeline reads them and saves thumbnails, restored scans and search files in a separate library. Git ignores the default library folder.
+
+The browser runs [search](pipeline/SEARCH.md) locally, so your search terms stay on your device. Save photo strips camera, date and location metadata from the JPEG. The filename can still include the year and title.
+
+Families can also share a read-only copy behind a password. The [hosting guide](docs/hosting.md) explains what goes online and what stays on the Mac.
+
+## Development
+
+The interface uses Preact and WebGL. The local server runs on Node.js. The Python [pipeline](pipeline/fp) groups photos and movie scenes into albums.
+
+After `pnpm install`, enable the commit hook and run the checks.
+
+```sh
+git config core.hooksPath .githooks
+pnpm check
+```
+
+The commit hook blocks common media and data files. Review the diff for private details in text, too. `pnpm check` runs type checks and tests.
+
+To add photos, [build the library](docs/maintenance.md#build-the-library). The [maintenance guide](docs/maintenance.md) covers backups, local development and publishing.
