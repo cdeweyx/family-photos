@@ -17,7 +17,7 @@ Family Photos opens on a shelf of albums, one for each year. Choose Year, Person
 
 - **Browse.** Drag or scroll along the shelf. Open an album, then a photo or a scene from a home movie. Pinch to zoom, or hold Command and scroll.
 - **Search.** Type a year, a place or something you remember seeing. Search also looks for words people said in home movies.
-- **Play.** Watch one album after another. Use the side arrows to move one picture at a time or pick another album along the bottom.
+- **Play.** Photos and movie clips fill the screen. The next album opens automatically when the current one ends. Move the pointer or tap the screen to show the controls. The side arrows step through pictures. Choose a cover along the bottom to jump to another album.
 - **Compare.** Press and hold a restored photo to see the original scan.
 - **Save.** Choose Save photo to download a copy. On an iPhone or iPad, choose Save Image if the share sheet opens.
 
@@ -27,7 +27,7 @@ Family Photos opens on a shelf of albums, one for each year. Choose Year, Person
 | Key | Action |
 | --- | --- |
 | Left / Right | Move back or forward |
-| Up / Down | Zoom in or out, or switch albums during Play |
+| Up / Down | Zoom in or out. During Play, Up goes to the previous album and Down to the next |
 | Escape | Go back one step or leave Play |
 | / | Open Search |
 | P | Start or leave Play |
