@@ -1,4 +1,7 @@
-# Family Photos
+<p align="center">
+  <img src="https://github.com/cdeweyx/family-photos/raw/main/docs/readme/spine.svg#gh-light-mode-only" width="320" alt="Family Photos">
+  <img src="https://github.com/cdeweyx/family-photos/raw/main/docs/readme/spine.svg#gh-dark-mode-only" width="320" alt="Family Photos">
+</p>
 
 <p align="center">Private albums for photos and home movies.</p>
 
@@ -7,6 +10,11 @@
   <a href="#try-it">Try it</a> ·
   <a href="#privacy">Privacy</a> ·
   <a href="#development">Development</a>
+</p>
+
+<p align="center">
+  <img src="https://github.com/cdeweyx/family-photos/raw/main/docs/readme/cover.svg#gh-light-mode-only" width="100%" alt="An illustrated 1992 album with a sailboat on the cover, surrounded by six loose prints.">
+  <img src="https://github.com/cdeweyx/family-photos/raw/main/docs/readme/cover.svg#gh-dark-mode-only" width="100%" alt="An illustrated 1992 album with a sailboat on the cover, surrounded by six loose prints.">
 </p>
 
 Say your family spent every summer at the same lake. Open 1992 for one summer’s photos. Go back to All Years (All on small screens), choose Place, then open the lake’s album to see trips across the years.
