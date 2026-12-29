@@ -12,7 +12,7 @@
   <a href="https://photos-demo.conordewey.com/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/readme/cover-dark.webp">
-      <img src="docs/readme/cover.webp" width="2880" height="1440" alt="Open the demo with the capybara family’s 1996 photo album.">
+      <img src="docs/readme/cover.webp" width="100%" alt="Open the demo with the capybara family’s 1996 photo album.">
     </picture>
   </a>
 </p>
