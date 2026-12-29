@@ -4,6 +4,7 @@
   "type": "module",
   "version": "0.1.0",
   "scripts": {
+    "demo": "pnpm demo:build && vite preview demo --host 127.0.0.1",
     "demo:build": "node demo/build.ts",
     "photos": "node scripts/photos.ts",
     "dev": "vite",

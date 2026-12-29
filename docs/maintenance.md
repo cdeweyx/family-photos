@@ -1,6 +1,6 @@
 # Maintaining Family Photos
 
-Run commands from the repository root unless a step says otherwise. For a demo with made-up pictures, follow [Try it](../README.md#try-it).
+Run commands from the repository root unless a step says otherwise. For a demo with made-up pictures, follow [Try the demo](../README.md#try-the-demo).
 
 ## Back up the library
 
@@ -57,7 +57,7 @@ For live reload, run `node server/main.ts` in one terminal and `pnpm dev` in ano
 
 ## Check the hosted viewer locally
 
-Start the [demo](../README.md#try-it). In another terminal, set `DEMO_URL` and `DEMO_PASSWORD` to the values the first terminal printed. With Playwright’s Chromium installed, run the browser check.
+Run `node host/local.ts` to start the password-protected test site. This check needs FFmpeg and `ffprobe`. In another terminal, set `DEMO_URL` and `DEMO_PASSWORD` to the values the first terminal printed. With Playwright’s Chromium installed, run the browser check.
 
 ```sh
 node scripts/hosted.mjs "$DEMO_URL" "$DEMO_PASSWORD"

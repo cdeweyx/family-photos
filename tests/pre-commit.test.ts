@@ -38,6 +38,15 @@ it('accepts the approved fictional bytes and unrelated source changes', () => {
   expect(result.status).toBe(0)
 })
 
+it('allows only the reviewed README images at their exact paths', () => {
+  for (const path of ['docs/readme/cover.webp', 'docs/readme/viewer.webp']) {
+    const id = execFileSync('git', ['hash-object', '--no-filters', '--', path], { encoding: 'utf8' }).trim()
+    expect(check(record(path, id)).status).toBe(0)
+    expect(check(record(path, ids[0])).status).toBe(1)
+    expect(check(record('docs/readme/other.webp', id)).status).toBe(1)
+  }
+})
+
 it('checks the bytes the demo will export, even when an approved file was changed locally', async () => {
   const root = realpathSync(dir)
   mkdirSync(join(root, 'media'))

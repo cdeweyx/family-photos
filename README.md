@@ -1,84 +1,66 @@
 <p align="center">
-  <img src="docs/readme/spine.svg#gh-light-mode-only" width="320" alt="Family Photos">
-  <img src="docs/readme/spine.svg#gh-dark-mode-only" width="320" alt="Family Photos">
+  <img src="docs/readme/spine.svg" width="320" alt="Family Photos">
 </p>
 
-<p align="center">Private albums for photos and home movies.</p>
+<p align="center">Turn a folder of photos into yearly albums.</p>
 
 <p align="center">
-  <a href="#albums">Albums</a> ·
-  <a href="#try-it">Try it</a> ·
-  <a href="#privacy">Privacy</a> ·
-  <a href="#development">Development</a>
+  <strong><a href="#try-the-demo">Try demo</a></strong> ·
+  <a href="#use-your-own-photos">Your photos</a> ·
+  <a href="#license">License</a>
 </p>
 
 <p align="center">
-  <img src="docs/readme/cover.svg#gh-light-mode-only" width="100%" alt="An illustrated 1992 album with a sailboat on the cover, surrounded by six loose prints.">
-  <img src="docs/readme/cover.svg#gh-dark-mode-only" width="100%" alt="An illustrated 1992 album with a sailboat on the cover, surrounded by six loose prints.">
+  <img src="docs/readme/cover.webp" width="100%" alt="A capybara family on a navy 1996 album, surrounded by prints of a sled ride, a birthday, a road trip and a dive.">
 </p>
 
-Say your family spent every summer at the same lake. Open 1992 for one summer’s photos. Go back to All Years (All on small screens), choose Place, then open the lake’s album to see trips across the years.
+## Try the demo
 
-## Albums
-
-Family Photos opens on a shelf of albums, one for each year. Choose Year, Person, Place or Occasion to see the same prints settle into different albums.
-
-- **Browse.** Drag or scroll along the shelf. Open an album, then a photo or a scene from a home movie. Pinch to zoom, or hold Command and scroll.
-- **Search.** Type a year, a place or something you remember seeing. Search also looks for words people said in home movies.
-- **Play.** Photos and movie clips fill the screen. The next album opens automatically when the current one ends. Move the pointer or tap the screen to show the controls. The side arrows step through pictures. Choose a cover along the bottom to jump to another album.
-- **Compare.** Press and hold a restored photo to see the original scan.
-- **Save.** Choose Save photo to download a copy. On an iPhone or iPad, choose Save Image if the share sheet opens.
-
-<details>
-<summary>Keyboard shortcuts</summary>
-
-| Key | Action |
-| --- | --- |
-| Left / Right | Move back or forward |
-| Up / Down | Zoom in or out. During Play, Up goes to the previous album and Down to the next |
-| Escape | Go back one step or leave Play |
-| / | Open Search |
-| P | Start or leave Play |
-| Space | Pause or resume a movie or slideshow |
-| M | Mute or unmute |
-| Hold O | Show the original scan of a restored photo |
-
-</details>
-
-## Try it
-
-The local demo builds albums for a fictional family. You’ll need Node.js 24 or newer, pnpm and FFmpeg with `ffprobe`.
+With Node.js 24 and pnpm installed, run these commands from the repository root.
 
 ```sh
 pnpm install
-node host/local.ts
+pnpm demo
 ```
 
-Open the address the terminal prints and enter the demo password it shows.
+Open the address in your terminal. Choose the birthday cake above 1996 to play a home movie. Switch from Year to Place to see every trip to Lily Pond.
 
-Choose Search, type `balloon` and press Enter. Open the matching clip. It starts partway through, where the demo marks a match. You’ll see a video test pattern.
+![The demo shows six albums on a shelf. Photos and movies sit above each year.](docs/readme/viewer.webp)
 
-Press Control-C in the terminal to stop the demo.
+Press Ctrl+C to stop the demo. You can then delete the generated files in `demo/dist`.
 
-## Privacy
+## Use your own photos
 
-The originals stay on the Mac. The pipeline reads them and saves thumbnails, restored scans and search files in a separate library. Git ignores the default library folder.
+Choose a folder with up to 1,024 JPG or JPEG photos. Family Photos includes subfolders and skips movies. Your originals stay untouched. Nothing gets uploaded.
 
-The browser runs [search](pipeline/SEARCH.md) locally, so your search terms stay on your device. Save photo strips camera, date and location metadata from the JPEG. The filename can still include the year and title.
+From the repository root, run these commands with Node.js 24 and pnpm. Replace the path with your folder.
 
-Families can also share a read-only copy behind a password. The [hosting guide](docs/hosting.md) explains what goes online and what stays on the Mac.
+```sh
+pnpm install
+pnpm photos "/path/to/photos"
+```
+
+Your browser opens a shelf of albums by year. Photos with no camera date go in Unknown date.
+
+Press Ctrl+C to stop the viewer and clear its previews. If cleanup fails, delete the folder named in the warning. After a crash, delete only that session’s folder under `.context/tmp/`. Its name starts with `photos-`.
+
+<details>
+<summary>Preview limits</summary>
+
+Each session shows up to 1,024 photos or 256 MiB of previews, whichever comes first. The viewer skips files over 64 MiB, 52 megapixels or 16,384 pixels on either side. It stops after 4,096 skipped files.
+
+</details>
 
 ## Development
 
-The interface uses Preact and WebGL. The local server runs on Node.js. The Python [pipeline](pipeline/fp) groups photos and movie scenes into albums.
+Before committing, run `git config core.hooksPath .githooks` to block private media and catalog files. Check the diff for private details in text, too.
 
-After `pnpm install`, enable the commit hook and run the checks.
+Run `pnpm check` for type checks and tests. See the [maintenance guide](docs/maintenance.md) for the full workflow.
 
-```sh
-git config core.hooksPath .githooks
-pnpm check
-```
+`pnpm demo:build` writes the static demo to `demo/dist`.
 
-The commit hook blocks common media and data files. Review the diff for private details in text, too. `pnpm check` runs type checks and tests.
+## License
 
-To add photos, [build the library](docs/maintenance.md#build-the-library). The [maintenance guide](docs/maintenance.md) covers backups, local development and publishing.
+The [MIT license](LICENSE) covers the original code. You can share the illustrations and films as part of the demo, its forks and their documentation. The [artwork terms](demo/ARTWORK.md) also apply to the README cover and screenshot.
+
+Third-party materials keep their own licenses. The demo build includes `NOTICE.txt`. See also the [pipeline notices](pipeline/licenses/NOTICE.md).
