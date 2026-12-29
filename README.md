@@ -6,8 +6,7 @@
 
 <p align="center">
   <strong><a href="#try-the-demo">Try demo</a></strong> ·
-  <a href="#use-your-own-photos">Use your own photos</a> ·
-  <a href="#development">Development</a> ·
+  <a href="#use-your-own-photos">Your photos</a> ·
   <a href="#license">License</a>
 </p>
 
@@ -56,12 +55,14 @@ Each session shows up to 1,024 photos or 256 MiB of previews, whichever comes fi
 
 ## Development
 
+Before committing, run `git config core.hooksPath .githooks` to block private media and catalog files. Check the diff for private details in text, too.
+
 Run `pnpm check` for type checks and tests. See the [maintenance guide](docs/maintenance.md) for the full workflow.
 
 `pnpm demo:build` writes the static demo to `demo/dist`.
 
 ## License
 
-The [MIT license](LICENSE) covers the original code. The [artwork terms](demo/ARTWORK.md) cover the illustrations and films, including the README cover and screenshot. You can share the art as part of the demo, its forks and their documentation.
+The [MIT license](LICENSE) covers the original code. You can share the illustrations and films as part of the demo, its forks and their documentation. The [artwork terms](demo/ARTWORK.md) also apply to the README cover and screenshot.
 
 Third-party materials keep their own licenses. The demo build includes `NOTICE.txt`. See also the [pipeline notices](pipeline/licenses/NOTICE.md).
