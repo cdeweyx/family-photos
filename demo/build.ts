@@ -27,7 +27,10 @@ files.set('sheet.jpg', await sharp({ create: { width: page, height: page, channe
 const license = await readFile(resolve(root, '../LICENSE'), 'utf8')
 const artwork = await readFile(resolve(root, 'ARTWORK.md'), 'utf8')
 const runtime = createRequire(import.meta.resolve('@preact/signals'))
-const notices = ['Family Photos\nOriginal fictional cut-paper artwork created for Family Photos.']
+const notices = [
+  'Family Photos\nOriginal fictional cut-paper artwork created for Family Photos.',
+  "The MIT license (LICENSE) covers the project's original code and the Family Photos wordmark. The capybara artwork has separate terms in ARTWORK.md. Third-party materials keep their own licenses.",
+]
 for (const pkg of ['preact', '@preact/signals', '@preact/signals-core']) {
   notices.push(pkg, await readFile(resolve(dirname(runtime.resolve(pkg)), '../LICENSE'), 'utf8'))
 }
@@ -40,7 +43,7 @@ await build({
     name: 'fictional-album',
     buildStart() {
       for (const [file, source] of files) this.emitFile({ type: 'asset', fileName: 'media/' + file, source })
-      this.emitFile({ type: 'asset', fileName: 'LICENSE', source: license.replace('demo/ARTWORK.md', 'ARTWORK.md') })
+      this.emitFile({ type: 'asset', fileName: 'LICENSE', source: license })
       this.emitFile({ type: 'asset', fileName: 'ARTWORK.md', source: artwork.replace('](../LICENSE)', '](LICENSE)') })
       this.emitFile({ type: 'asset', fileName: 'NOTICE.txt', source: notices.join('\n\n') })
     },

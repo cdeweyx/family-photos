@@ -19,7 +19,7 @@ Watch a bird steal a strawberry from the [birthday cake](https://photos-demo.con
 
 ![The demo shows six albums on a shelf. Photos and movies sit above each year.](docs/readme/viewer.webp)
 
-The [capybara artwork](demo/ARTWORK.md) is for the demo, its forks and their documentation only.
+The [MIT license](LICENSE) covers the original code and the Family Photos wordmark. The [capybara artwork](demo/ARTWORK.md) is for the demo, its forks and their documentation only. Third-party materials keep their own licenses.
 
 ## Use your own photos
 
@@ -55,4 +55,4 @@ Before committing, run `git config core.hooksPath .githooks` to block private me
 
 Run `pnpm check` for type checks and tests. See the [maintenance guide](docs/maintenance.md) for the full workflow.
 
-The [MIT license](LICENSE) covers the original code and the Family Photos wordmark. See the [pipeline notices](pipeline/licenses/NOTICE.md) for third-party licenses.
+See the [pipeline notices](pipeline/licenses/NOTICE.md) for third-party licenses.
