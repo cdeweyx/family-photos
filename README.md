@@ -31,7 +31,7 @@ Press Ctrl+C to stop the demo. You can then delete the generated files in `demo/
 
 ## Use your own photos
 
-Choose a folder with up to 1,024 JPG or JPEG photos. Family Photos includes subfolders and skips movies.
+Choose a folder with up to 1,024 JPG or JPEG photos. Family Photos includes subfolders and skips movies. Your originals stay untouched. Nothing gets uploaded.
 
 From the repository root, run these commands with Node.js 24 and pnpm. Replace the path with your folder.
 
@@ -42,9 +42,7 @@ pnpm photos "/path/to/photos"
 
 Your browser opens a shelf of albums by year. Photos with no camera date go in Unknown date.
 
-Your originals stay untouched. Nothing gets uploaded.
-
-Press Ctrl+C to stop the viewer and clear its previews. If the process crashes or cleanup fails, delete that session’s `.context/tmp/photos-*` folder after the viewer stops.
+Press Ctrl+C to stop the viewer and clear its previews. If cleanup fails, delete the folder named in the warning. After a crash, check `.context/tmp/` for that session’s `photos-` folder.
 
 <details>
 <summary>Preview limits</summary>
