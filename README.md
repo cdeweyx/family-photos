@@ -42,7 +42,7 @@ pnpm photos "/path/to/photos"
 
 Your browser opens a shelf of albums by year. Photos with no camera date go in Unknown date.
 
-Press Ctrl+C to stop the viewer and clear its previews. If cleanup fails, delete the folder named in the warning. After a crash, check `.context/tmp/` for that session’s `photos-` folder.
+Press Ctrl+C to stop the viewer and clear its previews. If cleanup fails, delete the folder named in the warning. After a crash, delete only that session’s folder under `.context/tmp/`. Its name starts with `photos-`.
 
 <details>
 <summary>Preview limits</summary>
