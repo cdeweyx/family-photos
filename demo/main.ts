@@ -4,13 +4,14 @@ import scenes from './manifest.json'
 
 const library = collection(scenes, document.baseURI)
 
-// Static hosts can ignore Range, leaving Chromium unable to seek. Both players
-// read the URL synchronously, so prepare the five tiny clips (1.4 MB total)
-// before opening. The browser releases their URLs with this document.
-await Promise.allSettled([...library.media.values()].map(async media => {
-  if (!media.video) return
-  const response = await fetch(media.video, { signal: AbortSignal.timeout(8000) })
-  if (response.ok) media.video = URL.createObjectURL(await response.blob())
-}))
+// Static hosts can ignore Range. Prepare seekable clips in parallel, but only
+// wait for a clip when someone actually opens it. Keep its URL as a fallback.
+for (const media of library.media.values()) {
+  const url = media.video
+  if (typeof url !== 'string') continue
+  media.video = fetch(url, { signal: AbortSignal.timeout(8000) })
+    .then(async response => response.ok ? URL.createObjectURL(await response.blob()) : url)
+    .catch(() => url)
+}
 
 void showViewer(library)

@@ -67,7 +67,11 @@ class Shot {
       s.wake()
     })
   }
-  private film(front: boolean, lent?: Lent) {
+  private film(front: boolean, lent?: Lent, url = lent ? '' : videoUrl(this.it)) {
+    if (typeof url !== 'string') {
+      void url.then(src => { if (!this.gone) this.film(front, undefined, src) })
+      return
+    }
     const { it, s } = this, el = lent?.el ?? document.createElement('video')
     this.el = el
     if (lent) { this.tex = lent.tex; this.sound = lent.sound; this.from = clamp(el.currentTime, it.a!, it.b! - 1); this.on = !el.paused }
@@ -77,7 +81,7 @@ class Shot {
       el.playsInline = true
       el.muted = s.muted
       el.preload = 'auto'
-      el.src = `${videoUrl(it)}#t=${this.from}`
+      el.src = `${url}#t=${this.from}`
       el.addEventListener('loadedmetadata', () => { if (Math.abs(el.currentTime - this.from) > 0.5) el.currentTime = this.from })
       el.addEventListener('error', () => { this.broken = true; if (!this.gone) void asked() })
     }

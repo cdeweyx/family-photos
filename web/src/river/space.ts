@@ -1802,7 +1802,12 @@ export class Space {
       this.videoFresh = false
     }
   }
-  private startVideo(i: number) {
+  private startVideo(i: number, url = videoUrl(this.items[i])) {
+    this.videoFor = i
+    if (typeof url !== 'string') {
+      void url.then(src => { if (this.videoFor === i && !this.video) this.startVideo(i, src) })
+      return
+    }
     const it = this.items[i]
     const el = document.createElement('video')
     el.playsInline = true
@@ -1812,9 +1817,8 @@ export class Space {
     const from = clamp(this.startAt.get(it.id) ?? opensAt(it), it.a!, it.b! - 0.5)
     this.videoCut = cuts(it, from)
     this.startAt.delete(it.id)
-    el.src = `${videoUrl(it)}#t=${from}`
+    el.src = `${url}#t=${from}`
     this.video = el
-    this.videoFor = i
     // Nothing left over from the film before. Asked for a frame that hasn't come yet, Safari stops the whole page for up to a second.
     this.videoFresh = false
     const tick = () => {
@@ -1846,13 +1850,13 @@ export class Space {
     this.onVideo(el)
   }
   private stopVideo() {
+    this.videoFor = -1
     if (!this.video) return
     // The picture is gone at once. The sound takes a quarter of a second to follow.
     const el = this.video, sound = this.sound
     el.onpause = el.onplay = el.onerror = null
     void (el.paused ? Promise.resolve() : sound!.to(0, 250)).then(() => { el.pause(); el.removeAttribute('src'); el.load(); sound!.close() })
     this.video = this.sound = null
-    this.videoFor = -1
     this.gpu.drop(this.videoTex)
     this.videoTex = null
     this.videoSince = 0
