@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Turn a folder of photos into yearly albums.<br>
+  Turn photos into yearly albums.<br>
   <strong><a href="https://photos-demo.conordewey.com/">Try demo</a></strong> ·
   <a href="#use-your-own-photos">Use your own photos</a>
 </p>
@@ -26,7 +26,7 @@ Install Node.js 24 and pnpm. From the repository root, run these commands with y
 
 ```sh
 pnpm install
-pnpm photos "/path/to/photos"
+pnpm photos ../photos
 ```
 
 Your browser opens a shelf of albums by year. Photos with no camera date go in Unknown date.
