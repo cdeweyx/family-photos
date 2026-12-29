@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { lstat, mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import preact from '@preact/preset-vite'
 import { build } from 'vite'
 import { staticViewer } from '../web/src/static/build.ts'
@@ -82,7 +82,14 @@ export async function withScratch(input: string, run: (folder: string, scratch: 
     if (!(await lstat(dir)).isDirectory()) throw new Error()
   }
   const scratch = await mkdtemp(join(tmp, 'photos-'))
-  try { await run(folder, scratch) } finally { await rm(scratch, { recursive: true, force: true }) }
+  try {
+    await run(folder, scratch)
+  } finally {
+    try { await rm(scratch, { recursive: true, force: true }) } catch {
+      console.warn(`Couldn’t remove previews. Delete .context/tmp/${basename(scratch)} to clear them.`)
+      process.exitCode = 1
+    }
+  }
 }
 
 async function main(args: string[]) {
