@@ -256,7 +256,7 @@ function stepOut(): boolean {
 const HOVERS = matchMedia('(hover: hover)').matches
 function keys(e: KeyboardEvent): boolean {
   const s = live.space!
-  if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !e.metaKey)) { seek(); return true }
+  if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !e.metaKey)) return seek()
   if (e.metaKey || e.ctrlKey || e.altKey) return false
   if (show.value) {
     if (e.key === ' ') { if ((e.target as Element).closest?.('.show button')) return false; pause() }

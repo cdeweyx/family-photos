@@ -47,6 +47,7 @@ export function buildIndex(cat: Catalog): Index {
       it.notes?.forEach((t) => add(t, i, text, title))
       names.get(it.id)?.forEach((t) => add(t, i))
       lanes.get(it.id)?.forEach((t) => add(t, i))
+      if (!it.d) { add('unknown date', i); continue }
       for (let y = yearOf(it.t); y <= yearOf(it.t2); y++) { let s = years.get(y); if (!s) years.set(y, (s = new Set())); s.add(i) }
       if (it.d.length > 4 && it.t2 - it.t < 130) for (let d = dayToDate(it.t), end = dayToDate(it.t2); d <= end; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))) add(MONTHS[d.getUTCMonth()], i)
     }
@@ -64,13 +65,13 @@ export const SKIP = new Set(['the', 'a', 'an', 'of', 'in', 'on', 'at', 'and', 'w
 export function find(ix: Index, q: string, spoken = true): Set<number> {
   const list = words(q).filter((w) => !SKIP.has(w))
   let out: Set<number> | null = null
-  const decade = /^(?:19|20)?(\d)0s$/
+  const decade = /^(18|19|20)?(\d)0s$/
   list.forEach((w, n) => {
     let hits = new Set<number>()
     const d = decade.exec(w)
-    const y = /^(19|20)\d\d$/.exec(w)
+    const y = /^(18|19|20)\d\d$/.exec(w)
     if (d) {
-      const start = Number(d[1]) * 10 + (Number(d[1]) < 3 ? 2000 : 1900)
+      const start = Number(d[2]) * 10 + (d[1] ? Number(d[1]) * 100 : Number(d[2]) < 3 ? 2000 : 1900)
       for (let k = start; k < start + 10; k++) ix.years.get(k)?.forEach((i) => hits.add(i))
     } else if (y) hits = new Set(ix.years.get(Number(w)) ?? [])
     else {
