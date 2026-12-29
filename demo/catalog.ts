@@ -10,6 +10,7 @@ export interface Scene {
   characters: string[]
   alt: string
   duration?: number
+  featured?: boolean
 }
 
 export const micro = { stamp: 'demo', pages: 1, cell: 64, page: 512 }
@@ -31,11 +32,13 @@ export function collection(scenes: Scene[], base: string): Library {
   const media: Library['media'] = new Map()
   const cast = new Map<string, Person>()
   const catalog: Catalog = { made: 'demo', micro, items: [], moments: [], videos: [], people: [], gaps: [] }
-  scenes.forEach(({ id, date, title, place, occasion, characters, alt, duration }, i) => {
+  scenes.forEach(({ id, date, title, place, occasion, characters, alt, duration, featured }, i) => {
     const jpg = url(`${id}.jpg`)
     const t = (Date.parse(date) - Date.UTC(1900, 0, 1)) / 86400000
+    // Keep the chosen covers and films up front when earlier photos join the album.
+    const q = featured ? 1 : 0.5
     const item: Item = {
-      id, k: 'p', w: 1200, h: 900, q: 1, c: '#eadbc4', src: id, name: title, cap: alt,
+      id, k: 'p', w: 1200, h: 900, q, c: '#eadbc4', src: id, name: title, cap: alt,
       d: date, t, t2: t, conf: 4, ev: ['Fictional date from the illustrated album'],
     }
     media.set(id, { s: jpg, m: jpg, l: jpg, ...(duration && { video: url(`${id}.mp4`) }) })
@@ -45,11 +48,11 @@ export function collection(scenes: Scene[], base: string): Library {
     }
     catalog.items.push(item)
     catalog.moments.push({ id, from: i, to: i + 1, hero: id, t, t2: t, conf: item.conf, title, place, tradition: occasion })
-    // The first character leads this scene in Person. Frame the illustration as a whole.
+    // Favor the lead character for both the Person cover and the search thumbnail.
     characters.forEach((name, n) => {
       const ref = `${id}-${n}`
       if (!cast.has(name)) cast.set(name, { id: `c${cast.size}`, name, era: 'camera', faces: [], hero: ref })
-      cast.get(name)!.faces.push({ id: ref, item: id, box: n ? [0.1, 0.1, 0.8, 0.8] : [0, 0, 1, 1] })
+      cast.get(name)!.faces.push({ id: ref, item: id, q: n ? 0 : q, box: n ? [0.1, 0.1, 0.8, 0.8] : [0, 0, 1, 1] })
     })
   })
   catalog.people = [...cast.values()]

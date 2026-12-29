@@ -1,12 +1,27 @@
 import { expect, test } from 'vitest'
 import { assets, collection, type Scene } from '../demo/catalog.ts'
+import scenes from '../demo/manifest.json' with { type: 'json' }
 import { mediaUrl, sheetUrl, useLibrary, videoUrl } from '../web/src/static/media.ts'
 import { bound } from '../web/src/river/binding.ts'
 import { buildIndex, find } from '../web/src/river/find.ts'
+import { everything } from '../web/src/river/layout.ts'
 
 const scene: Scene = { id: 'park', title: 'Swing', date: '2001-06-10', place: 'Park', occasion: 'Play', characters: ['Fox'], alt: 'A fox on a swing.' }
 const film = { ...scene, id: 'lake', title: 'Paddling', date: '2002-06-10', duration: 3 }
 const root = 'https://example.invalid/album/'
+
+test('each demo character has a book and search finds every appearance', () => {
+  const { catalog } = collection(scenes, root)
+  const names = ['Birdie', 'Kiddo', 'Mamma', 'Pip', 'Poppa']
+  expect(catalog.people.map(p => p.name).sort()).toEqual(names)
+  const shelf = everything(catalog.items, bound(catalog, 'person'), { w: 1200, h: 800, pad: 20 })
+  expect(shelf.boxes?.map(b => b.text).sort()).toEqual(names)
+  const index = buildIndex(catalog)
+  for (const name of names) {
+    const appearances = scenes.flatMap((s, i) => s.characters.includes(name) ? [i] : [])
+    expect(find(index, name)).toEqual(new Set(appearances))
+  }
+})
 
 test('only listed fictional assets can enter a build', () => {
   expect(assets([scene, film])).toEqual(['park.jpg', 'lake.jpg', 'lake.mp4'])
