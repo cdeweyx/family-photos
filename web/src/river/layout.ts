@@ -163,7 +163,10 @@ export function everything(items: Item[], groups: Group[], s: Stage): Layout {
       const q = plume(j, m, sw * 0.98, tall), a = Math.sqrt(aspect(items[i])), big = lead.has(i)
       let e = each * (0.78 + 0.5 * rnd(i, 41)), px = q.x, pz = q.z
       if (big) { e = Math.min(sw * (m < 8 ? 0.6 : 0.78), Math.max(each * 1.8, q.r * 1.2)); px = (l % 2 ? 0.2 : -0.2) * q.r; pz = Math.max(q.r * 2.05, sw * 0.8); l++; out.lead![i] = 1; e = Math.min(e, (sw * 0.92) / a); const side = Math.max(0, sw * 0.54 - (e * a) / 2); px = Math.min(side, Math.max(-side, px)) }
-      if (ILLUSTRATED && small && upright && big && m <= 3) e = Math.max(e, sw * 0.54)
+      if (ILLUSTRATED && small && upright && big && m <= 3) {
+        e = Math.max(e, sw * 0.58)
+        if (m > 1) q.y = q.y * 0.86 - tall * 0.04
+      }
       // Nearer the eye is larger and farther from the middle. So a big one is placed by what you'll see: over its own book, and never across the one beside it.
       if (big && !small && wide <= room + 1) {
         const near = 1 - (pz + 30) / 1500, mid = (s.w - s.pad * 2) / 2
