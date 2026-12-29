@@ -1,6 +1,6 @@
-import { mkdir, mkdtemp, opendir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, opendir, readFile, readdir, rm, rmdir, stat, symlink, writeFile } from 'node:fs/promises'
 import { get } from 'node:http'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { collect } from '../scripts/photos-library.ts'
@@ -13,7 +13,7 @@ import { nameOf } from '../web/src/river/keep.ts'
 
 vi.mock('node:fs/promises', async (load) => {
   const fs = await load<typeof import('node:fs/promises')>()
-  return { ...fs, opendir: vi.fn(fs.opendir) }
+  return { ...fs, opendir: vi.fn(fs.opendir), rm: vi.fn(fs.rm) }
 })
 
 const tmp = resolve('.context/tmp')
@@ -119,6 +119,26 @@ describe('local photo command', () => {
       expect(catalog.moments).toHaveLength(1)
       expect(available(catalog).search).toBe(false)
     })
+  })
+
+  it('reports failed cleanup after cancellation without exposing the source or replacing the abort', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const previous = process.exitCode, stop = AbortSignal.abort()
+    let used = ''
+    try {
+      process.exitCode = 0
+      await expect(withScratch(dir, async (folder, scratch) => {
+        used = scratch
+        vi.mocked(rm).mockRejectedValueOnce(new Error(folder))
+        stop.throwIfAborted()
+      })).rejects.toBe(stop.reason)
+      expect(warn.mock.calls).toEqual([[`Couldn’t remove previews. Delete .context/tmp/${basename(used)} to clear them.`]])
+      expect(process.exitCode).toBe(1)
+    } finally {
+      process.exitCode = previous
+      warn.mockRestore()
+      if (used) await rmdir(used)
+    }
   })
 
   it('cleans each interrupted run and refuses a folder containing its own scratch', async () => {
