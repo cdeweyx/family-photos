@@ -22,6 +22,7 @@ export function mediaUrl(it: Item, size: 's' | 'm' | 'l', restored = true): stri
   if (size === 'l') return r ? `/lib/media/r/l/${it.id}.jpg${version(it)}` : it.k === 'p' ? `/original/${it.id}${version(it)}` : `/lib/media/m/${it.id}.jpg${version(it)}`
   return r ? `/lib/media/r/${size}/${it.id}.jpg${version(it)}` : `/lib/media/${size}/${it.id}.jpg${version(it)}`
 }
+export const sheetUrl = (page: string, stamp: string) => `/lib/media/micro-${page}.jpg?${stamp}`
 export const flipUrl = (it: Item) => `/lib/media/flip/${it.id}.jpg${version(it)}`
 /** The whole tape on this Mac. Online, a file with only this scene in it. */
 export const videoUrl = (it: Item) => (it.z ? `/original/${it.id}${version(it)}` : `/original/${it.v}`)

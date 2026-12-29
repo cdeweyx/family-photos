@@ -1,7 +1,20 @@
-#!/bin/sh
-# Refuse family media and catalog data, even when force-added.
-bad=$(git diff --cached --name-only --diff-filter=ACMR | grep -iE '(^|/)(library|media|site|built)/|\.(jpe?g|png|webp|avif|heic|gif|tiff?|mp4|mov|m4a|wav|mp3|xlsx|sqlite[^/]*|db|vtt|srt)$|\.catalog\.json$' || true)
-[ -z "$bad" ] && exit 0
-echo "Family media or catalog data can't be committed:" >&2
-echo "$bad" >&2
-exit 1
+#!/usr/bin/env node
+// Refuse family media and catalog data, even when force-added.
+import { execFileSync } from 'node:child_process'
+import { approvedBlob } from '../demo/artwork.ts'
+
+const protectedPath = /(^|\/)(library|media|site|built)(\/|$)|\.(jpe?g|png|webp|avif|heic|gif|tiff?|mp4|mov|m4a|wav|mp3|xlsx|sqlite[^/]*|db|vtt|srt|catalog\.json)$/i
+// Raw records pair staged modes and object IDs with NUL-terminated paths.
+// Treat a rename as deletion + addition so the destination always gets checked.
+const records = execFileSync('git', [
+  'diff', '--cached', '--raw', '--no-abbrev', '--no-renames', '--no-ext-diff', '--diff-filter=AMT', '-z', '--',
+]).toString('latin1').split('\0')
+
+for (let i = 0; i < records.length - 1; i += 2) {
+  const [, mode, , blob] = records[i].split(' ')
+  const path = records[i + 1]
+  if (!protectedPath.test(path)) continue
+  if (mode === '100644' && approvedBlob(path, blob)) continue
+  console.error("Family media or catalog data can't be committed:", JSON.stringify(path))
+  process.exitCode = 1
+}

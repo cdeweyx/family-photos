@@ -1,6 +1,6 @@
 import type { Job, Pixels } from './decode.worker.ts'
 import type { Catalog, Item } from './types.ts'
-import { flipUrl, mediaUrl } from './catalog.ts'
+import { flipUrl, mediaUrl, sheetUrl } from './catalog.ts'
 import { shut } from './shut.ts'
 
 type Done = (levels: Pixels[] | null) => void
@@ -278,7 +278,7 @@ export class Textures {
     this.gl = gl
     this.per = (page / cell) ** 2
     this.up = new Uint8Array(pages)
-    this.sheets = new Pool(gl, this.dec, this.can, Array.from({ length: pages }, (_, i) => ({ id: String(i) }) as Item), { cell: [page, page], grid: [1, 1], layers: pages, mips: Math.log2(cell) - 1, inflight: 3, url: (it) => `/lib/media/micro-${it.id}.jpg?${stamp}`, rot: false, stays: true })
+    this.sheets = new Pool(gl, this.dec, this.can, Array.from({ length: pages }, (_, i) => ({ id: String(i) }) as Item), { cell: [page, page], grid: [1, 1], layers: pages, mips: Math.log2(cell) - 1, inflight: 3, url: (it) => sheetUrl(it.id, stamp), rot: false, stays: true })
     const n = made.length
     this.ink = new Uint8Array(TINTS * Math.ceil(n / TINTS) * 4)
     made.forEach((it, i) => { const c = parseInt(it.c?.replace('#', '') ?? '', 16); const v = Number.isNaN(c) ? 0xb9c0c6 : c; this.ink[i * 4] = v >> 16; this.ink[i * 4 + 1] = (v >> 8) & 255; this.ink[i * 4 + 2] = v & 255 })
