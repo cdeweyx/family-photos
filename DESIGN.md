@@ -13,7 +13,7 @@
 **Borrowed from.** Cloth-bound albums: dyed book cloth, gilt page edges, a window in the cover, a stamped title, a silk ribbon.
 **The loud thing.** The pictures. Nothing the interface draws competes with them.
 
-**Mark.** The spine of an album: navy cloth, two gilt bands, the family's name stamped in gold. The family's own drawing lives in the library (`docs/library.md`), never in the repo. Without one, the name is set in Goudy.
+**Mark.** The spine of an album: navy cloth, two gilt bands, the family's name stamped in gold. The family's own drawing lives in the library (`docs/library.md`), never in the repo. Without one, the family site sets the name in Goudy. The demo and local folder viewer use the hand-lettered “Family Photos” spine (`docs/readme/spine.svg`).
 **Voice.** Warm, short, and rare. Title Case for anything you press or choose ("Year", "All Years", "Search") and for the names of albums ("On Stage"). Sentence case for anything it tells you, and for what Save photo says, since its words turn into the answer. Never "assets", "media", "content", "library" or "archive" on a button.
 
 **Motion principles.** The hand leads (a move starts within two frames and can be caught at any point). Things keep their identity (the one rule). The room stays put: pictures move, and the wall behind them doesn't change.

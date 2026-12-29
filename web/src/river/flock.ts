@@ -1,7 +1,7 @@
 // Every print, every frame, while the books are shut: in the column over its book, up in the air with all the others, or on its way down to a page.
 // A print never appears or goes away here. It only moves.
 import { clamp, lerp, smooth } from '../core/spring.ts'
-import { EYE, adrift, inTheAir, rnd, turnOf, type Pose } from './air.ts'
+import { EYE, ILLUSTRATED, adrift, inTheAir, rnd, turnOf, type Pose } from './air.ts'
 import { RAISE, lift as forward, tilt } from './books.ts'
 import { worth } from './layout.ts'
 import type { Space } from './space.ts'
@@ -91,8 +91,11 @@ export class Flock {
     const under = (i: number) => big[s.bandOfItem[i]]?.some((j) => j !== i && Math.abs(seen[i * 4] - seen[j * 4]) + seen[i * 4 + 2] / 2 < seen[j * 4 + 2] / 2 && Math.abs(seen[i * 4 + 1] - seen[j * 4 + 1]) + seen[i * 4 + 3] / 2 < seen[j * 4 + 3] / 2 && this.extra[i * EXTRA] < this.extra[j * EXTRA])
     for (let i = 0; i < s.n; i++) {
       const it = s.items[i], k = i * 4
-      if (!s.shown[i] || s.groupOf[i] < 0 || s.front[i] || s.layouts[0].lead![i] || it.k !== 'p' || it.dmg || (it.star ?? 0) < 0 || this.flights.has(i)) continue
-      const off = !s.home || seen[k] + seen[k + 2] < 0 || seen[k] - seen[k + 2] > W || seen[k + 1] - seen[k + 3] > H
+      if (!s.shown[i] || s.groupOf[i] < 0 || s.front[i] || it.k !== 'p' || it.dmg || (it.star ?? 0) < 0 || this.flights.has(i)) continue
+      const outside = seen[k] + seen[k + 2] < 0 || seen[k] - seen[k + 2] > W || seen[k + 1] - seen[k + 3] > H
+      // On a phone almost every illustrated print is a lead. Borrow the ones offscreen.
+      if (s.layouts[0].lead![i] && !(ILLUSTRATED && W < 700 && outside)) continue
+      const off = !s.home || outside
       // Bright ones, with someone in them.
       const c = parseInt(it.c?.slice(1) ?? '', 16) || 0x808080, bright = (0.3 * (c >> 16) + 0.59 * ((c >> 8) & 255) + 0.11 * (c & 255)) / 255
       const like = Math.random() * 0.8 + worth(it) * 0.5 + (it.face ?? 0) * 0.7 - (bright < 0.3 ? 1.2 : 0)

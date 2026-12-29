@@ -61,6 +61,6 @@ Run `pnpm check` for type checks and tests. See the [maintenance guide](docs/mai
 
 ## License
 
-The [MIT license](LICENSE) covers the original code. You can share the illustrations and films as part of the demo, its forks and their documentation. The [artwork terms](demo/ARTWORK.md) also apply to the README cover and screenshot.
+The [MIT license](LICENSE) covers the original code and the Family Photos wordmark. You can share the illustrations and films as part of the demo, its forks and their documentation. The [artwork terms](demo/ARTWORK.md) also apply to the README cover and screenshot.
 
 Third-party materials keep their own licenses. The demo build includes `NOTICE.txt`. See also the [pipeline notices](pipeline/licenses/NOTICE.md).

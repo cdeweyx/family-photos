@@ -25,4 +25,4 @@ export function mediaUrl(it: Item, size: 's' | 'm' | 'l', restored = true): stri
 export const sheetUrl = (page: string, stamp: string) => `/lib/media/micro-${page}.jpg?${stamp}`
 export const flipUrl = (it: Item) => `/lib/media/flip/${it.id}.jpg${version(it)}`
 /** The whole tape on this Mac. Online, a file with only this scene in it. */
-export const videoUrl = (it: Item) => (it.z ? `/original/${it.id}${version(it)}` : `/original/${it.v}`)
+export const videoUrl = (it: Item): string | Promise<string> => (it.z ? `/original/${it.id}${version(it)}` : `/original/${it.v}`)
