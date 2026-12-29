@@ -1,4 +1,4 @@
-"""Turns face groups into the people the app shows. Nobody gets a name here, only plain words Conor can replace.
+"""Turns face groups into the people the app shows. Nobody gets a name here, only plain words the family can replace.
 
     python -m fp.people --scenes     # find faces in the scene stills first, then build
     python -m fp.people              # build again from what's there

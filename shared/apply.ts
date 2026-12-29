@@ -1,4 +1,4 @@
-// Lays Conor's edits over the catalog. The catalog and the edits file are both left as they are.
+// Lays the family's edits over the catalog. The catalog and the edits file are both left as they are.
 import type { Catalog, Item, Moment, Person } from '../web/src/core/types.ts'
 import { isPartialDate, type Edit } from './edits.ts'
 

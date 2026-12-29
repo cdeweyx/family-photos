@@ -1,4 +1,4 @@
-// Conor's changes. Each is one line in library/edits.jsonl, newest last, so nothing is ever overwritten.
+// The family's changes. Each is one line in library/edits.jsonl, newest last, so nothing is ever overwritten.
 export type Edit =
   | { type: 'name'; group: string; name: string | null; at?: string }
   | { type: 'born'; group: string; born: string | null; at?: string }

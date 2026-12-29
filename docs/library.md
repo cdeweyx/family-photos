@@ -1,6 +1,8 @@
 # The library folder
 
-Everything made from the originals lives in one folder, set by `FAMILY_LIBRARY` (default: `library/` in the main checkout). The originals folder is `FAMILY_ORIGINALS` (default `~/Documents/personal/family-photos`) and is only ever opened for reading.
+Set `FAMILY_ORIGINALS` to the folder that holds the originals. Otherwise the pipeline and viewer use `originals` in the main checkout’s [settings file](hosting.md#where-to-publish). Without either setting, they look in `~/Pictures/Family Photos/Originals`. They only read from that folder.
+
+The pipeline puts everything it makes in `FAMILY_LIBRARY`, which defaults to `library/` in the main checkout.
 
 `pipeline/fp/paths.py` holds both settings and the id functions. Every script imports it.
 

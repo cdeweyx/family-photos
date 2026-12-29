@@ -1,8 +1,6 @@
 # Family Photos: where it stands
 
-**The goal, in Conor's words.** Every screen is judged against it.
-
-> "I have decades of our family's photos and films. I want to open one beautiful place, see our whole life at once, and fall into it. The pictures should do the talking. Right now the site talks over them: captions, counts, buttons and features I don't need, and a background that changes color on me. It feels like software showing off. Strip it down to our pictures and an easy way through them, so polished that Dad gets it without help and I'm proud to show anyone."
+**The goal.** Show decades of family photos and films at a glance. Let people move closer until one picture fills the room. Keep captions, counts and buttons out of the way.
 
 **What it is.** One person's family archive as a single place you move through: left to right is time, in and out is closeness. It runs on one Mac and nowhere else.
 
@@ -12,24 +10,24 @@
 
 | Decision | Why |
 |---|---|
-| Space along the timeline follows how many pictures there are, not the calendar | Most of the archive is two years, and there are decades with nothing. True-scale time would be all empty space and one solid wall |
-| A year is a box on a shelf, and inside it every picture is in the thing it came in | The first look (near-black, a system font, a grid of squares) read as a demo. Four new ones were drawn on the real pictures and three critics ranked them blind. The shelf of boxes and the light table came first and second, so this is both |
+| The number of pictures determines how much space each year gets | A calendar would crowd busy years together and leave gaps between them |
+| A year is a box on a shelf, and inside it every picture is in the thing it came in | The first look (near-black, a system font, a grid of squares) read as a demo. Three critics ranked the alternatives blind. The shelf of boxes and the light table came first and second, so this is both |
 | One pale wall at every depth | A room that flipped to navy in the air and around an open picture felt like three different sites. Pictures had scored better on dark (28 of 39 blind comparisons), so an open one wins that back with size, space and a wide soft shadow. Only Play is dark |
 | It opens on the ledge, at rest | The opening zoomed in before anyone knew where they were |
 | An open picture has no words | A title, a date and a computer's description talked over it. They're kept, and search still uses them |
-| The site only shows. Naming, dates and stories happen in chat | Naming faces, telling stories, favorites, a details panel and "same age" were all features to learn, and Dad needs none of them |
-| Someone picked every lead picture by eye | A score finds sharp faces, not the picture you'd stop on. Of 70 changed leads, three blind critics preferred the new one for 48. The other 22 went back |
+| The site only shows the collection. Names, dates and stories happen in chat | Anyone can browse without learning how to label faces, add favorites or edit details |
+| Choose the lead picture by eye | A score finds sharp faces. People can pick the picture they'd stop on |
 | Every step closer makes the chosen picture bigger | It once got smaller on the way in, and people felt they'd missed |
 | A picture goes by its moment's title, in the few places one shows | Someone looked at each moment. The computer's description of one photo is kept for search |
-| Search shows what's in the picture, and turns to what's said only when nothing shows it | "Snow" is said on plenty of green lawns |
+| Search uses spoken words only when no picture matches | Someone can talk about snow while the camera shows a lawn |
 | Search goes by the pictures themselves, and by exact names, years and places | The descriptions are often plain and sometimes wrong, and "kids flying kites" found nothing unless one said just that |
 | A small text model made for these pictures answers a search, not the big one it learned from | The big one holds 1.4 GB of memory. The small one is a few megabytes and runs in the page, so it works the same online and what's typed never leaves the browser |
 | One search, up in the air | A second box inside albums looked and worked differently. One way in is one thing to learn |
 | Five whole levels of closeness, with everything in between worked out live | Each resting level can be laid out with care, and a pinch still never cuts |
 | The picture under your fingers never moves while you zoom | It's what keeps you from getting lost |
 | Every picture stays on the graphics card at 64 px, all the time | Scrubbing never shows a hole. Sharper ones arrive over the top |
-| Films play at one loudness, worked out ahead for each scene | They ranged over 15 dB, so the next one was either a whisper or a shout |
-| Originals are played and shown straight from their folder, read-only | No second copy of 28 GB of video |
+| Movies play at one loudness, set ahead of time for each scene | People can watch several scenes without adjusting the volume between them |
+| The local viewer opens originals directly from their folder in read-only mode | The library doesn't need a second copy of every film |
 | Analysis is files in one library folder, and the app reads one catalog file | It can stop, crash and restart anywhere, and the app never depends on it running |
 | Edits are an append-only list laid over the catalog | Undo is another line. Rebuilding the catalog never loses what was typed |
 | Dates carry a confidence and a reason in plain words | A guess that looks certain would spoil every date that is |
@@ -49,21 +47,19 @@
 
 ## The three directions
 
-Three timelines were built on the real pictures and scored blind by three critics.
+Three critics scored the timelines in a blind comparison.
 
 - **River** (8.0, 7.6, 8.0) won, and is this site. It's the only one that shows a whole life and a single afternoon in the same space. It began as one band of pictures and is now a ledge of albums.
 - **Flight** (7.5 from all three): time was depth, and scrubbing was flying. You couldn't see where you were in a life.
 - **Projector** (4.6, 4.4, 4.6): one picture in a dark room. Handsome, with little to explore. Play came from it.
 
-The two that lost are deleted. They're in git at `f52b1c1`.
-
 ## Where it stands
 
-The simplified site is running from the main checkout: albums, the glass, one room, one picture at a time.
+The viewer shows a shelf of albums. Open one to see its pictures, then choose a picture to see it on its own.
 
 ## Known soft spots
 
 - Descriptions and titles for photos come from a small model on this Mac. They're often plain and sometimes wrong.
 - Slide dates are mostly "about", worked out from film rolls, candles on cakes, seasons and clothes.
-- The tapes are 640 by 480 and some are damaged. Nothing was done to hide that.
+- Older tapes can have low resolution or visible damage. The viewer keeps those flaws.
 - Transcripts mishear names, so search by a spoken name can miss.

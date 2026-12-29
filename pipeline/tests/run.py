@@ -1,7 +1,10 @@
 """Runs every test_ function in this folder. Usage: python tests/run.py"""
-import importlib.util, pathlib, sys, traceback
+import importlib.util, os, pathlib, sys, traceback
 root = pathlib.Path(__file__).parent
 sys.path.insert(0, str(root.parent))
+# Test imports must never fall back to the main checkout's settings or library.
+os.environ["FAMILY_ORIGINALS"] = str(root / "made-up-originals")
+os.environ["FAMILY_LIBRARY"] = str(root / "made-up-library")
 bad = n = 0
 for f in sorted(root.glob("test_*.py")):
     spec = importlib.util.spec_from_file_location(f.stem, f)

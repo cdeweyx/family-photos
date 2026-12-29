@@ -89,7 +89,7 @@ export function worldOf(cat: Catalog, family: Record<string, string[]> = {}, ix:
     const of = cat.people.filter((p) => p.name && ids.some((id) => id === p.id || p.also?.includes(id)))
     if (of.length) names.push({ words: words(word), items: seen(of.flatMap((p) => p.faces.map((f) => f.item))), kind: 'who', born: of.length === 1 ? Number(of[0].born?.slice(0, 4)) || undefined : undefined })
   }
-  // "Pelican Road, Fogland National Park, Farland" answers to each of its parts, and a park to its own name.
+  // A place can match any part of its address, including the name of a park.
   const where = new Map<string, Set_>()
   const place = (label: string, items: Iterable<number>) => {
     for (const part of label.replace(/\(likely\)/g, '').split(',')) for (const name of [part, part.replace(/ (National Park|City)\s*$/, '')]) {
@@ -139,7 +139,7 @@ export function understand(w: World, typed: string, real: (word: string) => bool
   const take = (a: number, n: number) => { for (let k = a; k < a + n; k++) used[k] = true }
   const free = (a: number, n: number) => used.slice(a, a + n).every((u) => !u)
   const near = (word: string, want: string) => word === want || (word.length > 3 && !PLAIN.has(word) && word[0] === want[0] && !real(word) && apart(word, want, slips(want.length)) <= slips(want.length))
-  // Holidays first, so someone called Eve doesn't take Christmas Eve.
+  // Match dates before names so a person named after a month doesn't take a holiday.
   for (const [name, is] of DAYS) {
     const of = name.split(' '), a = toks.findIndex((_, k) => of.every((v, n) => !used[k + n] && stem(toks[k + n] ?? '') === stem(v)))
     if (a < 0) continue
@@ -167,7 +167,7 @@ export function understand(w: World, typed: string, real: (word: string) => bool
     const people = w.names.filter((x) => x.kind === 'who' && x.words.length > 1), half = a === toks.length - 1 && t.length > 2 && !real(t) && !w.known.has(stem(t)), kin = CALLED.test(toks[a - 1] ?? '') || RELATED.test(toks[a - 1] ?? '')
     const by = (ok: (v: string) => boolean) => people.filter((x) => x.words.some(ok))
     let hit = by((v) => v === t)
-    // "Grandma Marlow" is one of the Marlows. If the family has said who Grandma is, that's the answer. If not, a guess at which would be a stranger.
+    // A family title and surname can fit several people. Only the family can say which one they mean.
     if (kin && hit.length && !hit.some((x) => x.words[0] === t)) { if (used[a - 1]) used[a] = true; else stray = true; return }
     if (!hit.length && half) hit = by((v) => v.startsWith(t))
     if (!hit.length && t.length > 4 && !w.known.has(stem(t))) hit = by((v) => near(t, v))
@@ -178,7 +178,7 @@ export function understand(w: World, typed: string, real: (word: string) => bool
     if (hit[0].kind === 'who' && hit.length === 1) born = hit[0].born
     used[a] = true; who[a] = hit[0].kind === 'who'
   })
-  // "Aunt Ann" is Ann.
+  // A family title before a known name refers to the same person.
   toks.forEach((t, a) => { if (!used[a] && (CALLED.test(t) || RELATED.test(t)) && who[a + 1]) used[a] = true })
   const own = theirs(toks, (k) => !used[k]) || stray
   // When.
@@ -215,7 +215,7 @@ export function understand(w: World, typed: string, real: (word: string) => bool
     for (const [k, n] of w.known) if (k[0] === t[0] || k[0] === t[1]) { const far = Math.min(apart(t, k), apart(stem(t), k)); if (far <= slips(t.length)) { const s = n / 40 ** far; if (s > score) { score = s; best = k } } }
     return best
   }).join(' ')
-  // "Dad as a kid", "when Sam was little", "baby Ann": pictures from those years.
+  // "[name] as a kid", "when [name] was little" and "baby [name]" refer to childhood pictures.
   const small = born && /\b(?:as a|was|were) |^(?:little|young|baby)$/.test(left + ' ') || (born && /^(?:little|young|baby)$/.test(left)) ? SMALL.exec(left) : null
   if (small) { const until = born! + (/baby|toddler/.test(small[1]) ? 3 : 13); must.push((i) => yearOf((items[i].t + items[i].t2) / 2) <= until); left = left.replace(small[0], ' ') }
   if (FILMS.test(left)) { const rest = left.replace(FILMS, ' '); if (words(rest).some((t) => !SKIP.has(t))) { left = rest; must.push((i) => items[i].k === 's') } }
@@ -273,12 +273,12 @@ export async function answer(w: World, typed: string, look: Look | null, real?: 
   if (r && ((r.agree !== null && r.agree < 0.35) || ((odd || named) && r.stands < k.stands && !(r.agree !== null && r.agree >= k.agree)))) like = null
   // A few words that title whole moments, whose pictures don't look like them, can't be guessed at: a field on its own isn't a "field trip".
   const both = like && rest.length > 1 ? reading(w, like, new Set(w.shown.filter((i) => every(i, own, near)))).agree : null, blurry = both !== null && both < k.agree
-  // Everything typed is in what a person called it: "Sam's birthday" is that before any other birthday Sam was at. Once someone has said which ones they are, a guess has to be a good one.
+  // For a birthday search, a title naming the birthday person outranks parties they attended. Once someone identifies their birthdays, only strong guesses count.
   const whole = new Set(written(ix, words(m.text).filter((t) => !SKIP.has(t)), ix.title)), told = rest.length > 1 && pool.some((i) => every(i, title))
   const out: { i: number; s: number }[] = []
   let top = 0, backed = false
   if (like) for (const i of pool) { top = Math.max(top, like[i]); backed ||= like[i] >= k.words && says.has(i) }
-  // A harp could be on its way to Harper, who comes after everything that is one.
+  // A complete word can also start a longer name. Match the word first.
   const more = new Set(rare && !none ? [...ix.text, ...ix.near].flatMap(([v, of]) => (v !== stem(t) && start(v) ? [...of] : [])) : [])
   // Everything looks a little like anything. Unless one picture is a clear match, or its words agree, it isn't here. Where it could be a name, it has to be clearer still.
   const here = backed || top >= (odd || more.size ? k.odd : k.there)

@@ -45,7 +45,7 @@ export class Store implements Files {
       delete headers.host
       let said: string
       try {
-        const r = await fetch(url, { method, headers, body: o.body as never, signal: AbortSignal.timeout(300_000) })
+        const r = await fetch(url, { method, headers, body: o.body as never, signal: AbortSignal.timeout(300_000), redirect: url.protocol === 'http:' ? 'error' : 'follow' })
         if (r.ok || o.ok?.includes(r.status)) return r
         said = `${r.status} ${/<Code>(\w+)/.exec(await r.text())?.[1] ?? ''}`.trim()
         if ((r.status < 500 || r.status === 501) && r.status !== 429 && r.status !== 408) throw Object.assign(new Error(`The storage said no: ${said}.`), { final: true })

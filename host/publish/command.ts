@@ -12,16 +12,20 @@ import { madeUp, packUp } from './madeup.ts'
 import { clear, make, rebound, type Places, type Site } from './make.ts'
 import { dock } from './dock.ts'
 import { send, Store, sweep, type Files } from './store.ts'
+import { publishingTo, withConfig } from './settings.ts'
 
-const root = resolve(import.meta.dirname, '../..'), config = readFileSync(join(root, 'host/wrangler.jsonc'), 'utf8')
-const setting = (k: string) => new RegExp(`"${k}": "([^"]+)"`).exec(config)![1]
-const ADDRESS = setting('ADDRESS'), ACCOUNT = setting('account_id'), BUCKET = setting('bucket_name'), PROGRAM = setting('name')
+const root = resolve(import.meta.dirname, '../..')
 const args = process.argv.slice(2), has = (f: string) => args.includes(f), what = args.find((a) => !a.startsWith('-')) ?? 'publish', fake = has('--made-up'), quiet = !process.stdout.isTTY
 const home = process.env.FAMILY_KEYS ?? join(homedir(), '.config/family-photos')
 /** Made-up tries never use the real password or the real file key. */
 const file = (name: string) => join(home, fake ? `made-up-${name}` : name)
 const KEY = 'file-key', PASSWORD = 'site-password', STORAGE = 'storage-key.json', /** Which films may show the date burned into them. It names scenes, so it stays on this Mac. */ DATED = 'shown-with-date.json', /** Names of people outside the family, to leave out of titles and captions (`titles`), and the few to leave out of the spoken words too (`everywhere`), what to say another way (`swaps`, pairs), and what can't go up at all (`never`). Also only on this Mac. */ OTHERS = 'names-left-out.json'
 const stop = (s: string): never => { console.error(s); process.exit(1) }
+const target = (() => {
+  try { return publishingTo(what, fake, has('--dry-run'), process.env.FAMILY_STORAGE) }
+  catch (e) { return stop((e as Error).message) }
+})()
+const remote = () => target ?? stop('This command has no remote destination.')
 const save = (f: string, s: string) => { mkdirSync(dirname(f), { recursive: true, mode: 0o700 }); writeFileSync(f, s, { mode: 0o600 }); chmodSync(f, 0o600) }
 
 function fileKey(make = false): string {
@@ -33,6 +37,7 @@ let opened: Files | null = null
 async function store(): Promise<Files> {
   if (opened) return opened
   if (process.env.FAMILY_STORAGE) { const [endpoint, bucket, id, secret] = process.env.FAMILY_STORAGE.split(' '); return (opened = new Store({ endpoint, bucket, id, secret }, null)) }
+  const { account: ACCOUNT, bucket: BUCKET } = remote()
   const f = join(home, STORAGE)
   if (!existsSync(f)) return (opened = await dock({ root, account: ACCOUNT, bucket: BUCKET, fileKey: fileKey() }))
   const { id, secret } = JSON.parse(readFileSync(f, 'utf8')) as { id: string; secret: string }
@@ -40,12 +45,13 @@ async function store(): Promise<Files> {
 }
 /** Cloudflare's own tool, with nothing private on the command line. */
 function wrangler(list: string[], input?: string, may = false): string {
-  const r = spawnSync(join(root, 'node_modules/.bin/wrangler'), [...list, '--config', 'host/wrangler.jsonc'], { cwd: root, input: input ?? '', encoding: 'utf8', env: { ...process.env, WRANGLER_HIDE_BANNER: 'true', CI: '1' } })
+  const r = withConfig(join(root, 'host/wrangler.jsonc'), remote(), (config) => spawnSync(join(root, 'node_modules/.bin/wrangler'), [...list, '--config', config], { cwd: root, input: input ?? '', encoding: 'utf8', env: { ...process.env, WRANGLER_HIDE_BANNER: 'true', CI: '1' } }))
   if (r.status !== 0 && !may) stop(`Cloudflare's tool said no:\n${(r.stderr || r.stdout).trim().slice(-1500)}`)
   return r.status === 0 ? r.stdout : ''
 }
 /** Whether the site answers nobody. It takes Cloudflare a few seconds to tell every door, so it has to say so five times running. */
 async function closed(): Promise<boolean> {
+  const { address: ADDRESS } = remote()
   for (let n = 0, until = Date.now() + 45_000; Date.now() < until; await new Promise((r) => setTimeout(r, 500))) { n = (await fetch(ADDRESS, { signal: AbortSignal.timeout(5000) }).then((r) => r.status, () => 0)) === 503 ? n + 1 : 0; if (n >= 5) return true }
   return false
 }
@@ -58,8 +64,8 @@ function password(): string {
 }
 const mb = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(2)} GB` : `${(n / 1e6).toFixed(1)} MB`)
 const say = (s: string) => { if (!quiet) process.stdout.write(`\r\x1b[K${s}`); else if (/00 of|Made a film|Waiting|Took/.test(s)) console.log(s) }
-const real: Omit<Places, 'key'> = { library: paths.library, originals: paths.originals, out: resolve(process.env.FAMILY_SITE ?? join(dirname(paths.library), 'site')) }
-const open = existsSync(join(real.out, 'live')), madeUpAt = resolve(process.env.FAMILY_MADE_UP ?? join(root, '.context/tmp/made-up'))
+const real: Omit<Places, 'key'> = { library: paths.library, originals: fake ? '' : paths.originals, out: resolve(process.env.FAMILY_SITE ?? join(dirname(paths.library), 'site')) }
+const open = !!target && existsSync(join(real.out, 'live')), madeUpAt = resolve(process.env.FAMILY_MADE_UP ?? join(root, '.context/tmp/made-up'))
 const places = async (): Promise<Places> => {
   const key = fileKey(true)
   if (!fake) { mkdirSync(real.out, { recursive: true }); const list = file(DATED); if (!existsSync(file(OTHERS))) stop(`${file(OTHERS)} is missing, so there's no way to know which names stay home. Nothing was published.`); const left = JSON.parse(readFileSync(file(OTHERS), 'utf8')) as { titles: string[]; everywhere: string[]; swaps: [string, string][]; never: string[] }; if (![left.titles, left.everywhere, left.swaps, left.never].every(Array.isArray) || left.swaps.some((w) => w.length !== 2)) stop(`${file(OTHERS)} needs four lists, "titles", "everywhere", "swaps" and "never". Nothing was published.`); return { ...real, key, others: left.titles, unsaid: left.everywhere, swaps: left.swaps, never: left.never, dated: existsSync(list) ? JSON.parse(readFileSync(list, 'utf8')) as string[] : [] } }
@@ -113,6 +119,7 @@ const jobs: Record<string, () => Promise<void>> = {
   },
   /** Puts up a new page around the list that's already up. The library isn't read, so it doesn't matter what state it's in. Nothing is taken away: the page before this one stays in storage, where nobody can reach it, until the next ./publish. */
   async page() {
+    const { address: ADDRESS } = remote()
     if (!fake && !open) stop('The site has nothing up yet. Run ./publish first.')
     const door = await fetch(`${ADDRESS}/`, { method: 'POST', redirect: 'manual', headers: { origin: ADDRESS }, body: new URLSearchParams({ password: password() }) }), cookie = /(?:__Host-)?door=[^;]+/.exec(door.headers.get('set-cookie') ?? '')?.[0]
     if (!cookie) stop("The site didn't take the password, so there's no reading what's up. Nothing was published.")
@@ -151,6 +158,7 @@ const jobs: Record<string, () => Promise<void>> = {
   },
   /** Makes the program, the storage and the keys. Safe to run again. */
   async setup() {
+    const { address: ADDRESS, bucket: BUCKET } = remote()
     fileKey(true)
     const pass = password()
     if (!wrangler(['r2', 'bucket', 'info', BUCKET], undefined, true)) wrangler(['r2', 'bucket', 'create', BUCKET])
@@ -172,6 +180,7 @@ const jobs: Record<string, () => Promise<void>> = {
   },
   /** Shuts the door first, since that takes seconds. Then the pictures. */
   async down() {
+    const { address: ADDRESS } = remote()
     wrangler(['secret', 'delete', 'PASSWORD'], 'y\n', true)
     // Cloudflare's tool also says no when the password is already gone, so the site itself has the last word.
     const shut = await closed()
@@ -187,6 +196,7 @@ const jobs: Record<string, () => Promise<void>> = {
   },
   async up() { secrets({ PASSWORD: password() }); await jobs.publish() },
   async check() {
+    const { address: ADDRESS, bucket: BUCKET } = remote()
     const p = await places(), last = join(p.out, 'last.json')
     if (!existsSync(last)) stop('Nothing has been published yet.')
     const wrong = await check({ address: ADDRESS, password: password(), sample: JSON.parse(readFileSync(last, 'utf8')).sample, hidden: JSON.parse(readFileSync(last, 'utf8')).hidden, store: await store() })
@@ -197,6 +207,6 @@ const jobs: Record<string, () => Promise<void>> = {
   },
 }
 /** The family's own site is up. There's one address, so trying things with the made-up family there would swap the real password for the throwaway one. */
-if (fake && open && !has('--dry-run') && !(process.env.FAMILY_STORAGE && what === 'publish')) stop('The real site is up, so the made-up family has to stay on this Mac: node host/local.ts.')
+if (fake && open) stop('The real site is up, so the made-up family has to stay on this Mac: node host/local.ts.')
 if (!(what in jobs)) stop('Use ./publish, or ./publish with one of: --dry-run, page, convert, clear, setup, key, password, deploy, check, down, up.')
 try { await jobs[what]() } catch (e) { stop((e as Error).message) } finally { (opened as Files | null)?.close() }
