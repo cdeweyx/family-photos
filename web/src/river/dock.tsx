@@ -6,7 +6,7 @@ import type { Catalog, Item } from '../core/types.ts'
 import { held, type Marble, type Slot } from './glass.ts'
 import { ART, NAME, by, level, live, narrowed, open, ready } from './store.ts'
 import { WAYS, bindBy, bindOnly, light, widen } from './views.ts'
-import { named, pictured, placeName, portrait } from './binding.ts'
+import { available, named, pictured, placeName, portrait } from './binding.ts'
 import { buildIndex, says } from './find.ts'
 import { asker } from './ask.ts'
 import { showable } from './groups.ts'
@@ -43,9 +43,11 @@ const clear = (): [number, number, number, number] | null => { const r = documen
 /** Looking for something, from the keyboard or anywhere else. */
 export function seek() {
   const s = live.space!
+  if (!available(s.cat).search) return false
   end()
   typed = true
   if (choosing.value) document.querySelector<HTMLInputElement>('.find input')?.focus(); else s.throwUp()
+  return true
 }
 
 export function Dock({ cat }: { cat: Catalog }) {
@@ -81,6 +83,7 @@ const once = <T,>(make: (cat: Catalog, key: string) => T) => { const had = new W
 const indexOf = once((cat) => buildIndex(cat)), askOf = once((cat) => asker(cat, () => indexOf(cat))), offered = once((cat, _shape) => wordsOf(cat, offer(innerWidth, innerHeight)))
 
 function Bar({ cat }: { cat: Catalog }) {
+  const options = available(cat), ways = WAYS.filter((w) => options[w.id])
   const set = narrowed.value, asking = choosing.value, [shape, setShape] = useState(shapeOf), words = offered(cat, shape)
   const main = useGlass('main'), look = useGlass('find'), go = useGlass('play')
   const [text, setText] = useState(''), q = useRef(''), [n, setN] = useState(-1), [took, setTook] = useState(-1), [balls, setBalls] = useState<Marble[]>([])
@@ -98,7 +101,7 @@ function Bar({ cat }: { cat: Catalog }) {
   const place = (list: Marble[], k = -1) => {
     const at = seats([0, 1, 2].map((k) => words.filter((w) => w.kind === k).length), innerWidth, innerHeight)
     const left = q.current.trim() ? list.filter((m) => m.on) : []
-    if (q.current.trim() && k < 0) {
+    if ((!list.length || q.current.trim()) && k < 0) {
       // What you're typing: any names it could be in one row, and under them the way to what's been found.
       const low = lying(), r = Math.min(at[0]?.r ?? 40, innerWidth / Math.max(3, left.length) / 2.9), dx = low ? Math.min(104, (innerWidth - 40) / left.length) : r * 2 + (innerWidth < 700 ? 22 : 56), y = Math.max(innerHeight * 0.44 - 52, low ? TOP + r : 0)
       left.forEach((m, i) => Object.assign(m, { x: innerWidth / 2 + (i - (left.length - 1) / 2) * dx, y, r }))
@@ -194,12 +197,13 @@ function Bar({ cat }: { cat: Catalog }) {
   useEffect(() => setGoing(null), [by.value])
   const choose = (w: typeof WAYS[number]) => { if (grab.current.moved) return void (grab.current.moved = false); setGoing(bindBy(cat, w.id) && w.id !== by.value ? w.id : null) }
   const at = going ?? by.value, small = SMALL.value
-  const field = <label class="find" ref={look as never}><Icon.Search /><input ref={input} value={text} placeholder={words[took]?.text ?? 'Search'} aria-label="Search for a name, a place, a year, or something in the picture" spellcheck={false} autocomplete="off" enterkeyhint="search"
+  const prompt = ways.length === 1 && cat.items.some((i) => i.d) ? 'Search by year' : 'Search'
+  const field = <label class="find" ref={look as never}><Icon.Search /><input ref={input} value={text} placeholder={words[took]?.text ?? prompt} aria-label={ways.length > 1 ? 'Search for a name, a place, a year, or something in the picture' : prompt} spellcheck={false} autocomplete="off" enterkeyhint="search"
       onInput={(e) => type(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') enter(); if (e.key === 'Escape') { if (text) type(''); else s.settle(); e.stopPropagation() } }} />
       <button aria-label={text ? 'Clear' : 'Put them back'} onClick={(e) => { e.preventDefault(); if (text) { type(''); input.current?.focus() } else s.settle() }}><Icon.Close /></button></label>
   const chip = set && <div class="find set" ref={look as never}><button class="what" onClick={() => s.throwUp()} aria-label={`Showing ${set.label}. Search for something else`}><Icon.Search /><span>{set.label}</span></button><button aria-label="Show everything again" onClick={() => widen(cat)}><Icon.Close /></button></div>
-  const search = <button class="find" ref={look as never} onClick={() => s.throwUp()} aria-label="Search"><Icon.Search /><span>Search</span></button>
-  const four = <div class="bar" ref={main as never} role="group" aria-label="Books by"
+  const search = options.search && <button class="find" ref={look as never} onClick={() => s.throwUp()} aria-label="Search"><Icon.Search /><span>Search</span></button>
+  const switcher = ways.length > 1 && <div class="bar" ref={main as never} role="group" aria-label="Books by"
     onPointerDown={(e) => { if (e.button) return; grab.current = { x: e.clientX, on: true, moved: false, id: e.pointerId } }}
     onPointerMove={(e) => {
       const g = grab.current
@@ -208,7 +212,7 @@ function Bar({ cat }: { cat: Catalog }) {
       if (g.moved) { s.glass.hold = e.clientX; s.glass.chosen = under(e.clientX); s.wake() }
     }}
     onPointerUp={(e) => drop(e, true)} onPointerCancel={(e) => drop(e, false)}>
-    {WAYS.map((w) => <button key={w.id} data-way={w.id} data-word="1" aria-pressed={at === w.id} onClick={() => choose(w)}>{w.one}</button>)}
+    {ways.map((w) => <button key={w.id} data-way={w.id} data-word="1" aria-pressed={at === w.id} onClick={() => choose(w)}>{w.one}</button>)}
   </div>
   const start = <button class="play" ref={go as never} aria-label="Sit back and let it play" onClick={() => play()}><Icon.Play /><span>Play</span></button>
   /** It's an icon alone on a phone, so it goes dark for as long as a finger's on it. Safari says so late, or not at all, so it's kept here. */
@@ -226,16 +230,16 @@ function Bar({ cat }: { cat: Catalog }) {
     <>
       {/* On a phone, Search and Play are in the top corner, and the four words have the foot of the page to themselves. Looking for something takes the whole top row. */}
       {small && <div class={'corner' + (asking ? ' asking' : '')} ref={(el) => s.glass.setCorner(el)} inert={away} onPointerDownCapture={(e) => { touched(e); hold(e) }}>{asking ? field : <>{chip || search}{start}</>}</div>}
-      {!(small && asking) && <nav ref={(el) => s.glass.setDock(el)} inert={away} class={'dock' + (asking ? ' asking' : '')} aria-label="Choose what to look at, and which books it's in" onPointerDownCapture={touched}>
+      {(!small || (switcher && !asking)) && <nav ref={(el) => s.glass.setDock(el)} inert={away} class={'dock' + (asking ? ' asking' : '')} aria-label={switcher ? "Choose what to look at, and which books it's in" : 'Photos'} onPointerDownCapture={touched}>
         {!small && (asking ? field : chip || search)}
-        {four}
+        {switcher}
         {!small && start}
       </nav>}
-      <div class={'marbles' + (asking ? ' on' : '')} inert={!asking} role="group" aria-label="People, occasions and places">
+      {!!words.length && <div class={'marbles' + (asking ? ' on' : '')} inert={!asking} role="group" aria-label="People, occasions and places">
         {balls.map((m, k) => words[k] && <button key={words[k].text + k} ref={(el) => { m.el = el }} style={{ '--r': `${m.r}px` }}
           onPointerEnter={(e) => { if (e.pointerType === 'mouse') { m.hot = true; s.wake() } }} onPointerLeave={() => { m.hot = false; s.wake() }} onFocus={() => { m.hot = true; s.wake() }} onBlur={() => { m.hot = false; s.wake() }}
           onClick={() => pick(k)}><span class={words[k].kind ? '' : 'who'}>{words[k].text.replace(/^(New|San|St\.?) /, '$1\u00a0')}</span></button>)}
-      </div>
+      </div>}
       {asking && <div class="also">
         <p role="status" class={n > 0 ? 'sr' : ''}>{n < 0 ? '' : n ? `${n.toLocaleString()} ${n === 1 ? 'picture' : 'pictures'}` : 'Nothing matches that yet'}</p>
         {n > 0 && took < 0 && <button class="bring" onClick={enter}>{n === 1 ? 'Show This Picture' : `Show These ${n.toLocaleString()} Pictures`}</button>}

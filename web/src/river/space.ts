@@ -11,6 +11,7 @@ import { ROOM as TONE, rgb } from '../core/look.ts'
 import { Books, type Standing } from './books.ts'
 import { EXTRA, Flock } from './flock.ts'
 import { showable } from './groups.ts'
+import { available } from './binding.ts'
 import { cuts, lamp, opensAt } from './stops.ts'
 import type { Lent, Reel } from './reel.ts'
 import { rnd } from './air.ts'
@@ -426,6 +427,7 @@ export class Space {
   private rounds = 0
   /** Everything goes up, and stays there until it's told where to come down. */
   throwUp(choosing = true) {
+    if (choosing && !this.next && !available(this.cat).search) return
     if (this.z.to > 0.5) this.go(this.centerItem(), 0, { remember: false })
     this.air.response = this.reduced ? 0.01 : this.rounds > 1 ? 1 : 1.5
     this.air.to = 1

@@ -20,7 +20,8 @@ export const unfit = (words: string) => /\b(f+u+c+k\w*|shit\w*|piss\w*|bitch\w*|
 /** Its day would be somebody's birth date. */
 export const onlyYear = (title: string) => /\b(birthday|bday|cake|candles)\b/i.test(title)
 /** A picture's date in words. One of a birthday says only its year, since the day would be somebody's birth date. */
-export const when = (title: string, d: string, conf?: number) => (onlyYear(title) ? d.slice(0, 4) : say(d.split('T')[0], conf))
+const UNKNOWN = 'Unknown date'
+export const when = (title: string, d: string, conf?: number) => (!d ? UNKNOWN : onlyYear(title) ? d.slice(0, 4) : say(d.split('T')[0], conf))
 
 const placed = new WeakMap<Moment[], Map<string, number>>()
 /** The one year each moment is filed under. When a date could be several years, it stays with its neighbors. The date itself still says it's a guess. */
@@ -30,6 +31,7 @@ export function filed(ms: Moment[]): Map<string, number> {
   out = new Map()
   let was = -Infinity
   for (const m of ms) {
+    if (m.conf === 0 && m.t === 0 && m.t2 === 0) continue
     const a = yearOf(m.t), b = yearOf(m.t2)
     let y = yearOf((m.t + m.t2) / 2)
     if (a !== b && was >= a && was <= b) y = was
@@ -61,10 +63,10 @@ export function timeline(cat: Catalog, only?: (it: Item, i: number) => boolean):
     if (!list.length) return
     let hero = list.find((i) => cat.items[i].id === m.hero) ?? -1
     if (hero < 0) hero = list.reduce((a, b) => (cat.items[b].q > cat.items[a].q ? b : a))
-    const y = years.get(m.id)!
-    const gap = last && y !== last ? gapBetween(cat, last, y) : undefined
-    last = y
-    out.push({ key: m.id, items: list, hero, label: captionOf(cat.items[hero], m), band: String(y), ...(gap && { gap }) })
+    const y = years.get(m.id)
+    const gap = last && y && y !== last ? gapBetween(cat, last, y) : undefined
+    last = y ?? 0
+    out.push({ key: m.id, items: list, hero, label: captionOf(cat.items[hero], m), band: y === undefined ? UNKNOWN : String(y), ...(gap && { gap }) })
   })
   return out
 }

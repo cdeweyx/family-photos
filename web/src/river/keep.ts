@@ -8,6 +8,7 @@ import { filed, onlyYear, tellsAge, titleOf } from './groups.ts'
 
 /** Only what the site already shows: the year of its album, and its title. A birthday says only its year, and a guess says it's one. */
 export function nameOf(cat: Catalog, it: Item, i: number): string {
+  if (!it.d) return 'Unknown date.jpg'
   const m = cat.moments.find((m) => i >= m.from && i < m.to), year = (m && filed(cat.moments).get(m.id)) ?? yearOf((it.t + it.t2) / 2), title = titleOf(cat, it, i)
   if (onlyYear(title) || tellsAge(title)) return `${year}.jpg`
   const about = it.conf <= 2 || yearOf(it.t) !== yearOf(it.t2) ? 'About ' : ''

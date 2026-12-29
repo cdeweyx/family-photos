@@ -7,6 +7,16 @@ import type { Group } from './layout.ts'
 export type Way = 'year' | 'person' | 'place' | 'tradition'
 export type Keep = (it: Item, i: number) => boolean
 
+/** A folder of photos may have dates but no names, places or occasions. */
+export function available(cat: Catalog) {
+  const person = cat.people.some((p) => p.name && p.faces.length)
+  const place = !!cat.places?.some((p) => p.items.length)
+  const tradition = !!cat.traditions?.some((p) => p.items.length)
+  const search = person || place || tradition || cat.moments.some((m) => m.title) ||
+    cat.items.some((i) => i.d || i.name || i.cap || i.tags?.length || i.story || i.said || i.notes?.length || i.loved || i.k === 's')
+  return { year: true, person, place, tradition, search }
+}
+
 /** The people the family has named. Everyone else the computer found stays in the data, and is never shown as a person. */
 export const named = (cat: Catalog) => cat.people.filter((p): p is Person & { name: string } => !!p.name)
 /** Who a picture belongs to: whoever has the largest face in it, of the people with a name. */
