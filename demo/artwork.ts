@@ -2,8 +2,10 @@ import { createHash } from 'node:crypto'
 import { lstat, readFile, realpath } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-// Only the reviewed fictional illustrations and silent clips, by Git blob ID and exact path.
+// Only the reviewed fictional illustrations, silent clips and README images, by Git blob ID and exact path.
 const approved = new Map([
+  ['docs/readme/cover.webp', '3046055d071745b9d3720f3b382a839558677db0'],
+  ['docs/readme/viewer.webp', 'f81370cdf4ec25e286ef73c0073c8d75b23ed115'],
   ['demo/media/baking.jpg', '1313ac639caa505ee9b790e25ecc89e0aa098614'],
   ['demo/media/band.jpg', 'c08d4c1ad46638932996dba60233cd512823a7f5'],
   ['demo/media/band.mp4', 'bffc78dd90dd5fff92958329574922bd795bc9a7'],
