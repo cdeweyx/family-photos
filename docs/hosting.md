@@ -1,6 +1,6 @@
 # The hosted copy
 
-A copy of the site for the family, at the address in `host/wrangler.jsonc`, behind one password. The Mac keeps the originals, the library and the edits. The copy can only be looked at.
+The hosted copy lets the family browse behind one password. The Mac keeps the originals, the library and the edits.
 
 ## How it's put together
 
@@ -9,7 +9,23 @@ A copy of the site for the family, at the address in `host/wrangler.jsonc`, behi
 | `host/shared/` | The front door: the password, sign-ins, the guess counter, sending files, the password page's logic. It knows nothing about Family Photos |
 | `host/photos/` | What's this site's own: its addresses (`files.ts`), and how the password page looks (`door/`) |
 | `host/publish/` | `./publish`. `store.ts`, `jpeg.ts`, `film.ts` and `check.ts` would work for any site. `trim.ts` and `make.ts` know this catalog |
-| `host/wrangler.jsonc` | The address, and the names of the program and its storage |
+| `host/wrangler.jsonc` | Build settings, bindings and local demo values |
+
+## Where to publish
+
+Keep `.env.owner.json` in the main checkout. All worktrees share this file. Git ignores it. Make it readable and writable only by you (`chmod 600 .env.owner.json`). The local demo doesn't need it.
+
+If you're upgrading, copy the existing values into a JSON object. Keep the same destination so your next publish updates the existing site. For a new site, use your own values.
+
+| Key | Value |
+|---|---|
+| `originals` | Optional path to the read-only source folder. `FAMILY_ORIGINALS` takes precedence. |
+| `address` | The former `vars.ADDRESS`, an HTTPS origin with no path or trailing slash |
+| `account` | The former `account_id` |
+| `bucket` | The former `r2_buckets[0].bucket_name` |
+| `program` | The former Worker `name` |
+
+Use strings for all five values. Keep passwords and keys in the [key files](#keys). Before a remote command, `./publish` checks all four destination fields. It derives the custom domain from `address` and removes the temporary config when the command returns.
 
 A Cloudflare Worker answers every request. It checks the sign-in first, and only then reads one file from a private bucket.
 
@@ -54,7 +70,7 @@ Files that start with `made-up-` are for the made-up family.
 ## The first time
 
 1. `./publish setup` makes the bucket and the program and gives the program its secrets.
-2. Make a storage key in Cloudflare (R2, then Manage API Tokens) with Object Read & Write on the `family-photos` bucket only, then `./publish key`.
+2. Make a storage key in Cloudflare (R2, then Manage API Tokens) with Object Read & Write on the bucket you named in `.env.owner.json` only, then `./publish key`.
 3. `./publish --made-up`, and look around. `./publish --dry-run` says what the real one would send.
 4. `./publish setup`, then `./publish --real`. From then on it's a plain `./publish`, which signs nobody out, and `--made-up` is refused at the real address.
 
@@ -62,6 +78,6 @@ Files that start with `made-up-` are for the made-up family.
 
 ## Taking it down
 
-`./publish down` takes the password away from the Worker, which then answers nobody, and then the pointer to the pictures. Without this Mac: in the Cloudflare dashboard, open Workers, `family-photos`, Settings, Domains & Routes, and remove the domain.
+`./publish down` takes the password away from the Worker, which then answers nobody, and then the pointer to the pictures. Without this Mac: in the Cloudflare dashboard, open Workers and select your program. Open Settings, then Domains & Routes, and remove the domain.
 
 `./publish up` puts it back with one command: the password from its file, then whatever isn't in storage yet, then the pointer. Everyone who was signed in still is, unless the password in the file is a new one. `down` waits until the site itself answers nobody before it says so.

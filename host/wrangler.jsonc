@@ -1,22 +1,19 @@
 {
-  // Family Photos online. `./publish` uses this, and nothing here is secret.
+  // Local demo and test settings. ./publish supplies the destination from the main checkout.
   // The password, the sign-in key and the file key are secrets on the program itself.
   "$schema": "../node_modules/wrangler/config-schema.json",
-  "name": "family-photos",
+  "name": "family-photos-local",
   "main": "photos/worker.ts",
-  "account_id": "0b1601d16080d977c47586827523493a",
   "compatibility_date": "2026-12-01",
   "send_metrics": false,
   // No spare addresses, and no log of who asked for what.
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": false },
-  "build": { "command": "node host/photos/door/make.ts" }, // run wrangler from the top folder, with --config host/wrangler.jsonc
+  "build": { "command": "node host/photos/door/make.ts" },
   "rules": [{ "type": "Text", "globs": ["**/*.txt", "**/*.svg"], "fallthrough": true }],
-  // The one setting for where it lives. `routes` has to say the same place.
-  "vars": { "ADDRESS": "https://photos.conordewey.com" },
-  "routes": [{ "pattern": "photos.conordewey.com", "custom_domain": true }],
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "family-photos" }],
+  "vars": { "ADDRESS": "https://photos.example.test" },
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "family-photos-local" }],
   "durable_objects": { "bindings": [{ "name": "GUESSES", "class_name": "Guesses" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Guesses"] }]
 }

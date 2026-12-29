@@ -13,8 +13,26 @@ def _main_checkout() -> Path:
         return here
 
 
-ORIGINALS = Path(os.environ.get("FAMILY_ORIGINALS", "~/Documents/personal/family-photos")).expanduser()
-LIBRARY = Path(os.environ.get("FAMILY_LIBRARY") or _main_checkout() / "library").expanduser()
+def _originals(checkout: Path) -> Path:
+    source = os.environ.get("FAMILY_ORIGINALS")
+    if source is None:
+        try:
+            owner = json.loads((checkout / ".env.owner.json").read_text())
+        except FileNotFoundError:
+            owner = {}
+        except (OSError, ValueError):
+            raise ValueError("Can't read the main checkout's .env.owner.json. Check its permissions and JSON.") from None
+        if not isinstance(owner, dict):
+            raise ValueError("Expected an object in .env.owner.json.")
+        source = owner.get("originals", "~/Pictures/Family Photos/Originals")
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError("Set FAMILY_ORIGINALS to the source folder.")
+    return Path(source).expanduser()
+
+
+_CHECKOUT = _main_checkout()
+ORIGINALS = _originals(_CHECKOUT)
+LIBRARY = Path(os.environ.get("FAMILY_LIBRARY") or _CHECKOUT / "library").expanduser()
 ANALYSIS = LIBRARY / "analysis"
 MEDIA = LIBRARY / "media"
 

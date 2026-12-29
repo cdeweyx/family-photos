@@ -8,7 +8,7 @@ export interface Item {
   d: string
   t: number
   t2: number
-  /** 5 Conor said so, 4 exact, 3 strong, 2 the month or year is likely, 1 a guess, 0 nothing to go on. */
+  /** 5 the family confirmed it, 4 exact, 3 strong, 2 the month or year is likely, 1 a guess, 0 nothing to go on. */
   conf: number
   ev: string[]
   q: number
@@ -46,7 +46,7 @@ export interface Item {
   /** Picked by eye for Play to stop at. */
   pl?: 1
   dmg?: 1
-  /** The story behind it, in Conor's words. */
+  /** The story behind it, in the family's words. */
   story?: string
   /** The story told out loud, oldest first. Files are in library/stories/. */
   voices?: { file: string; secs: number; at?: string }[]
@@ -81,7 +81,7 @@ export interface Moment {
   tradition?: string
 }
 export interface Video { id: string; src: string; dur: number; silent: boolean }
-/** A group of faces that look like one person. No name until Conor gives one. */
+/** A group of faces that look like one person. No name until the family gives one. */
 export interface Person { id: string; name?: string; /** Plain words for someone not named yet: "The juggler in the red hat". */ label?: string; /** Birth date worked out from evidence, with the reason. */ bornGuess?: string; bornWhy?: string; kid?: 1; era: 'slides' | 'tapes' | 'camera'; faces: FaceRef[]; hero: string; /** The picture for the front of their book, picked by eye. */ front?: string; born?: string; also?: string[]; /** Groups that may be the same person, best first. */ maybe?: string[]; askAt?: number; /** Face ids across the years, in order. Each has a portrait. */ run?: string[] }
 /** box is x, y, w, h and eyes is left x, left y, right x, right y, all as shares of the picture. */
 export interface FaceRef { id: string; item: string; box: [number, number, number, number]; eyes?: [number, number, number, number]; q?: number; at?: number; /** A frame of tape with its own picture, and when it happens in the video. */ still?: string; t?: number }

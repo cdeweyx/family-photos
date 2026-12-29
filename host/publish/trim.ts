@@ -109,7 +109,7 @@ export function readEdits(file: string): Edit[] {
   })
 }
 
-/** `spoken` is what's said in a scene, `written` the writing a picture has in it, `open` the films Conor said can show the date that's burned into them, `others` the names of people outside the family, `unsaid` the few names that go from the spoken words too, and `swaps` what's said another way. */
+/** `spoken` is what's said in a scene, `written` the writing a picture has in it, `open` the films the family approved for sharing with their date stamps, `others` the names of people outside the family, `unsaid` the few names that go from the spoken words too, and `swaps` what's said another way. */
 export function trim(raw: Catalog, edits: Edit[], spoken: (id: string) => Line[], written: (id: string) => string = () => '', open: ReadonlySet<string> = new Set(), others: readonly string[] = [], unsaid: readonly string[] = [], swaps: Wording['swaps'] = []): Trimmed {
   const say = <T extends string | undefined>(s: T) => (s === undefined ? s : reword(swaps, s)) as T, all = applyEdits(raw, edits), lane = <T extends { label: string }>(l: T) => ({ ...l, label: say(l.label) }), heard = spoken
   const cat: Catalog = !swaps.length ? all : { ...all, items: all.items.map((i) => ({ ...i, ...(i.name && { name: say(i.name) }), ...(i.cap && { cap: say(i.cap) }), ...(i.story && { story: say(i.story) }), ...(i.said && { said: say(i.said) }), ...(i.tags && { tags: i.tags.map(say) }), ...(i.notes && { notes: i.notes.map(say) }) })), moments: all.moments.map((m) => ({ ...m, ...(m.title && { title: say(m.title) }) })), ...(all.traditions && { traditions: all.traditions.map(lane) }), ...(all.places && { places: all.places.map(lane) }) }

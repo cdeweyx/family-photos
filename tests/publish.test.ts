@@ -342,7 +342,7 @@ describe("where something sits never says when it was", () => {
     const go = (sign: string) => trim(raw, edits(), none, (i) => (i === id ? sign : '')).cat.items.find((i) => i.id === id)
     expect(go('Welcome to the Fifth Grade Play')).toBeUndefined(); const i = go('50th Street')!; expect([i.cap, i.tags]).toEqual(['A child waves. Two children sleep.', ['child']])
   })
-  it('shows a birthday film with its date when Conor said so for that one, and still says only the year', () => {
+  it('shows a birthday film with its date when the family approved that film, and still says only the year', () => {
     const raw = library(), film = raw.items.find((i) => i.k === 's')!, m = raw.moments.find((m) => raw.items.slice(m.from, m.to).includes(film))!, rest = raw.items.slice(m.from, m.to).filter((i) => i !== film)
     film.ev = ["The camcorder's own date, June 12, 1971, is burned into the picture."]; film.cap = 'Happy birthday. It was June.'; m.title = "Otis's Birthday"
     for (const i of rest) { i.ev = i.k === 's' ? film.ev : []; i.cap = 'Happy birthday.' }

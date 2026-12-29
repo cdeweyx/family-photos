@@ -4,8 +4,8 @@ import { createTestHarness } from 'wrangler'
 import { namer } from '../host/shared/names.ts'
 import { DAYS, read, sign } from '../host/shared/session.ts'
 
-const HOME = 'https://photos.conordewey.com', PASSWORD = 'three made up words', SESSION_KEY = 'k'.repeat(64), FILE_KEY = 'ab'.repeat(32), REL = '0123456789ab', Z = 'aaaaaaaaaaaa'
-const server = createTestHarness({ workers: [{ configPath: 'host/wrangler.jsonc', secrets: { PASSWORD, SESSION_KEY, FILE_KEY } }] })
+const HOME = 'https://photos.example.test', PASSWORD = 'three made up words', SESSION_KEY = 'k'.repeat(64), FILE_KEY = 'ab'.repeat(32), REL = '0123456789ab', Z = 'aaaaaaaaaaaa'
+const server = createTestHarness({ workers: [{ configPath: 'host/wrangler.jsonc', vars: { ADDRESS: HOME }, secrets: { PASSWORD, SESSION_KEY, FILE_KEY } }] })
 type Bucket = { put(k: string, v: string | Uint8Array, o: object): Promise<unknown>; get(k: string, o?: object): Promise<{ text(): Promise<string> } | null>; list(): Promise<{ objects: { key: string; httpMetadata?: object }[] }> }
 type Door = { get(id: unknown): { attempt(w: string[], n: number): Promise<number>; right(w: string[], n: number): Promise<void> }; idFromName(n: string): unknown }
 let env: { FILES: Bucket; GUESSES: Door }
@@ -27,7 +27,7 @@ const FILES: Record<string, [address: string, what: string, body: string | Uint8
 }
 const ask = (path: string, init: RequestInit & { ip?: string } = {}) => {
   const { ip = '203.0.113.1', ...o } = init
-  return server.getWorker('family-photos').fetch(path.startsWith('http') ? path : HOME + path, { redirect: 'manual', ...o, headers: { 'cf-connecting-ip': ip, ...(o.headers as object) } } as never) as unknown as Promise<Response>
+  return server.getWorker('family-photos-local').fetch(path.startsWith('http') ? path : HOME + path, { redirect: 'manual', ...o, headers: { 'cf-connecting-ip': ip, ...(o.headers as object) } } as never) as unknown as Promise<Response>
 }
 const signIn = (password: string, ip?: string, headers: Record<string, string> = {}) => ask('/', { method: 'POST', ip, body: new URLSearchParams({ username: 'Family Photos', password }).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded', origin: HOME, 'sec-fetch-site': 'same-origin', ...headers } })
 const cookieOf = (r: Response) => /__Host-door=([^;]*)/.exec(r.headers.get('set-cookie') ?? '')?.[1] ?? ''
@@ -37,7 +37,7 @@ const now = () => Math.floor(Date.now() / 1000)
 
 beforeAll(async () => {
   await server.listen()
-  env = (await server.getWorker('family-photos').getEnv()) as never
+  env = (await server.getWorker('family-photos-local').getEnv()) as never
   const name = await namer(FILE_KEY)
   await env.FILES.put(await name('now'), REL, { ssecKey: FILE_KEY })
   for (const [, what, body] of Object.values(FILES)) await env.FILES.put(await name(what), body, { ssecKey: FILE_KEY })
@@ -56,13 +56,13 @@ describe('without a sign-in', () => {
     ['one with the wrong signature', () => ({ cookie: `__Host-door=${me.slice(0, -4)}AAAA` })],
     ['one signed with another key', async () => ({ cookie: `__Host-door=${await sign({ id: 'a'.repeat(16), since: now() }, 'x'.repeat(64), PASSWORD, HOME)}` })],
     ['one from before the password changed', async () => ({ cookie: `__Host-door=${await sign({ id: 'a'.repeat(16), since: now() }, SESSION_KEY, 'the old password', HOME)}` })],
-    ['one from another address', async () => ({ cookie: `__Host-door=${await sign({ id: 'a'.repeat(16), since: now() }, SESSION_KEY, PASSWORD, 'https://ancestry.conordewey.com')}` })],
+    ['one from another address', async () => ({ cookie: `__Host-door=${await sign({ id: 'a'.repeat(16), since: now() }, SESSION_KEY, PASSWORD, 'https://ancestry.example.test')}` })],
     ['one past its 180 days', async () => ({ cookie: `__Host-door=${await sign({ id: 'a'.repeat(16), since: now() - DAYS * 86400 - 5 }, SESSION_KEY, PASSWORD, HOME)}` })],
     ['one from the future', async () => ({ cookie: `__Host-door=${await sign({ id: 'a'.repeat(16), since: now() + 9999 }, SESSION_KEY, PASSWORD, HOME)}` })],
     ['the right one under the wrong name', () => ({ cookie: `door=${me}; __Secure-door=${me}` })],
     ["the right one, used by another site's page", () => ({ cookie: `__Host-door=${me}`, 'sec-fetch-site': 'same-site', 'sec-fetch-mode': 'no-cors' })],
     ['the right one, in a frame', () => ({ cookie: `__Host-door=${me}`, 'sec-fetch-site': 'same-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe' })],
-    ['a claim to be signed in', () => ({ authorization: 'Bearer x', 'x-forwarded-host': 'photos.conordewey.com', 'cf-access-authenticated-user-email': 'a@b.c', 'cf-worker': 'conordewey.com' })],
+    ['a claim to be signed in', () => ({ authorization: 'Bearer x', 'x-forwarded-host': 'photos.example.test', 'cf-access-authenticated-user-email': 'a@b.c', 'cf-worker': 'example.test' })],
   ]
   for (const [what, headers] of bad) it(`gives nothing away: ${what}`, async () => {
     const h = await headers()
@@ -85,11 +85,11 @@ describe('without a sign-in', () => {
       await nothingPrivate(await ask(p), p)
   })
   it('other hosts and plain http get nothing', async () => {
-    for (const u of ['https://family-photos.cdewey.workers.dev/', 'https://photos.conordewey.com.evil.test/', 'https://conordewey.com/lib/catalog.json', 'https://photos.conordewey.com:8443/lib/catalog.json']) {
+    for (const u of ['https://family-photos-local.demo.workers.dev/', 'https://photos.example.test.evil.test/', 'https://example.test/lib/catalog.json', 'https://photos.example.test:8443/lib/catalog.json']) {
       const r = await ask(u, as(me))
       expect(r.status, u).toBe(404)
     }
-    const r = await ask('http://photos.conordewey.com/lib/catalog.json', as(me))
+    const r = await ask('http://photos.example.test/lib/catalog.json', as(me))
     expect([r.status, r.headers.get('location')]).toEqual([301, HOME + '/'])
   })
   it('other methods change nothing', async () => {
@@ -116,7 +116,7 @@ describe('the password', () => {
     expect(t).not.toContain('nope')
   })
   it("doesn't take one sent from another site, or in an address, or a huge one", async () => {
-    expect((await signIn(PASSWORD, '198.51.100.3', { origin: 'https://www.conordewey.com', 'sec-fetch-site': 'same-site' })).status).toBe(403)
+    expect((await signIn(PASSWORD, '198.51.100.3', { origin: 'https://www.example.test', 'sec-fetch-site': 'same-site' })).status).toBe(403)
     expect((await signIn(PASSWORD, '198.51.100.3', { origin: 'null', 'sec-fetch-site': 'cross-site' })).status).toBe(403)
     expect(cookieOf(await ask(`/?password=${encodeURIComponent(PASSWORD)}`))).toBe('')
     expect((await signIn('x'.repeat(5000), '198.51.100.3')).status).toBe(413)
@@ -221,10 +221,10 @@ describe('storage', () => {
 
 describe('when something is missing', () => {
   for (const gone of ['PASSWORD', 'SESSION_KEY', 'FILE_KEY']) it(`stays shut without ${gone}`, async () => {
-    const s = createTestHarness({ workers: [{ configPath: 'host/wrangler.jsonc', secrets: { PASSWORD, SESSION_KEY, FILE_KEY, [gone]: '' } }] })
+    const s = createTestHarness({ workers: [{ configPath: 'host/wrangler.jsonc', vars: { ADDRESS: HOME }, secrets: { PASSWORD, SESSION_KEY, FILE_KEY, [gone]: '' } }] })
     try {
       await s.listen()
-      for (const p of ['/', '/lib/catalog.json']) expect((await s.getWorker('family-photos').fetch(HOME + p, { headers: { cookie: `__Host-door=${me}` } } as never)).status).toBe(503)
+      for (const p of ['/', '/lib/catalog.json']) expect((await s.getWorker('family-photos-local').fetch(HOME + p, { headers: { cookie: `__Host-door=${me}` } } as never)).status).toBe(503)
     } finally { await s.close() }
   }, 60_000)
 })

@@ -160,18 +160,18 @@ describe('binding the same pictures into other books', () => {
   c.places = [{ key: 'a', label: 'The lake', items: [0, 1, 2, 9].map(id) }, { key: 'b', label: 'Town', items: [2, 9, 10, 40].map(id) }]
   c.people = [
     { id: 'one', label: 'The boy', era: 'slides', hero: '', faces: Array.from({ length: 12 }, (_, i) => face(i, 0.1)) },
-    { id: 'two', name: 'Sam', era: 'slides', hero: '', faces: [face(3, 0.3), face(20, 0.2), face(21, 0.2), face(22, 0.2)] },
-    { id: 'three', name: 'Ann', era: 'camera', hero: '', faces: [face(21, 0.25)] },
+    { id: 'two', name: 'Ari', era: 'slides', hero: '', faces: [face(3, 0.3), face(20, 0.2), face(21, 0.2), face(22, 0.2)] },
+    { id: 'three', name: 'Bex', era: 'camera', hero: '', faces: [face(21, 0.25)] },
     { id: 'big', label: 'A stranger', era: 'camera', hero: '', faces: Array.from({ length: 15 }, (_, i) => face(i + 14, 0.5)) },
     { id: 'few', label: 'Someone', era: 'camera', hero: '', faces: [face(30, 0.2)] },
   ]
   const books = (way: Parameters<typeof bound>[1]) => { const m = new Map<string, number[]>(); for (const g of bound(c, way)) m.set(g.band.split('|').pop()!, [...(m.get(g.band.split('|').pop()!) ?? []), ...g.items]); return m }
   it.each(['year', 'person', 'place', 'tradition'] as const)('by %s, no picture is in two books', (way) => { const all = [...books(way).values()].flat(); expect(new Set(all).size).toBe(all.length) })
   it('by year, every picture has a book', () => expect([...books('year').values()].flat().length).toBe(c.items.length))
-  it('makes a book for each person with a name, and nobody else', () => expect([...books('person').keys()]).toEqual(['Sam', 'Ann']))
+  it('makes a book for each person with a name, and nobody else', () => expect([...books('person').keys()]).toEqual(['Ari', 'Bex']))
   it('gives a picture to the named person with the largest face, whoever else is in it', () => {
-    expect(books('person').get('Sam')).toEqual([3, 20, 22])
-    expect(books('person').get('Ann')).toEqual([21])
+    expect(books('person').get('Ari')).toEqual([3, 20, 22])
+    expect(books('person').get('Bex')).toEqual([21])
   })
   it('keeps a place in time order, and only what a search left', () => {
     expect(books('place').get('The lake')).toEqual([0, 1, 2, 9])
@@ -318,14 +318,14 @@ it('a tape is called what its label says', () => {
 
 describe('ages', () => {
   it('are never in a title', () => {
-    expect(ageless("Sam's 4th birthday")).toBe("Sam's birthday")
-    expect(ageless("Ann's first birthday party")).toBe("Ann's birthday party")
+    expect(ageless("Ari's 4th birthday")).toBe("Ari's birthday")
+    expect(ageless("Bex's first birthday party")).toBe("Bex's birthday party")
     expect(ageless('Birthday number 87')).toBe('Birthday')
     expect(ageless('Nine candles on a pie')).toBe('Candles on a pie')
     expect(ageless('First day of robot camp')).toBe('First day of robot camp')
   })
   it('nor a birth date, from the day of the party', () => {
-    expect(when("Sam's birthday", '1984-05-06', 4)).toBe('1984')
+    expect(when("Ari's birthday", '1984-05-06', 4)).toBe('1984')
     expect(when('A walk in the woods', '1984-05-06', 4)).toBe('May 6, 1984')
   })
   it('and a swear the computer thinks it heard is left out', () => {
@@ -333,7 +333,7 @@ describe('ages', () => {
     for (const w of ['Middlesex County', 'What a mess', 'They kissed the trophy']) expect(unfit(w)).toBe(false)
   })
   it('and words that give one away are left out', () => {
-    for (const w of ['The robot turns 9 years old', "Sam's fourth birthday", 'Today is his birthday, March the 3rd', 'a two-year-old']) expect(tellsAge(w)).toBe(true)
+    for (const w of ['The robot turns 9 years old', "Ari's fourth birthday", 'Today is his birthday, March the 3rd', 'a two-year-old']) expect(tellsAge(w)).toBe(true)
     for (const w of ['Happy birthday to you', 'Turn around', 'We march in the parade']) expect(tellsAge(w)).toBe(false)
   })
 })
