@@ -20,7 +20,7 @@
 
 ## Use your own photos
 
-Choose a folder with up to 1,024 JPEGs on your computer. Family Photos includes subfolders and skips movies. It never uploads or changes your originals.
+Choose a folder with up to 1,024 JPEGs on your computer. The local viewer includes subfolders and skips movies. It never uploads or changes your originals.
 
 Install Node.js 24 and pnpm. From the repository root, run these commands with your folder’s path.
 
