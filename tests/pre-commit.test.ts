@@ -32,7 +32,9 @@ const paths = assets(scenes).map(name => 'demo/media/' + name)
 const ids = execFileSync('git', ['hash-object', '--no-filters', '--', ...paths], { encoding: 'utf8' }).trim().split('\n')
 
 it('accepts the approved fictional bytes and unrelated source changes', () => {
-  expect(paths).toHaveLength(29)
+  expect(scenes.filter(s => !s.duration)).toHaveLength(38)
+  expect(scenes.filter(s => s.duration)).toHaveLength(5)
+  expect(new Set(ids).size).toBe(paths.length)
   const result = check(paths.map((path, i) => record(path, ids[i])).join('') + record('web/src/index.ts', zero))
   expect(result.stderr).toBe('')
   expect(result.status).toBe(0)
