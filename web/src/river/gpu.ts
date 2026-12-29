@@ -2,7 +2,7 @@
 import type { Catalog, Item } from '../core/types.ts'
 import { type Held, letGo, Textures } from '../core/textures.ts'
 import type { Pixels } from '../core/decode.worker.ts'
-import { EYE } from './air.ts'
+import { EYE, ILLUSTRATED } from './air.ts'
 
 const FLOATS = 32
 const VS = `#version 300 es
@@ -117,10 +117,12 @@ void main() {
   c *= vLook.y;
   if (vLook.z > 0.0) {
     // A play mark in the corner.
-    float big = clamp(min(size.x, size.y) / 170.0, 0.5, 1.0);
+    float badge = ${ILLUSTRATED ? '1.0' : '0.0'} * (1.0 - smoothstep(100.0, 160.0, min(size.x, size.y)));
+    float big = clamp(min(size.x, size.y) / 170.0, 0.5 + badge * 0.2, 1.0);
     vec2 m = (q - vec2(-size.x, size.y) * 0.5) / big - vec2(16.0, -15.0);
     float tri = max(-m.x - 3.4, abs(m.y) * 0.866 + m.x * 0.5 - 3.4) - 0.8;
     c = mix(c, vec3(0.0), mix(0.30, 0.46, big) * vLook.z * exp(-dot(m, m) / 150.0));
+    c = mix(c, vec3(0.04, 0.09, 0.18), badge * vLook.z * 0.62 * clamp(0.5 + (11.0 - length(m)) * dpr * big * vScale, 0.0, 1.0));
     c = mix(c, vec3(0.97, 0.96, 0.94), clamp(0.5 - tri * dpr * big * vScale, 0.0, 1.0) * vLook.z);
   }
   if (vAir.z > 0.0) c = mix(c, vec3(0.985, 0.988, 0.99) * mix(1.0, vLook.y, 0.6), clamp(0.5 + box(q, size * 0.5, 0.0) * sharp, 0.0, 1.0));

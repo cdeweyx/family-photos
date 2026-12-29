@@ -4,6 +4,8 @@ import { clamp, lerp, smooth } from '../core/spring.ts'
 
 /** How far the eye is from the page, in pixels. */
 export const EYE = 1500
+/** Only the illustrated album opts into larger small prints and clearer play marks. */
+export const ILLUSTRATED = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-illustrated')
 export const rnd = (i: number, k = 0) => { const v = Math.sin(i * 12.9898 + k * 78.233 + 4.13) * 43758.5453; return v - Math.floor(v) }
 const wide = (i: number, k: number) => (rnd(i, k) + rnd(i, k + 11) + rnd(i, k + 23)) / 1.5 - 1
 
